@@ -1349,7 +1349,7 @@ renderState();
   function render() {
     root.innerHTML = QS.map((it, qi) => `<div class="q" data-q="${qi}">
       <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
-      <div class="opts">${it.opts.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o.t}</span></button>`).join("")}</div></div>`).join("") +
+      <div class="opts">${it.opts.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}"><span class="k">${String.fromCharCode(65 + oi)}</span><span>${o.t}</span></button>`).join("")}</div></div>`).join("") +
       `<div class="route-result" id="routeResult"></div>`;
     $$(".opt", root).forEach(b => b.addEventListener("click", () => {
       const qi = +b.dataset.q, oi = +b.dataset.o;
