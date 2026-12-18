@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的朴素贝叶斯图解：大白话讲清先验、似然、后验、条件独立、贝叶斯定理、词频、零频率与拉普拉斯平滑，带多个互动演示。">
+<title>先验概率 + 一句话统计 · 大白话图解朴素贝叶斯</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+
+
+/* ================= naive-bayes.html extras ================= */
+.two-col{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+.formula-box{border:1px solid var(--line2);border-radius:14px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:14px 16px}
+.formula-box-inner{display:grid;gap:9px}
+.fb-line{display:grid;grid-template-columns:74px 1fr;gap:10px;font-size:12.5px;color:var(--muted);line-height:1.65;align-items:start}
+.fb-line .fb-k{font-family:var(--mono);font-size:10.5px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);
+  background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px;text-align:center}
+.fb-line.fb-hi{border-top:1px dashed var(--line);padding-top:9px;color:#dbe6fb}
+.fb-line.fb-hi .fb-k{color:var(--amber);border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.08)}
+.prob-bars{display:grid;gap:7px}
+.word-row{display:grid;grid-template-columns:56px 1fr 44px 1fr 44px;gap:7px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:5px}
+.word-row .ww{color:#cdd9ee;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.word-row .wb{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.word-row .wb i{display:block;height:100%;border-radius:99px}
+.word-row .wb i.s{background:linear-gradient(90deg,#ff6fae,#ffbe5c)}
+.word-row .wb i.h{background:linear-gradient(90deg,#45d7ff,#8fe9ff)}
+.word-row .wv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th,.mini-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.mini-table th{font-size:10px;color:var(--dim);font-weight:500}
+.mini-table td b{color:var(--cyan);font-family:var(--mono)}
+.mini-table tr.hl td{background:rgba(255,190,92,.08)}
+@media(max-width:980px){
+  .two-col{grid-template-columns:1fr}
+}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>朴素贝叶斯 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#bayes">贝叶斯定理</a>
+      <a href="#naive">朴素在哪</a>
+      <a href="#text">文本分类</a>
+      <a href="#smooth">平滑</a>
+      <a href="#use">何时用</a>
+      <a href="#cheat">速查</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 先验 + 一句话统计</div>
+        <h1><span class="g">Naive Bayes<br>in Plain Words</span></h1>
+        <p class="hero-cn">先验概率 + 一句话统计 —— <em>先说说你有多大概率是它，再看看证据有多支持它</em></p>
+        <p class="lead">朴素贝叶斯可能是你见过最"偷懒"的分类器：它只做两件事——<b>先验</b>（不看任何证据时，各类别各占多大比例）和<b>似然</b>（每个词在各类别里出现的频率），然后把两者相乘。它"朴素"在假设各个特征互不影响，可正是这个假设让它训练只要几秒钟、还特别适合文本分类。</p>
+        <div class="btn-row">
+          <a class="btn" href="#bayes">从贝叶斯定理开始读 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#text">直接玩垃圾邮件分类</a>
+        </div>
+        <div class="hero-meta">
+          <span>📊 <b>先验 / 似然 / 后验</b></span>
+          <span>🧩 条件独立假设</span>
+          <span>📨 多项式朴素贝叶斯（垃圾邮件）</span>
+          <span>⏱️ 约 20 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <circle class="ring" cx="210" cy="180" r="152"/>
+          <circle class="ring" cx="210" cy="180" r="104"/>
+          <path class="arc a1" d="M210 180 L210 46"/>
+          <path class="arc a2" d="M210 180 L338 250"/>
+          <path class="arc a3" d="M210 180 L82 250"/>
+          <circle cx="210" cy="46" r="17" class="node" stroke="#45d7ff"/>
+          <circle cx="338" cy="250" r="17" class="node" stroke="#ff6fae"/>
+          <circle cx="82" cy="250" r="17" class="node" stroke="#9b8cff"/>
+          <circle cx="210" cy="180" r="30" class="node glow" stroke="#ffbe5c"/>
+          <text x="210" y="185" style="fill:#eaf4ff;font-size:12px;font-family:Inter,sans-serif;font-weight:700">后验</text>
+          <text x="210" y="32">先验</text>
+          <text x="352" y="258">似然</text>
+          <text x="52" y="258">证据</text>
+          <text x="210" y="332" style="font-size:10px">P(类|词) ∝ P(词|类) × P(类)</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1 次</b><span>统计词频的遍历次数</span></div>
+      <div class="stat"><b>O(V·N)</b><span>训练复杂度（V 词表，N 文档数）</span></div>
+      <div class="stat"><b>O(L)</b><span>预测复杂度（多项式 NB 查 L 次表；伯努利 NB 为 O(V)）</span></div>
+      <div class="stat"><b>α=1</b><span>拉普拉斯平滑的默认参数</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「朴素贝叶斯全景」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>完整流程是：<b>统计每个类别里每个词出现了多少次 → 得到似然 P(词|类) → 加上类别先验 P(类) → 用贝叶斯定理反推后验 P(类|词) → 取后验最大的类别</b>。</p>
+        <p>这一路要回答三个问题：<b>① 贝叶斯定理怎么用？</b>（别把 P(A|B) 和 P(B|A) 搞混） <b>② "朴素"朴素在哪？</b>（假设特征互相独立，这既是它快的秘密，也是它不准的原因） <b>③ 没见过的词怎么办？</b>（零频率问题 → 拉普拉斯平滑）。</p>
+        <div class="contrib">
+          <span><b>① 定理</b>用"先验 × 似然 ∝ 后验"把"证据支持"和"原本占比"分开算</span>
+          <span><b>② 朴素</b>条件独立假设换来 O(N·L) 的极快训练，代价是丢失特征相关性</span>
+          <span><b>③ 平滑</b>给每个词留一点"保底概率"，避免一个没见过的词把后验打成 0</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这十个词认清</span></h2>
+      <p class="sub">贝叶斯这一块的名词密度很高，但每个都只是"概率的几种角色"。用同一个例子串起来：<b>猫叫声</b> 和 <b>主人是谁</b>。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>先验概率 P(A)：还没看证据</h3>
+        <p>「这栋楼里住着 60% 的猫、40% 的狗」——<b>不看任何具体信息时</b>的猜测。<span class="say">先验 = 出身背景</span>，它是你还没开口之前的底牌。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>似然 P(B|A)：证据有多"支持"A</h3>
+        <p>「已知是猫，它叫得像猫的概率有多高」。<span class="say">似然 = 证据的含金量</span>，它衡量的是"如果前提成立，这个证据有多正常"。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>后验概率 P(A|B)：看到证据后</h3>
+        <p>「听到这个叫声之后，它是猫的概率」。<span class="say">后验 = 更新后的结论</span>，也是我们真正想要的答案。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>条件概率 P(A|B)：在 B 的前提下</h3>
+        <p>读法是「<b>竖线读作"已知"</b>」：P(猫|叫声) = 已知是叫声的情况下是猫的概率。<span class="say">竖线左边是结论，右边是条件</span>，顺序不能颠倒。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>贝叶斯定理：把后验算出来</h3>
+        <p><span class="mono">P(A|B) = P(B|A)·P(A) / P(B)</span>。<span class="say">一条换算公式</span>：已知"证据支持度"和"原本占比"，就能算出"看完证据的结论"。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>条件独立：各管各的</h3>
+        <p>朴素贝叶斯的核心假设：给定类别时，各个特征互不影响。<span class="say">知道"是垃圾邮件"后，出现"免费"和出现"点击"的概率各自算，互不干扰</span>。现实中几乎不成立，但好用。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>词频 / 词袋模型</h3>
+        <p>朴素贝叶斯把文档当成一袋词：只数每个词出现几次，不关心顺序。<span class="say">「免费 中奖 链接」和「链接 中奖 免费」在它眼里一模一样</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>零频率问题</h3>
+        <p>训练集中从没出现过的词，在某个类别下的概率是 0。<span class="say">只要邮件里出现一次这个词，那个类别的后验直接归零</span>，模型再也不能说那句话。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>拉普拉斯平滑</h3>
+        <p>给每个词的计数都加一个小的"保底" α（通常 α=1）：<b>多项式 NB</b> 用 <span class="mono">P(w|C) = (count(w,C)+α)/(N(C)+α·V)</span>，N(C) 是类别 C 的<b>总词数</b>；<b>伯努利 NB</b> 用 <span class="mono">P(x=1|C) = (count+α)/(N(C)+2α)</span>，N(C) 是类别 C 的<b>文档数</b>，并另估 P(x=0|C)。<span class="say">让"没见过"变成"见得少"，不再一票否决</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>分类器：取后验最大的那个</h3>
+        <p>算完每个类别的后验，谁最大就判谁。<span class="say">不需要输出概率，只要 argmax</span>；而由于分母 P(B) 对所有类别都一样，可以直接比较"先验 × 似然"。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>朴素贝叶斯 = <b>先验</b>（各类的原始占比）× <b>似然</b>（各特征在各类里的出现频率）→ 谁大判谁。它像一位只会"数数"的老会计：不懂语义，但算得快、还基本靠谱。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 BAYES ============ -->
+<section id="bayes">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / BAYES THEOREM</div>
+      <h2>贝叶斯定理：<span class="g">用「猫狗叫声 + 主人是谁」讲清楚</span></h2>
+      <p class="sub">想象一栋公寓楼里住着猫和狗，每只宠物都有主人：<b>猫主人</b>或<b>狗主人</b>。现在你听到一声叫，判断它是谁家的。下面的滑块可以自己改条件，看后验怎么变。</p>
+    </div>
+
+    <div class="formula">
+      <span class="fn">P</span>(A|B) =
+      <span class="fr"><span class="sm">P(B|A) · P(A)</span><span class="sm">────────</span></span>
+      <span class="fr"><span class="sm">P(B)</span></span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 调先验与似然，实时看后验怎么变
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:14px;gap:18px">
+          <div class="range-line" style="flex:1;min-width:240px">
+            <span>先验 P(猫主人) =</span>
+            <input type="range" id="nbPrior" min="5" max="95" step="5" value="50">
+            <output id="nbPriorOut">0.50</output>
+          </div>
+          <div class="range-line" style="flex:1;min-width:240px">
+            <span>似然 P(喵叫|猫主人) =</span>
+            <input type="range" id="nbLikCat" min="5" max="95" step="5" value="90">
+            <output id="nbLikCatOut">0.90</output>
+          </div>
+          <div class="range-line" style="flex:1;min-width:240px">
+            <span>似然 P(喵叫|狗主人) =</span>
+            <input type="range" id="nbLikDog" min="5" max="95" step="5" value="10">
+            <output id="nbLikDogOut">0.10</output>
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <div class="readout" id="nbBayesOut"></div>
+            <div class="prob-bars" id="nbBayesBars" style="margin-top:14px"></div>
+            <div class="callout violet" style="margin-top:14px;font-size:13px">
+              <b>关键提醒：</b><span class="mono">P(叫声|猫)</span>（猫会发出这种叫声的概率）<b>≠</b> <span class="mono">P(猫|叫声)</span>（听到这种叫声的是猫的概率）。
+              前者是"证据有多正常"，后者是"结论有多确定"，两者可以差很远——医疗检测里"阳性"就属于这类经典陷阱。
+            </div>
+          </div>
+          <div>
+            <div class="formula-box" id="nbBayesSteps"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>先验是"出身"，似然是"证据含金量"</span><span>分母 P(喵叫) 对两个类别都一样，比较时可以约掉</span><span>证据越强，后验越靠近 0 或 1</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">📐</div><h3>分母为什么能约掉</h3><p class="small">分类时我们要比较 P(类|证据) 谁大。写成贝叶斯定理，分母 P(证据) 对所有类别<b>完全相同</b>，比较时直接约掉：<span class="mono">argmax_c P(c)·P(证据|c)</span>。所以实现里从不需要算那个难算的 P(B)。</p></div>
+      <div class="card v"><div class="ic">🧮</div><h3>数值会溢出，怎么办</h3><p class="small">连乘很多个小概率会变成极小数，计算机直接算就下溢成 0 了。标准做法是<b>取对数</b>：把乘法变加法 <span class="mono">log P(c) + Σ log P(wᵢ|c)</span>，用对数似然比较。若要输出归一化概率，再用 <b>log-sum-exp</b> 稳定归一化：令 m = max_c s_c，则 <span class="mono">P(c|x) = exp(s_c − m) / Σ_j exp(s_j − m)</span>，避免 exp 下溢/上溢。</p></div>
+      <div class="card a"><div class="ic">🎯</div><h3>先验怎么来</h3><p class="small">最简单：<b>用训练集里各类别的比例</b>（最大似然估计 MLE）。如果业务上知道「我们这儿的邮件 90% 是垃圾」，也可以直接把先验改成 0.9——先验是你唯一能注入业务知识的地方。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 NAIVE ============ -->
+<section id="naive">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / THE NAIVE PART</div>
+      <h2>为什么叫「朴素」：<span class="g">假装特征之间不认识</span></h2>
+      <p class="sub">朴素贝叶斯把「同时看到特征 A 和特征 B」的概率，拆成「A 的概率 × B 的概率」。这一步在数学上叫<b>条件独立假设</b>。它几乎总是错的，但换来了极快的训练速度。</p>
+    </div>
+
+    <div class="formula">
+      <span class="fn">P</span>(w₁,w₂|C)
+      <span class="op">≈</span>
+      <span class="fr"><span class="sm">P(w₁|C) · P(w₂|C)</span></span>
+      <span class="op" style="font-size:.7em">（当 w₁ ⊥ w₂ | C，即给定类别时条件独立）</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 拖动相关系数，看"独立假设"错了多少
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:14px">
+          <div class="range-line" style="flex:1;min-width:260px;max-width:420px">
+            <span>两个特征的条件相关系数 ρ =</span>
+            <input type="range" id="nbRho" min="-90" max="90" step="5" value="0">
+            <output id="nbRhoOut">0.00</output>
+          </div>
+          <span class="muted" style="font-size:12px">ρ 越偏离 0，两个特征越"抱团"，独立假设越离谱</span>
+        </div>
+        <div class="two-col">
+          <div>
+            <div class="readout" id="nbNaiveOut"></div>
+            <div style="margin-top:14px" id="nbNaiveBars"></div>
+          </div>
+          <div>
+            <div class="formula-box" id="nbNaiveSteps"></div>
+            <div class="callout pink" style="margin-top:14px;font-size:13px">
+              <b>什么时候这个假设最离谱？</b>例如「免费」和「点击」在垃圾邮件里经常同现（正相关），朴素贝叶斯会把联合概率 <span class="mono">P(免费,点击|垃圾)</span> 拆成两个边缘概率相乘，从而<b>低估这个共现证据</b>；相反，互斥或负相关的词则会被<b>高估共现</b>。所以它天然不擅长表达词与词之间的搭配与上下文——这正是判别式模型（逻辑回归、SVM）和上下文模型（LSTM/Transformer）更强的地方。注意：<b>零相关不等于一般意义的独立</b>，只有当给定类别下所有特征的联合分布都能分解成边缘乘积时，朴素假设才严格成立；下面的演示只是固定边缘概率的二值玩具模型。
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>本演示中 ρ=0 时两特征独立（二值玩具模型）；一般情形零相关 ≠ 独立，朴素假设要求给定类别下所有特征联合条件独立</span><span>|ρ| 越大，真实联合概率与乘积估计的差距越大</span><span>正相关时 NB 乘积低估共现，负相关时高估共现</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>为什么明知不成立还要用？</h3>
+        <p class="small">因为<b>分类只需要相对大小</b>，而独立假设给每个特征贡献 log P(wᵢ|C) 一个<b>可加</b>的分解：算一次词频表，之后每个新文档都是 O(L) 次查表相加。这对海量文本分类（垃圾邮件、情感分析、意图识别）来说是决定性的优势。</p>
+        <p class="small">另外，如果特征之间相关性较弱、样本又少，朴素假设带来的偏差可能换来更小的方差；但是否真的影响不大要用验证集/CV 判断，不能先验假定。工程上这是"用一点偏差换方差收益"的经典权衡；当特征高度相关或同一个词重复出现时，独立假设会把相关证据反复相乘，后验容易被推向接近 0 或 1（过度自信）。</p>
+      </div>
+      <div class="card v">
+        <h3>"朴素"还朴素在哪？</h3>
+        <p class="small">除了条件独立，朴素贝叶斯还假设：<b>给定类别时，每个词的分布只由这个类别决定</b>（也就是第 03 节里 P(w|C) 的估计方式）。它不会去学"这个词和那个词一起出现意味着什么"。</p>
+        <p class="small"><span class="kw">一句话</span>：它把"证据"当成一堆互不相干的<b>独立小卡片</b>，每张卡片各自为 A 或 B 投一票，最后按票数定输赢。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 TEXT ============ -->
+<section id="text">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / TEXT CLASSIFICATION</div>
+      <h2>实战：<span class="g">垃圾邮件还是正常邮件？</span></h2>
+      <p class="sub">最经典的朴素贝叶斯任务。训练语料只有 8 封垃圾邮件 + 8 封正常邮件（教学示意），先数出每个词在两类里各出现多少次，再看一封新邮件里每个词分别给两类投了多少"对数似然票"。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 选词 / 输入词，实时看每个词的贡献与最终后验
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px;gap:10px">
+          <input class="walk-input" id="nbText" style="flex:1;min-width:220px" value="免费 中奖 点击 明天 会议" aria-label="输入邮件里出现的词">
+          <button class="btn-sm primary" id="nbApply">应用到邮件</button>
+          <button class="btn-sm" id="nbClear">清空</button>
+        </div>
+        <div class="chip-row" id="nbWords" style="margin-bottom:14px"></div>
+        <div class="two-col">
+          <div>
+            <div class="readout" id="nbTextOut"></div>
+            <div style="margin-top:14px" id="nbTextBars"></div>
+          </div>
+          <div>
+            <div class="formula-box" id="nbTextSteps"></div>
+            <p class="small" style="margin-top:12px"><b>为什么用对数？</b>一封邮件有 5 个词、每个词的似然只有 0.1 左右，连乘就是 0.00001；再多几个词就变成 0。取对数后变成加法，既不溢出又能看出每个词的"票数"。</p>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>每个词的贡献 = log P(词|类)</span><span>先验也参与投票：log P(类)</span><span>负的贡献会拉低某一类的后验</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">📨</div><h3>多项式朴素贝叶斯 Multinomial NB</h3><p class="small">最常用于文本：把文档看成词袋，模型假设在给定类别下词的出现次数服从多项分布。<span class="say">计数型</span>——"免费"出现 3 次就贡献 3 倍的对数似然权重。似然为 <span class="mono">P(w|C) = (count(w,C)+α)/(N(C)+α·V)</span>，其中 N(C) 是该类所有文档的总词数（token 数）。</p></div>
+      <div class="card v"><div class="ic">🔢</div><h3>伯努利朴素贝叶斯 Bernoulli NB</h3><p class="small">把每个词看成 0/1 特征，只关心"这个词<b>在不在</b>"，不关心出现几次，而且会对<b>未出现</b>的词乘上 <span class="mono">P(x=0|C)</span>。<span class="say">适合短文本/二值特征</span>（词是否出现、是否做过某事）。与多项式 NB 谁更好取决于任务、文本长度、词表与停用词处理，需要用交叉验证选择。</p></div>
+      <div class="card a"><div class="ic">🧩</div><h3>高斯朴素贝叶斯 Gaussian NB</h3><p class="small">用于<b>连续特征</b>：假设每个特征在每个类别下服从正态分布 <span class="mono">P(x|C) = N(μ_C, σ_C²)</span>，只存均值和方差（可从数据估计）。<span class="say">所以它能处理身高、收入这类数字</span>，但不直接适用于词袋文本；特征分布明显偏态/多峰时可先做变换或改用其他模型。</p></div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <thead><tr><th>变体 / 事件模型</th><th>数据假设</th><th>似然估计</th><th>典型输入</th></tr></thead>
+        <tbody>
+          <tr><td><b>Multinomial NB</b></td><td>给定类别下各词出现次数服从多项分布（词袋）</td><td><span class="mono">P(w|C)=(count(w,C)+α)/(N(C)+αV)</span>，N(C)=该类总词数</td><td>文本词频、计数特征</td></tr>
+          <tr><td><b>Bernoulli NB</b></td><td>给定类别下每个特征独立地服从 Bernoulli 分布（只看出现/不出现）</td><td><span class="mono">P(x=1|C)=(count+α)/(N(C)+2α)</span><br><span class="mono">P(x=0|C)=(N(C)−count+α)/(N(C)+2α)=1−P(x=1|C)</span>，N(C)=该类文档数，count=含该词的文档数</td><td>短文本、二值特征</td></tr>
+          <tr><td><b>Gaussian NB</b></td><td>给定类别下每个连续特征服从正态分布且条件独立</td><td><span class="mono">P(x_j|C)=N(μ_{jC}, σ²_{jC})</span></td><td>连续数值特征</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout reveal">
+      <b>顺便说清一件事：</b>朴素贝叶斯做的是"生成式"建模——它学的是 <span class="mono">P(词|类)</span>（每个类长什么样），而不是直接学 <span class="mono">P(类|词)</span>（怎么分类）。按生成式模型可以从 <span class="mono">P(词|类)</span> 独立采样出粗糙的"假文档"，但只靠词袋独立采样通常写不出通顺文本。小样本时它参数估计方差小、常作为强 baseline，但偏差较大、概率估计容易过度自信（接近 0 或 1），不能把"样本少"等同于"表现一定好"。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 SMOOTHING ============ -->
+<section id="smooth">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / ZERO FREQUENCY</div>
+      <h2>零概率问题与拉普拉斯平滑：<span class="g">别让一个词一票否决</span></h2>
+      <p class="sub">如果"发票"这个词在 8 封垃圾邮件里一次都没出现，那 P(发票|垃圾) = 0。只要新邮件里出现"发票"，垃圾类的似然就乘成 0，后验直接归零——模型从此再也不肯把含"发票"的邮件判成垃圾。拉普拉斯平滑就是给每个词留一点保底。</p>
+    </div>
+
+    <div class="formula">
+      <span class="fn">P</span>(w|C) =
+      <span class="fr"><span class="sm">count(w,C) + α</span><span class="sm">──────────</span></span>
+      <span class="fr"><span class="sm">N(C) + α·V</span></span>
+    </div>
+    <p class="small muted" style="text-align:center;margin-top:6px">多项式 NB：N(C) = 类别 C 文档的总词数（token 数）；V = 词表大小。<br>伯努利 NB：N(C) = 类别 C 的文档数，且每个词分别估计 P(x=1|C) 与 P(x=0|C)。</p>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 拖动 alpha，看没见过的词从 0 变成非零、后验如何被救回
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:14px">
+          <div class="range-line" style="flex:1;min-width:260px;max-width:420px">
+            <span>平滑参数 α =</span>
+            <input type="range" id="nbAlpha" min="0" max="100" step="1" value="100">
+            <output id="nbAlphaOut">1.00</output>
+          </div>
+          <span class="muted" style="font-size:12px">α = 0 表示完全不平滑（经典 MLE），α = 1 是拉普拉斯平滑</span>
+        </div>
+        <div class="two-col">
+          <div>
+            <div class="readout" id="nbSmoothOut"></div>
+            <div style="margin-top:14px" id="nbSmoothBars"></div>
+          </div>
+          <div>
+            <div class="formula-box" id="nbSmoothSteps"></div>
+            <table class="mini-table" style="margin-top:12px">
+              <thead><tr><th>词</th><th>垃圾里出现</th><th>正常里出现</th><th>P(w|垃圾)</th><th>P(w|正常)</th></tr></thead>
+              <tbody id="nbSmoothTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>α=0 时"发票"的 P(w|垃圾) = 0，后验直接归零</span><span>α&gt;0 后每个词都有保底概率</span><span>α 过大又会抹平类别之间的差异</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>α 取多少合适？</h3>
+        <p class="small"><b>α = 1</b>（拉普拉斯）是默认选择，也叫加一平滑：给所有词的计数都加 1。<b>α = 0.1 或 0.01</b> 的"加 epsilon"更保守，但仍是对所有计数加同一个 α，不只是给未登录词兜底。<b>α 过大</b>（例如 α ≫ N(C)/V，即远大于平均每个词的出现次数）会让每个词的估计趋近于 1/V，词之间的差异被抹平，后验主要由先验决定——这也是要避免的。</p>
+        <p class="small">实践中也可以用 <b>Dirichlet 先验</b>（多项式 NB 的标准做法，本质上也是加 α 平滑）平滑每个类别的词频，让"没见过"和"见得少"更自然地连接起来；α 是超参数，可用交叉验证选择。</p>
+      </div>
+      <div class="card v">
+        <h3>除了拉普拉斯，还有什么？</h3>
+        <p class="small"><b>① add-k 平滑</b>：对<b>所有</b>计数都加 k（包括已有词和零计数词），<span class="mono">P(w|C)=(count(w,C)+k)/(N(C)+k·V)</span>；它并不是"只平滑没见过的词"。若只想兜底未见词，那是另一种 UNK 处理（把低频/未见词映射到特殊符号，或只给零计数一个小的保底项），需要单独设计。<br>
+        <b>② 插值平滑 Jelinek-Mercer</b>：在语言模型中通常把高阶模型（如 bigram）与低阶模型（如 unigram）线性插值：<span class="mono">P(w|h)=λ·P_高阶(w|h)+(1−λ)·P_低阶(w)</span>，低阶模型不一定是均匀分布。<br>
+        <b>③ 词袋之外的补救</b>：加 bigram 特征、限制只保留高频词、丢弃极低频词——实践中这往往比调 α 更有效，需用验证集评估。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 USE ============ -->
+<section id="use">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / WHEN TO USE</div>
+      <h2>什么时候用、<span class="g">什么时候别用</span></h2>
+      <p class="sub">朴素贝叶斯至今还在很多线上系统里当"第一版模型"。它的定位很清楚：<b>快、稳、不挑数据，但天花板不高</b>。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card">
+        <h3>✅ 适合用它的场景</h3>
+        <p class="small">· <b>文本 / 垃圾邮件 / 情感分析</b>：最经典的战场，高维稀疏词袋上简单且有效。<br>
+        · <b>实时、在线场景</b>：训练只要扫一遍语料，模型可以直接增量更新。<br>
+        · <b>样本量很小</b>：参数量少、方差小、偏差大，常作为小样本 baseline；但独立假设与平滑设置会让概率估计容易过度自信，实际效果仍要用验证集确认。<br>
+        · <b>需要概率输出</b>：可以输出后验概率，但独立假设常让概率偏向 0 或 1（校准差）；若要按阈值决策，应先做概率校准（如 Platt/isotonic、校准曲线检查）并在验证集选阈值。<br>
+        · <b>多分类、类别很多</b>：每个类别独立统计，不用像 softmax 那样互相牵制。<br>
+        · <b>强 baseline</b>：新任务先跑一个 NB，几分钟就能得到一个可对照的基线。</p>
+      </div>
+      <div class="card v">
+        <h3>❌ 不适合的场景</h3>
+        <p class="small">· <b>特征之间强相关</b>：独立假设的方向取决于相关性——正相关时 NB 会把共现拆成独立证据（低估联合概率、重复计票），负相关/互斥时又会高估共现；判别式模型（逻辑回归、SVM）更合适。<br>
+        · <b>需要捕捉共现</b>：如"免费"+"中奖"这种组合信号，NB 只看边缘词频，无法显式建模。<br>
+        · <b>连续、分布复杂的特征</b>：高斯 NB 的正态假设常常不成立。<br>
+        · <b>需要排序 / 精细的置信度</b>：概率常过度自信、校准差，排序质量一般。<br>
+        · <b>需要理解上下文</b>：词袋 + 独立假设天然无法处理否定、讽刺、长距离依赖。<br>
+        · <b>深度学习时代</b>：复杂文本任务上 BERT/Transformer 通常明显更强；但高维稀疏短文本上 NB 仍可能是强对照，值得保留为 baseline。</p>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>🧰 sklearn 风格 API 速览</h3>
+      <div class="grid2" style="margin-top:6px">
+        <div>
+          <p class="small"><b>训练与预测</b></p>
+          <p class="small mono" style="color:#9fe9ff">from sklearn.naive_bayes import MultinomialNB<br>
+          nb = MultinomialNB(alpha=1.0)<br>
+          nb.fit(X_train, y_train)          # X: 词频矩阵 (n_docs, n_words)<br>
+          nb.predict(X_test)                # → 类别标签<br>
+          nb.predict_proba(X_test)          # → 后验概率（每类一列）<br>
+          nb.predict_log_proba(X_test)      # → 对数后验</p>
+          <p class="small"><b>常用参数</b>：<span class="mono">alpha</span>（平滑，默认 1.0）· <span class="mono">fit_prior</span>（是否用样本比例作先验，默认 True）· <span class="mono">class_prior</span>（手工指定先验）· <span class="mono">norm</span>（伯努利 NB 是否归一化）。</p>
+        </div>
+        <div>
+          <p class="small"><b>配套的文本管线</b></p>
+          <p class="small mono" style="color:#9fe9ff">from sklearn.feature_extraction.text import CountVectorizer<br>
+          vec = CountVectorizer(token_pattern=r"(?u)\b\w+\b")<br>
+          X = vec.fit_transform(corpus)     # 文本 → 词频矩阵<br>
+          # 常见搭配：TfidfVectorizer + LinearSVC / LogisticRegression</p>
+          <p class="small"><b>三个变体</b>：<span class="mono">GaussianNB</span>（连续特征）· <span class="mono">MultinomialNB</span>（词频，文本首选）· <span class="mono">BernoulliNB</span>（词是否出现，二值特征）。</p>
+          <p class="small"><span class="kw">实战建议</span>：中文要先分词（jieba 等），再自己统计词频做 CountVectorizer。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <thead><tr><th>模型</th><th>学习类型</th><th>能否输出概率</th><th>特征相关性能否处理</th><th>训练速度</th><th>典型场景</th></tr></thead>
+        <tbody>
+          <tr><td><b>朴素贝叶斯</b></td><td>生成式</td><td class="good">能（但校准一般）</td><td class="good">不能（假设独立）</td><td class="good">极快</td><td>垃圾邮件、文本分类、baseline</td></tr>
+          <tr><td>逻辑回归</td><td>判别式</td><td class="good">能</td><td class="good">能（线性组合）</td><td>快</td><td>各类分类任务首选 baseline</td></tr>
+          <tr><td>线性 SVM</td><td>判别式</td><td class="good">需额外校准</td><td class="good">能</td><td>中</td><td>高维稀疏文本（效果很好）</td></tr>
+          <tr><td>随机森林</td><td>判别式（集成）</td><td class="good">能</td><td class="good">能</td><td>中</td><td>表格数据</td></tr>
+          <tr><td>BERT / Transformer</td><td>判别式（深度）</td><td class="good">能</td><td class="good">能（上下文）</td><td>慢（需 GPU）</td><td>精度优先的文本理解</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 CHEAT ============ -->
+<section id="cheat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / CHEAT SHEET</div>
+      <h2>一页速查：<span class="g">把朴素贝叶斯装进口袋</span></h2>
+      <p class="sub">公式、参数、复杂度、优缺点，以及「面试可复述」的十句话。</p>
+    </div>
+
+    <div class="cheat-grid reveal">
+      <div class="cheat-card">
+        <h3>🧾 必记公式与数字</h3>
+        <dl>
+          <dt>贝叶斯定理</dt><dd><code>P(A|B) = P(B|A)P(A)/P(B)</code></dd>
+          <dt>分类判据</dt><dd><code>argmax_c P(c)·P(w|c)</code>（分母可约）</dd>
+          <dt>多项式似然</dt><dd><code>P(w|C) = (count(w,C)+α)/(N(C)+α·V)</code>，N(C)=该类总词数</dd>
+          <dt>伯努利似然</dt><dd><code>P(x=1|C)=(count+α)/(N(C)+2α)</code><br><code>P(x=0|C)=(N(C)−count+α)/(N(C)+2α)=1−P(x=1|C)</code>，N(C)=该类文档数</dd>
+          <dt>高斯似然</dt><dd><code>P(x|C) = N(μ_C, σ_C²)</code></dd>
+          <dt>对数似然</dt><dd><code>log P(C) + Σ log P(wᵢ|C)</code></dd>
+          <dt>稳定归一化</dt><dd><code>p_c = exp(s_c−m)/Σ_j exp(s_j−m)</code>，m=max s</dd>
+          <dt>最大似然估计</dt><dd><code>P(c) = n_c / N</code></dd>
+          <dt>平滑 α</dt><dd>默认 1（拉普拉斯）；0 = 不平滑</dd>
+          <dt>训练复杂度</dt><dd><code>O(N·L)</code> 扫一遍语料数词</dd>
+          <dt>预测复杂度</dt><dd><code>O(V)</code>~<code>O(L)</code> 次查表</dd>
+          <dt>存储</dt><dd><code>O(|C|·V)</code> 个词频数</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>⚙️ 三个变体与适用场景</h3>
+        <dl>
+          <dt>MultinomialNB</dt><dd>词频计数；文本分类首选</dd>
+          <dt>BernoulliNB</dt><dd>词是否出现；二值特征</dd>
+          <dt>GaussianNB</dt><dd>连续特征；只需均值方差</dd>
+          <dt>ComplementNB</dt><dd>为长文档 / 类别不均衡改进的变体</dd>
+          <dt>先验来源</dt><dd>训练集类别比例，或按业务手动指定</dd>
+          <dt>必做预处理</dt><dd>分词（中文）、停用词、大小写归一</dd>
+          <dt>适合</dt><dd>垃圾邮件、情感、意图、拼写纠错、实时分类</dd>
+          <dt>不适合</dt><dd>强相关特征、需要共现信号、需要上下文</dd>
+          <dt>优点</dt><dd>训练极快、小样本方差小、可输出概率、易增量更新</dd>
+          <dt>缺点</dt><dd>独立假设限制表达、概率常过度自信/校准差、不擅长共现与上下文</dd>
+          <dt>与深度学习</dt><dd>仍是文本任务的强 baseline 与对照实验</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>🎤 用十句话讲清楚朴素贝叶斯</h3>
+      <ol class="summary">
+        <li><b>一句话：</b>先看各类原本占多大比例（先验），再看证据在各类里多常见（似然），两者相乘谁大判谁。</li>
+        <li><b>贝叶斯定理：</b>P(A|B) = P(B|A)·P(A)/P(B)，它把"结论的概率"和"证据的正常度"互相换算。</li>
+        <li><b>别搞混方向：</b>P(猫|叫声) 和 P(叫声|猫) 是两个不同的东西，医疗检测的"假阳性"就是这么来的。</li>
+        <li><b>分母能约掉：</b>分类时比较各类的后验，P(证据) 对所有类别相同，直接比较 P(类)·P(证据|类)。</li>
+        <li><b>朴素之处：</b>假设给定类别时各特征条件独立，于是联合概率可以拆成一串小概率相乘。</li>
+        <li><b>用对数：</b>连乘会下溢，取对数变加法，既不溢出又能看出每个特征各投了多少票。</li>
+        <li><b>文本模型：</b>多项式 NB 数词频（词袋模型，不看顺序）；伯努利 NB 只看词在不在，并对未出现词乘上 P(x=0|C)；高斯 NB 用于连续特征。</li>
+        <li><b>零频率：</b>训练里在某个类别下没出现的词，MLE 概率为 0，一旦出现就会把该类后验乘成 0。</li>
+        <li><b>拉普拉斯平滑：</b>P(w|C) = (count+α)/(N(C)+αV)（多项式 N(C)=总词数；伯努利 N(C)=文档数、分母用 +2α），α=1 最常用；α 太大（α≫N(C)/V）会抹平词频差异。</li>
+        <li><b>何时用：</b>文本、实时、小样本、多分类、作为 baseline；它能输出概率但常过度自信，做阈值决策前需要概率校准；复杂语义任务通常不如判别式/深度模型。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">10 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">朴素贝叶斯 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过机器学习」的读者制作。语料、词频与后验数值均为教学构造的教学示意，不是任何真实数据集的精确结果。</div>
+      <div class="srcs">
+        <span>📘 <a href="https://en.wikipedia.org/wiki/Naive_Bayes_classifier" target="_blank" rel="noopener">Wikipedia · Naive Bayes classifier</a></span>
+        <span>📄 Bayes <a href="https://web.stanford.edu/~jurafsky/slp3/ed3.pdf" target="_blank" rel="noopener">Bayes' Theorem（Stanford SLP3 第 3 版）</a> · Manning, Raghavan &amp; Schütze <a href="https://nlp.stanford.edu/IR-book/html/htmledition/naive-bayes-classifier-1.html" target="_blank" rel="noopener">Introduction to IR · Naive Bayes</a></span>
+        <span>🔧 <a href="https://scikit-learn.org/stable/modules/naive_bayes.html" target="_blank" rel="noopener">scikit-learn · Naive Bayes（三种变体与参数）</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://scikit-learn.org/stable/modules/feature_extraction.html" target="_blank" rel="noopener">scikit-learn · 文本特征提取（CountVectorizer / TF-IDF）</a></div>
+      <div><a href="https://www.cs.utexas.edu/~mphy/py_prob_nlp.pdf" target="_blank" rel="noopener">UT Austin · 概率与朴素贝叶斯讲义</a></div>
+      <div><a href="https://nlp.stanford.edu/IR-book/html/htmledition/naive-bayes-classifier-1.html" target="_blank" rel="noopener">Stanford IR Book · Naive Bayes</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* =========================================================
+   Tiny toy corpus (教学示意): 8 spam + 8 ham emails
+   ========================================================= */
+const CORPUS = {
+  spam: [
+    ["免费", "中奖", "点击", "链接", "领取"],
+    ["免费", "优惠", "限时", "领取", "转账"],
+    ["中奖", "恭喜", "点击", "链接", "免费"],
+    ["优惠", "折扣", "限时", "下单", "加微信"],
+    ["转账", "加微信", "客服", "领取", "优惠"],
+    ["恭喜", "中奖", "免费", "限时", "点击"],
+    ["下单", "折扣", "客服", "加微信", "转账"],
+    ["领取", "免费", "恭喜", "优惠", "链接"]
+  ],
+  ham: [
+    ["明天", "会议", "项目", "请回复", "文档"],
+    ["下午", "报告", "项目", "安排", "文档"],
+    ["会议", "明天", "安排", "进度", "回复"],
+    ["项目", "文档", "附件", "请回复", "发票"],
+    ["下周", "安排", "会议", "进度", "文档"],
+    ["报告", "附件", "明天", "进度", "回复"],
+    ["下周", "项目", "文档", "安排", "会议"],
+    ["请回复", "附件", "下午", "进度", "报告"]
+  ]
+};
+const VOCAB = [];
+(function buildVocab() {
+  const set = new Set();
+  [...CORPUS.spam, ...CORPUS.ham].forEach(e => e.forEach(w => set.add(w)));
+  VOCAB.push(...set);
+})();
+const COUNTS = { spam: {}, ham: {} };
+const TOTALS = { spam: 0, ham: 0 };
+(function buildCounts() {
+  ["spam", "ham"].forEach(c => {
+    VOCAB.forEach(w => COUNTS[c][w] = 0);
+    CORPUS[c].forEach(e => e.forEach(w => { COUNTS[c][w]++; TOTALS[c]++; }));
+  });
+})();
+const PRIOR = { spam: CORPUS.spam.length / (CORPUS.spam.length + CORPUS.ham.length), ham: CORPUS.ham.length / (CORPUS.spam.length + CORPUS.ham.length) };
+function logP(w, c, alpha) {
+  const V = VOCAB.length;
+  const cnt = COUNTS[c][w] || 0;
+  const p = (cnt + alpha) / (TOTALS[c] + alpha * V);
+  return Math.log(p);
+}
+function logsumexp(arr) {
+  const m = Math.max(...arr);
+  return m + Math.log(arr.reduce((s, v) => s + Math.exp(v - m), 0));
+}
+function posterior(words, alpha) {
+  const scores = {};
+  const per = words.map(w => ({ w, ls: logP(w, "spam", alpha), lh: logP(w, "ham", alpha) }));
+  let s = 0, h = 0;
+  per.forEach(p => { s += p.ls; h += p.lh; });
+  scores.spam = Math.log(PRIOR.spam) + s;
+  scores.ham = Math.log(PRIOR.ham) + h;
+  const norm = logsumexp([scores.spam, scores.ham]);
+  return { per, scores, pSpam: Math.exp(scores.spam - norm), pHam: Math.exp(scores.ham - norm) };
+}
+function bar(label, value, color) {
+  return `<div class="prob-row" style="grid-template-columns:88px 1fr 62px">
+    <span>${label}</span><span class="pb"><i style="width:${Math.max(0, Math.min(100, value * 100))}%;background:${color}"></i></span>
+    <span class="pv">${value.toFixed(3)}</span></div>`;
+}
+
+/* =========================================================
+   1. Bayes theorem playground
+   ========================================================= */
+(function bayesDemo() {
+  const prior = $("#nbPrior"), likC = $("#nbLikCat"), likD = $("#nbLikDog");
+  const pOut = $("#nbPriorOut"), cOut = $("#nbLikCatOut"), dOut = $("#nbLikDogOut");
+  const out = $("#nbBayesOut"), bars = $("#nbBayesBars"), steps = $("#nbBayesSteps");
+  if (!prior || !likC || !likD || !out || !bars || !steps) return;
+
+  function render() {
+    const p = +prior.value / 100, lc = +likC.value / 100, ld = +likD.value / 100;
+    pOut.textContent = p.toFixed(2); cOut.textContent = lc.toFixed(2); dOut.textContent = ld.toFixed(2);
+    // P(猫主人) = p ; P(狗主人) = 1-p
+    // likelihood of "喵叫" under each owner
+    const numC = lc * p, numD = ld * (1 - p);
+    const denom = numC + numD;
+    const postC = denom > 0 ? numC / denom : 0;
+    const postD = denom > 0 ? numD / denom : 0;
+    const ratio = (lc / ld) * (p / (1 - p));
+    out.innerHTML = `<div class="big">后验 P(猫主人 | 喵叫) = ${(postC * 100).toFixed(1)}%</div>
+      <div style="margin-top:6px">反过来说：听到喵叫之后，它有 <b>${(postC * 100).toFixed(1)}%</b> 的可能是猫主人的，
+      <b>${(postD * 100).toFixed(1)}%</b> 的可能是狗主人的（教学示意）。</div>
+      <div style="margin-top:8px">后验比 猫 : 狗 = (先验比 猫:狗) × (似然比 猫:狗) = ${p.toFixed(2)} : ${(1 - p).toFixed(2)} × ${(lc / ld).toFixed(2)} ≈ <b>${(ratio).toFixed(2)} : 1</b>。
+      注意方向统一为 猫:狗；似然比越大，后验越靠近 1。</div>`;
+    bars.innerHTML = bar("P(猫主人|喵叫)", postC, "linear-gradient(90deg,#45d7ff,#8fe9ff)")
+      + bar("P(狗主人|喵叫)", postD, "linear-gradient(90deg,#ff6fae,#ff9cc9)")
+      + `<div class="muted" style="font-size:11.5px;margin-top:8px">注意：这两条加起来正好是 1，因为「这只宠物是猫主人的」和「是狗主人的」构成了全部情况。</div>`;
+    steps.innerHTML = `<div class="formula-box-inner">
+      <div class="fb-line"><span class="fb-k">① 先验</span><span>P(猫主人) = ${p.toFixed(2)}，P(狗主人) = ${(1 - p).toFixed(2)}</span></div>
+      <div class="fb-line"><span class="fb-k">② 似然</span><span>P(喵叫|猫主人) = ${lc.toFixed(2)}，P(喵叫|狗主人) = ${ld.toFixed(2)}</span></div>
+      <div class="fb-line"><span class="fb-k">③ 相乘</span><span>${lc.toFixed(2)}×${p.toFixed(2)} = ${numC.toFixed(4)} ， ${ld.toFixed(2)}×${(1 - p).toFixed(2)} = ${numD.toFixed(4)}</span></div>
+      <div class="fb-line"><span class="fb-k">④ 归一</span><span>分母 P(喵叫) = ${numC.toFixed(4)} + ${numD.toFixed(4)} = ${denom.toFixed(4)}</span></div>
+      <div class="fb-line fb-hi"><span class="fb-k">⑤ 后验</span><span>P(猫主人|喵叫) = ${numC.toFixed(4)} / ${denom.toFixed(4)} = <b>${postC.toFixed(4)}</b></span></div>
+    </div>`;
+  }
+  [prior, likC, likD].forEach(el => el.addEventListener("input", render));
+  render();
+})();
+
+/* =========================================================
+   2. The naive assumption
+   ========================================================= */
+(function naiveDemo() {
+  const rho = $("#nbRho"), rhoOut = $("#nbRhoOut"), out = $("#nbNaiveOut");
+  const bars = $("#nbNaiveBars"), steps = $("#nbNaiveSteps");
+  if (!rho || !out || !bars || !steps) return;
+  // two features, each marginally Bernoulli(p), joint controlled by rho
+  const p1 = 0.5, p2 = 0.5;
+
+  function render() {
+    const r = +rho.value / 100;
+    rhoOut.textContent = (r >= 0 ? "+" : "") + r.toFixed(2);
+    // joint P(both) under a simple Gaussian-ish copula on binary events:
+    // P(11) = p1*p2 + r*sd1*sd2 (approx, clipped)
+    const sd = Math.sqrt(p1 * (1 - p1) * p2 * (1 - p2));
+    const j11 = Math.min(1, Math.max(0, p1 * p2 + r * sd));
+    const naive = p1 * p2;
+    const ratio = j11 / naive;
+    const err = Math.abs(ratio - 1) * 100;
+    out.innerHTML = `<div class="big">真实联合概率 ≈ ${j11.toFixed(4)}，朴素假设给出 ${naive.toFixed(4)}</div>
+      <div style="margin-top:6px">当 ρ = <b>${r.toFixed(2)}</b> 时，两个特征"抱团"程度为${r > 0 ? "正相关（倾向同现）" : r < 0 ? "负相关（倾向互斥）" : "零相关（本二值玩具模型中恰好独立）"}。
+      朴素假设与真实值的偏差约 <b>${err.toFixed(1)}%</b>（教学示意，固定边缘概率 0.5 的二值模型）。</div>
+      <div style="margin-top:8px">${Math.abs(r) < 0.02
+        ? "<span style='color:var(--green)'>在本演示的二值玩具模型中，ρ=0 时 P(w₁,w₂|C)=P(w₁|C)·P(w₂|C)，两特征独立。但一般情形下零相关 ≠ 独立，朴素假设要求给定类别时所有特征联合条件独立。</span>"
+        : r > 0
+          ? "<span style='color:var(--pink)'>正相关时真实联合概率大于乘积：朴素贝叶斯用 P(w₁|C)·P(w₂|C) 会低估共现，把相关证据当成两次独立证据重复计票。</span>"
+          : "<span style='color:var(--pink)'>负相关/互斥时真实联合概率小于乘积：朴素贝叶斯用 P(w₁|C)·P(w₂|C) 会高估共现，给互斥组合打出偏高的似然。</span>"}</div>`;
+    bars.innerHTML = bar("真实 P(w₁,w₂|C)", j11, "linear-gradient(90deg,#45d7ff,#9b8cff)")
+      + bar("朴素 P(w₁|C)·P(w₂|C)", naive, "linear-gradient(90deg,#ffbe5c,#ff6fae)")
+      + bar("比值 真实/朴素", ratio, "linear-gradient(90deg,#4fe0a0,#45d7ff)");
+    steps.innerHTML = `<div class="formula-box-inner">
+      <div class="fb-line"><span class="fb-k">① 假设</span><span>若 w₁ ⊥ w₂ | C，则 P(w₁,w₂|C) = P(w₁|C)·P(w₂|C)</span></div>
+      <div class="fb-line"><span class="fb-k">② 边缘</span><span>P(w₁|C) = ${p1.toFixed(2)}，P(w₂|C) = ${p2.toFixed(2)}（这里取 0.5 便于对照）</span></div>
+      <div class="fb-line"><span class="fb-k">③ 朴素</span><span>${p1.toFixed(2)} × ${p2.toFixed(2)} = ${naive.toFixed(4)}</span></div>
+      <div class="fb-line"><span class="fb-k">④ 相关</span><span>ρ = ${r.toFixed(2)}，P(w₁,w₂|C) = ${p1.toFixed(2)}×${p2.toFixed(2)} + ρ·σ₁σ₂ = ${j11.toFixed(4)}（二值玩具模型，σ₁σ₂ = ${sd.toFixed(2)}）</span></div>
+      <div class="fb-line fb-hi"><span class="fb-k">⑤ 结论</span><span>相对偏差 ${(err).toFixed(1)}%；特征相关时，连乘会把偏差逐项放大（且零相关只保证两两不相关，不等于联合独立）</span></div>
+    </div>`;
+  }
+  rho.addEventListener("input", render);
+  render();
+})();
+
+/* =========================================================
+   3. Text classification
+   ========================================================= */
+(function textDemo() {
+  const input = $("#nbText"), apply = $("#nbApply"), clear = $("#nbClear");
+  const chips = $("#nbWords"), out = $("#nbTextOut"), bars = $("#nbTextBars"), steps = $("#nbTextSteps");
+  if (!input || !apply || !clear || !chips || !out || !bars || !steps) return;
+  const ALPHA = 1;
+  let words = ["免费", "中奖", "点击", "明天", "会议"];
+
+  function renderChips() {
+    chips.innerHTML = VOCAB.map(w => {
+      const on = words.includes(w);
+      return `<button class="chip${on ? " active" : ""}" data-w="${esc(w)}">${esc(w)}${on ? " ✓" : ""}</button>`;
+    }).join("");
+  }
+  function render() {
+    const res = posterior(words, ALPHA);
+    const label = res.pSpam >= res.pHam ? "垃圾邮件" : "正常邮件";
+    out.innerHTML = words.length
+      ? `<div class="big">判定：${label}（P(垃圾) = ${(res.pSpam * 100).toFixed(1)}%）</div>
+         <div style="margin-top:6px">邮件里共有 <b>${words.length}</b> 个词；先验 P(垃圾)=${PRIOR.spam.toFixed(2)}，P(正常)=${PRIOR.ham.toFixed(2)}（按 8:8 语料估计）。</div>
+         <div style="margin-top:8px">${words.map(w => `「${esc(w)}」`).join("、")}</div>`
+      : `<div class="big">先往上面选几个词</div><div style="margin-top:6px">点上面的词标签，或在输入框里写词后点「应用到邮件」。</div>`;
+    bars.innerHTML = bar("P(垃圾|邮件)", res.pSpam, "linear-gradient(90deg,#ff6fae,#ffbe5c)")
+      + bar("P(正常|邮件)", res.pHam, "linear-gradient(90deg,#45d7ff,#8fe9ff)")
+      + `<div class="muted" style="font-size:11.5px;margin-top:10px">每个词的对数似然贡献（log P(词|类)，教学示意）：</div>`
+      + res.per.map(p => `<div class="word-row">
+          <span class="ww">${esc(p.w)}</span>
+          <span class="wb"><i class="s" style="width:${Math.min(100, Math.abs(p.ls) * 45)}%"></i></span>
+          <span class="wv">${p.ls.toFixed(2)}</span>
+          <span class="wb"><i class="h" style="width:${Math.min(100, Math.abs(p.lh) * 45)}%"></i></span>
+          <span class="wv">${p.lh.toFixed(2)}</span>
+        </div>`).join("")
+      + `<div class="muted" style="font-size:11px;margin-top:6px">左两列 = 垃圾侧（粉）、右两列 = 正常侧（青）；数值越负说明这个词越"不常见"于该类。</div>`;
+    const sSpam = res.scores.spam, sHam = res.scores.ham;
+    steps.innerHTML = `<div class="formula-box-inner">
+      <div class="fb-line"><span class="fb-k">① 先验</span><span>log P(垃圾) = ${Math.log(PRIOR.spam).toFixed(3)}，log P(正常) = ${Math.log(PRIOR.ham).toFixed(3)}</span></div>
+      <div class="fb-line"><span class="fb-k">② 逐词</span><span>${res.per.map(p => `log P(${esc(p.w)}|垃圾)=${p.ls.toFixed(2)}，log P(${esc(p.w)}|正常)=${p.lh.toFixed(2)}`).join("<br>") || "（还没有词）"}</span></div>
+      <div class="fb-line"><span class="fb-k">③ 求和</span><span>垃圾侧合计 = ${sSpam.toFixed(3)}，正常侧合计 = ${sHam.toFixed(3)}</span></div>
+      <div class="fb-line fb-hi"><span class="fb-k">④ 判定</span><span>取较大者 → <b>${label}</b>（用 log-sum-exp 减最大值稳定归一化后 P(垃圾)=${res.pSpam.toFixed(3)}；未登录词按 count=0 加平滑处理）</span></div>
+      <div class="fb-line"><span class="fb-k">说明</span><span>本 demo 用 α = 1（拉普拉斯平滑），详见第 04 节</span></div>
+    </div>`;
+  }
+  function setWords(list) {
+    const next = [];
+    list.forEach(w => { if (w && !next.includes(w)) next.push(w); });
+    words = next;
+    renderChips(); render();
+  }
+  chips.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    const w = b.dataset.w;
+    if (words.includes(w)) words = words.filter(x => x !== w); else words.push(w);
+    renderChips(); render();
+  });
+  apply.addEventListener("click", () => {
+    const list = input.value.split(/[\s,，、]+/).map(s => s.trim()).filter(Boolean);
+    words = [];
+    setWords(list);
+  });
+  clear.addEventListener("click", () => { input.value = ""; words = []; renderChips(); render(); });
+  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); apply.click(); } });
+  renderChips(); render();
+})();
+
+/* =========================================================
+   4. Smoothing
+   ========================================================= */
+(function smoothDemo() {
+  const alphaIn = $("#nbAlpha"), alphaOut = $("#nbAlphaOut");
+  const out = $("#nbSmoothOut"), bars = $("#nbSmoothBars"), steps = $("#nbSmoothSteps"), tbl = $("#nbSmoothTable");
+  if (!alphaIn || !out || !bars || !steps || !tbl) return;
+  const FOCUS = "发票"; // 在垃圾邮件中未出现（count=0），只在正常邮件中出现过
+  const WATCH = ["免费", "会议"];
+
+  function render() {
+    const a = +alphaIn.value / 100;
+    alphaOut.textContent = a.toFixed(2);
+    const V = VOCAB.length;
+    const focusExists = VOCAB.includes(FOCUS);
+    const cf = focusExists ? COUNTS.spam[FOCUS] : 0;
+    const ch = focusExists ? COUNTS.ham[FOCUS] : 0;
+    const pS = (cf + a) / (TOTALS.spam + a * V);
+    const pH = (ch + a) / (TOTALS.ham + a * V);
+    const priorS = PRIOR.spam, priorH = PRIOR.ham;
+    const numS = priorS * pS, numH = priorH * pH;
+    const denom = numS + numH;
+    const post = denom > 0 ? numS / denom : 0;
+    const logS = Math.log(priorS) + Math.log(pS);
+    const logH = Math.log(priorH) + Math.log(pH);
+
+    out.innerHTML = `<div class="big">P(垃圾 | 出现「${FOCUS}」) = ${(post * 100).toFixed(1)}%</div>
+      <div style="margin-top:6px">在 8 封垃圾邮件里，「${FOCUS}」出现了 <b>${cf}</b> 次；在 8 封正常邮件里出现了 <b>${ch}</b> 次（教学示意：这个词在垃圾邮件中从未出现，只在正常邮件中出现过）。</div>
+      <div style="margin-top:8px">α = <b>${a.toFixed(2)}</b> 时：P(${FOCUS}|垃圾) = ${pS.toFixed(5)}，P(${FOCUS}|正常) = ${pH.toFixed(5)}。</div>
+      <div style="margin-top:8px">${a === 0
+        ? `<span style='color:var(--pink)'>α = 0：没有任何平滑，P(${FOCUS}|垃圾) = 0，垃圾侧似然被直接乘成 0 —— 一封只含这个词的邮件，模型永远不会判它是垃圾邮件。</span>`
+        : "<span style='color:var(--green)'>α > 0：即使该词在垃圾类没出现，也能得到非零的保底概率，后验不会被单个词一票否决。</span>"}</div>`;
+
+    bars.innerHTML = bar("P(垃圾|发票)", post, "linear-gradient(90deg,#ff6fae,#ffbe5c)")
+      + bar("P(正常|发票)", 1 - post, "linear-gradient(90deg,#45d7ff,#8fe9ff)")
+      + `<div class="muted" style="font-size:11.5px;margin-top:10px">对数似然（不取 log 连乘就会下溢）：</div>`
+      + `<div class="word-row"><span class="ww">垃圾侧</span><span class="wb"><i class="s" style="width:60%"></i></span><span class="wv">${pS > 0 ? logS.toFixed(3) : "−∞"}</span>
+         <span class="wb"><i class="h" style="width:60%"></i></span><span class="wv">${pH > 0 ? logH.toFixed(3) : "−∞"}</span></div>`;
+
+    steps.innerHTML = `<div class="formula-box-inner">
+      <div class="fb-line"><span class="fb-k">① 词表</span><span>V = ${V} 个词，垃圾语料共 ${TOTALS.spam} 个词，正常语料共 ${TOTALS.ham} 个词</span></div>
+      <div class="fb-line"><span class="fb-k">② 公式</span><span>P(w|C) = (count(w,C) + α) / (N(C) + α·V)</span></div>
+      <div class="fb-line"><span class="fb-k">③ 垃圾</span><span>(${cf} + ${a.toFixed(2)}) / (${TOTALS.spam} + ${a.toFixed(2)}×${V}) = ${pS.toFixed(5)}</span></div>
+      <div class="fb-line"><span class="fb-k">④ 正常</span><span>(${ch} + ${a.toFixed(2)}) / (${TOTALS.ham} + ${a.toFixed(2)}×${V}) = ${pH.toFixed(5)}</span></div>
+      <div class="fb-line fb-hi"><span class="fb-k">⑤ 后验</span><span>P(垃圾|${FOCUS}) = ${priorS.toFixed(2)}×${pS.toFixed(5)} / (… + ${priorH.toFixed(2)}×${pH.toFixed(5)}) = <b>${post.toFixed(4)}</b></span></div>
+    </div>`;
+
+    tbl.innerHTML = [FOCUS].concat(WATCH).map(w => {
+      const inV = VOCAB.includes(w);
+      const cs = inV ? COUNTS.spam[w] : 0, chh = inV ? COUNTS.ham[w] : 0;
+      const ps = (cs + a) / (TOTALS.spam + a * V), ph = (chh + a) / (TOTALS.ham + a * V);
+      return `<tr class="${w === FOCUS ? "hl" : ""}">
+        <td>${esc(w)}${inV ? "" : "（未出现）"}</td><td>${cs}</td><td>${chh}</td>
+        <td><b>${ps.toFixed(4)}</b></td><td><b>${ph.toFixed(4)}</b></td></tr>`;
+    }).join("");
+  }
+  alphaIn.addEventListener("input", render);
+  render();
+})();
+
+/* =========================================================
+   5. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "贝叶斯定理 P(A|B) = P(B|A)·P(A)/P(B) 中，分母 P(B) 在分类时为什么可以约掉？", opts: ["因为 P(B) 恒等于 1", "因为它对所有候选类别都相同", "因为 P(B) 一定小于 1", "因为它和先验无关"], a: 1,
+      exp: "分类时比较的是「各类别的后验谁大」，而分母 P(B)（证据本身的概率）对每个类别都是同一个数，比较时直接约掉。于是只需比较 P(类)·P(证据|类)。" },
+    { q: "P(猫|叫声) 与 P(叫声|猫) 的区别是？", opts: ["两者数值完全相等", "前者是已知叫声时是猫的概率，后者是已知是猫时叫这种叫声的概率", "前者是频率，后者是概率", "两者互为倒数"], a: 1,
+      exp: "竖线左边是结论、右边是条件，方向不能反。P(叫声|猫) 衡量「证据有多正常」，P(猫|叫声) 才是我们真正想要的结论——两者可以差很远，医学检测的假阳性就是这样来的。" },
+    { q: "朴素贝叶斯的「朴素」指的是什么假设？", opts: ["所有类别等概率", "给定类别时各特征条件独立", "特征服从正态分布", "每个词出现概率相同"], a: 1,
+      exp: "核心是条件独立假设 P(w₁,w₂|C) = P(w₁|C)·P(w₂|C)。它让联合概率可以拆成一串小概率相乘，训练与预测都极快，代价是捕捉不到特征之间的共现信息。" },
+    { q: "训练集中从未出现的词，直接用最大似然估计会带来什么问题？", opts: ["训练速度变慢", "该词在某个类别下概率为 0，一旦出现就把该类后验打成 0", "词的顺序被打乱", "先验会变成 0"], a: 1,
+      exp: "这就是零频率问题。拉普拉斯平滑 P(w|C)=(count+α)/(N+α·V) 给每个词留一点保底概率，α=1 是最常用的默认值。" },
+    { q: "多项式朴素贝叶斯估计 P(w|C) 时，公式里的 α·V 这一项代表什么？", opts: ["词表大小的乘积项", "给词表里 V 个词各分一份平滑质量", "学习率", "先验的权重"], a: 1,
+      exp: "分母 N(C)+α·V 保证归一化：分子的 α 加总起来正好是 α·V，所以所有词的概率仍然加起来等于 1。" },
+    { q: "关于朴素贝叶斯的工程定位，下列哪句最准确？", opts: ["它是精度最高的文本模型", "它是生成式模型，训练极快、小样本时方差小，但受独立假设限制，常作为快速 baseline；复杂文本任务通常不如判别式/深度模型", "它只能用于连续特征", "它必须先做神经网络预训练"], a: 1,
+      exp: "朴素贝叶斯学的是 P(词|类) 而非 P(类|词)，属于生成式模型；优点是训练只需扫一遍语料、参数少、方差小，缺点是偏差大、独立假设让它抓不住共现、概率常过度自信/校准较差——所以它常被当作快速 baseline 和对照实验，高维稀疏短文本上也常与线性模型竞争。" },
+    { q: "伯努利朴素贝叶斯中，某类有 N(C)=8 篇文档，含词 w 的文档 count=2，α=1，则 P(x=1|C) 与 P(x=0|C) 分别是？", opts: ["3/10 与 7/10", "2/8 与 6/8", "3/9 与 6/9", "1/8 与 7/8"], a: 0,
+      exp: "伯努利 NB 的似然是 P(x=1|C)=(count+α)/(N(C)+2α)=(2+1)/(8+2)=0.3；P(x=0|C)=(N(C)−count+α)/(N(C)+2α)=(8−2+1)/(8+2)=0.7=1−P(x=1|C)。这里 N(C) 是类别文档数，不是类别总词数；每个词都会同时用到出现与未出现两个概率。" },
+    { q: "关于特征相关性与朴素贝叶斯，下面哪句正确？", opts: ["零相关就意味着两个特征完全独立，因此朴素假设总是成立", "正相关时 P(A,B|C)>P(A|C)P(B|C)，NB 乘积低估共现；负相关/互斥时 NB 高估共现；零相关一般也不等于独立", "正相关时 NB 高估共现，负相关时 NB 低估共现", "只要特征两两不相关，所有特征就一定联合独立"], a: 1,
+      exp: "正相关时真实联合概率大于边缘乘积，NB 把共现拆成两个独立乘积会低估共现、重复计票；负相关/互斥时真实联合小于乘积，NB 会高估共现。零相关只是线性不相关，不等于独立（本页二值玩具模型因边缘固定为 0.5 才在 ρ=0 时恰好独立）；朴素假设要求给定类别下所有特征联合条件独立。" },
+    { q: "关于 add-k 平滑与 Jelinek-Mercer 插值，哪句正确？", opts: ["add-k 只给 count=0 的词加 k，其余词不变", "add-k 对所有计数都加 k：P=(count+k)/(N(C)+kV)；Jelinek-Mercer 通常是把高阶模型与低阶模型线性插值，不一定与均匀分布混合", "Jelinek-Mercer 只能与均匀分布混合", "α 越大模型越能区分词频差异"], a: 1,
+      exp: "add-k（拉普拉斯是 k=1）对所有计数加同一个 k，分母加上 k·V 以保持归一化；只处理未见词属于另一种 UNK/兜底策略，不是标准 add-k。Jelinek-Mercer 插值通常是 P(w|h)=λP_高阶(w|h)+(1−λ)P_低阶(w)，低阶模型可以是 unigram 等，不一定均匀。α≫N(C)/V 时各词概率都趋近 1/V，会抹平词频差异、主要由先验决定。" },
+    { q: "朴素贝叶斯输出的后验概率可以直接拿来做疾病/垃圾邮件阈值决策吗？", opts: ["可以，独立假设保证概率天然校准", "可以，但独立假设常导致概率过度自信（接近 0 或 1），阈值决策前应先做校准曲线检查并用 Platt/isotonic 等方法校准", "不可以，朴素贝叶斯完全不能输出概率", "不需要检查，只要 argmax 对就行"], a: 1,
+      exp: "朴素贝叶斯能输出后验概率，但条件独立假设在相关特征上会重复计算证据，使概率系统性偏向 0 或 1；类不平衡和重复词也会加剧过度自信。分类 argmax 有时仍可用，但涉及阈值、置信度或代价敏感决策时，应先检查校准曲线/可靠性图，必要时做 Platt/isotonic 校准并在验证集选阈值。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QCLS = "q", OCLS = "opt";
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QCLS}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OCLS}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll("." + OCLS).forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.${QCLS}[data-q="${qi}"]`).querySelectorAll("." + OCLS).forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经可以给别人讲朴素贝叶斯了 🎉" :
+        score >= 7 ? "不错！回看错题对应章节就稳了。" : "别急，回到 01～04 节再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

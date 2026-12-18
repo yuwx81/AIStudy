@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的循环神经网络图解：用大白话讲清 RNN 展开、梯度消失/爆炸、LSTM 三门一状态、GRU、seq2seq 与注意力前史，配多个互动演示。">
+<title>Memory Across Time Steps · 大白话图解 RNN 与序列模型</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+</style>
+<style>
+/* ================= sequence.html extras ================= */
+.rnn-tape{display:grid;gap:6px}
+.tape-row2{display:grid;grid-template-columns:56px repeat(4,minmax(0,1fr)) 72px;gap:5px;align-items:center}
+.tape-h2{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+.tape-t2{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tape-c2{font-family:var(--mono);font-size:10.5px;color:#dce8fb;text-align:center;padding:6px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:.3s}
+.tape-c2.on{background:rgba(69,215,255,.16);border-color:var(--cyan);color:#fff;box-shadow:0 0 10px rgba(69,215,255,.25)}
+.tape-y2{font-size:10.5px;color:#ffd9a3;text-align:center;font-family:var(--mono)}
+.rnn-formula{font-family:var(--mono);font-size:12px;color:#dbe6fb;background:rgba(6,10,20,.5);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;overflow-x:auto;white-space:nowrap}
+.rnn-formula b{color:var(--cyan)}
+.chart-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.55);padding:10px}
+.chart-box canvas{width:100%;height:auto;display:block}
+.gate-row{display:grid;grid-template-columns:74px 1fr 52px;gap:10px;align-items:center;margin-top:9px;font-size:12.5px;color:var(--muted)}
+.gate-row .gl{font-family:var(--mono);color:#cdd9ee}
+.gate-row .gv{font-family:var(--mono);color:var(--cyan);text-align:right}
+.gate-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.gate-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .2s}
+.cell-state{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cell-box{flex:1;min-width:118px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.cell-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.cell-box b{display:block;font-size:20px;color:var(--cyan);font-family:var(--mono);margin-top:4px}
+.cell-box.a b{color:var(--amber)}
+.attn-grid{display:grid;gap:4px;margin-top:10px;max-width:440px}
+.attn-row{display:grid;grid-template-columns:70px repeat(4,1fr);gap:4px;align-items:center}
+.attn-cell{aspect-ratio:1.6;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:9px;cursor:pointer;transition:.15s;border:1px solid rgba(126,160,255,.1)}
+.attn-h{font-size:10px;color:var(--dim);text-align:center;font-family:var(--mono)}
+.attn-l{font-size:11px;color:#cdd9ee;text-align:right;white-space:nowrap}
+.attn-tgt{border:1px solid var(--line);background:rgba(255,255,255,.03);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:6px 10px;cursor:pointer}
+.attn-tgt.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.bridge-arrow{font-size:20px;color:var(--violet);text-align:center;margin:6px 0}
+@media(max-width:620px){.gate-row{grid-template-columns:62px 1fr 46px}.attn-grid{overflow:auto}.tape-row2{grid-template-columns:44px repeat(4,minmax(0,1fr)) 60px}}
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+  /* ===== 06 NLP task atlas ===== */
+  .at-view{font-family:var(--mono);font-size:12.5px;min-height:120px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(6,10,20,.55);padding:14px;line-height:1.9;color:#dbe7ff;overflow-x:auto}
+  .at-view .dimx{color:var(--dim)}
+  .at-tok{display:inline-block;border:1px solid var(--cyan);color:#bfefff;border-radius:5px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12px}
+  .at-tok.v{border-color:var(--violet);color:#d6cdff}
+  .at-tok.a{border-color:var(--amber);color:#ffe1a9}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>序列模型 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#rnn">RNN 展开</a>
+      <a href="#grad">梯度问题</a>
+      <a href="#lstm">LSTM</a>
+      <a href="#gru">GRU 对比</a>
+      <a href="#s2s">seq2seq 与注意力</a>
+      <a href="#tasks">NLP 任务地图</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 从时间步到记忆</div>
+        <h1><span class="g">Memory Across<br>Time Steps</span></h1>
+        <p class="hero-cn">普通网络「看完就忘」，RNN 却有一支<em>会传递的隐藏状态</em> —— 它把过去带到了现在</p>
+        <p class="lead">图片有固定的形状，可语言、语音、股价都是<b>一条时间线</b>：后面的东西依赖于前面的东西。循环神经网络（RNN）给网络装了一个「记忆」——<b>隐藏状态 h</b>，每读一个时间步就更新一次，把历史一路传下去。这一页从 RNN 展开讲到梯度消失，再到 LSTM 的三门一状态，最后走到 seq2seq 与注意力的前夜。</p>
+        <div class="btn-row">
+          <a class="btn" href="#rnn">从 RNN 展开开始 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#lstm">直接玩 LSTM 三门</a>
+        </div>
+        <div class="hero-meta">
+          <span>🔁 <b>RNN / BPTT / 隐藏状态</b></span>
+          <span>🧠 LSTM · GRU · 三门一状态</span>
+          <span>🌉 seq2seq → 注意力 → Transformer</span>
+          <span>⏱️ 约 25 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="178" rx="150" ry="96"/>
+          <ellipse class="ring" cx="210" cy="178" rx="104" ry="64"/>
+          <path class="arc a1" d="M210 178 C120 40 40 80 58 178"/>
+          <path class="arc a2" d="M210 178 C300 40 380 80 362 178"/>
+          <path class="arc a3" d="M58 178 C150 210 270 210 362 178"/>
+          <circle cx="58" cy="178" r="20" class="node" stroke="#45d7ff"/>
+          <circle cx="210" cy="82" r="16" class="node" stroke="#9b8cff"/>
+          <circle cx="362" cy="178" r="20" class="node" stroke="#ff6fae"/>
+          <circle cx="210" cy="178" r="30" class="node glow" stroke="#45d7ff"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">hₜ</text>
+          <text x="58" y="208">过去</text>
+          <text x="210" y="66">隐藏状态</text>
+          <text x="362" y="208">现在</text>
+          <text x="210" y="258" style="font-size:10px">x₁ → x₂ → x₃ → … → xₜ</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>hₜ</b><span>每一步都在更新的「记忆」向量</span></div>
+      <div class="stat"><b>1990/97</b><span>Elman RNN（1990）/ LSTM（1997）相继问世的年代</span></div>
+      <div class="stat"><b>3 门</b><span>LSTM 的遗忘门 / 输入门 / 输出门</span></div>
+      <div class="stat"><b>2014</b><span>seq2seq + 注意力，通往 Transformer</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「RNN 读一句话」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>序列模型的核心动作只有一个：<b>逐个时间步读取输入 xₜ，结合上一步的隐藏状态 hₜ₋₁，算出新的 hₜ</b>。把这个过程按时间画开，就是 RNN 的「展开图」；训练时用 BPTT 沿时间反向传播。</p>
+        <p>这一路要回答三个问题：<b>① 怎么记住？</b>（隐藏状态循环传递） <b>② 怎么记牢？</b>（LSTM 的门控决定写什么、忘什么、读什么） <b>③ 怎么把一整句变成另一整句？</b>（seq2seq 编码器—解码器 + 注意力）。</p>
+        <div class="contrib">
+          <span><b>① 循环</b> 同一套参数在每个时间步复用，天然处理变长序列</span>
+          <span><b>② 门控</b> LSTM/GRU 用门控制信息流，缓解梯度消失</span>
+          <span><b>③ 全局</b> 注意力让解码时直接看所有输入，不必塞进单一向量</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这几块砖认清</span></h2>
+      <p class="sub">序列模型最容易混淆的就是「时间步 / 隐藏状态 / 自回归 / BPTT」这几个词。每个概念只记一个类比就够，读不懂随时回来查。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>序列数据 Sequential Data</h3>
+        <p>前后有<b>顺序依赖</b>的数据：一句话里的词、一周的股价、一段语音的帧。<span class="say">打乱顺序，意思就变了</span>。普通全连接网络假设输入输出互相独立，处理不了这种「前后有关」的数据。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>时间步 Time Step</h3>
+        <p>序列里的一个位置，记作 t。<span class="say">就像看电影的一帧</span>。第 t 步读入 xₜ，产出隐藏状态 hₜ（有时还产出输出 yₜ）。「时间」不一定是钟表时间，一段文字里第几个词就是第几个时间步。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>隐藏状态 Hidden State</h3>
+        <p>记作 hₜ，是网络的<span class="say">「短期记忆本」</span>。它把第 1 步到第 t 步的信息压缩成一个向量，喂给下一步。每读一个新词就更新一次——这是 RNN 区别于普通网络的关键。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>自回归 Autoregressive</h3>
+        <p>「用过去预测未来」：<span class="mono">P(xₜ | x₁…xₜ₋₁)</span>。<span class="say">一个词一个词地往外蹦，后面依赖前面</span>。GPT 这类生成式语言模型就是自回归的——它只能看到已经生成的部分。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>语言模型 Language Model</h3>
+        <p>给一个词序列分配概率的模型。好模型给「狗在院子里跑」高概率、给「跑在狗院子里院」低概率。<span class="say">本质就是学会了语言的统计规律</span>。困惑度（下一卡）衡量它「有多不意外」。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>困惑度 Perplexity</h3>
+        <p>评估语言模型的常用指标，越低越好。<span class="say">可以理解为「模型猜下一个词时，在多少个词之间纠结」</span>。困惑度 10 约等于每次在 10 个等可能的词里猜。它是交叉熵的指数形式。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>BPTT：沿时间反向传播</h3>
+        <p>Backpropagation Through Time。<span class="say">把 RNN 按时间「展开」成一条很深的链，再像普通网络那样反向传梯度</span>。序列多长，展开后就有多深——这正是梯度容易出问题的根源。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>长距离依赖 Long-range Dependency</h3>
+        <p>句首的词影响句尾的理解，中间隔了很远。<span class="say">「我出生在法国……所以我说法语」</span>。普通 RNN 的梯度传不了这么远，记不住太久以前的事——这是 LSTM/GRU 和注意力要解决的痛点。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>词嵌入 Embedding 回顾</h3>
+        <p>序列模型不直接吃文字，每个词先查表变成向量 xₜ（见 Token 图解那篇）。<span class="say">RNN 里的 xₜ 就是一个词的嵌入向量</span>。没有这一步，词只是编号，无从计算相似度。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>seq2seq：序列到序列</h3>
+        <p>输入一段序列，输出另一段序列：机器翻译、摘要、对话。<span class="say">像「一位听众听完整句，再由一位发言人重新讲一遍」</span>。经典结构是编码器读完整句，解码器逐词吐出结果。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>文字先变成<b>词嵌入 xₜ</b>，RNN 按<b>时间步</b>逐个读取，用<b>隐藏状态 hₜ</b>把过去带到现在；训练时靠 <b>BPTT</b> 沿时间回传梯度。普通 RNN 记不远，于是有了 <b>LSTM</b> 的门；要「一句翻一句」，就有了 <b>seq2seq + 注意力</b>。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 RNN UNROLL ============ -->
+<section id="rnn">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / RNN UNROLLED</div>
+      <h2>把 RNN 展开成一条链：<span class="g">看记忆怎么流动</span></h2>
+      <p class="sub">输入「我 爱 深 度 学 习」六个词。点「下一步」或「自动播放」，跟着隐藏向量 hₜ 一步步变化：每一步都把上一步的记忆和当前词揉在一起。为了让数字看得清，隐藏向量只显示 4 维（真实是 256～4096 维），数值为教学示意。</p>
+    </div>
+
+    <div class="formula reveal">
+      hₜ = <span class="fn">tanh</span>( W·[ hₜ₋₁ , xₜ ] + b )
+      <span class="sm">　把「上一时刻的记忆 hₜ₋₁」和「当前输入 xₜ」拼起来，乘一次权重，过 tanh 压到 −1～1</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 六词输入，逐步观察隐藏状态 hₜ
+        <span class="tag">可播放 · 逐步演示</span>
+      </div>
+      <div class="demo-body">
+        <div class="walk-controls">
+          <button class="btn-sm primary" id="rnnPlay">▶ 自动播放</button>
+          <button class="btn-sm" id="rnnPrev">← 上一步</button>
+          <button class="btn-sm" id="rnnNext">下一步 →</button>
+          <button class="btn-sm" id="rnnReset">↺ 重置</button>
+          <span class="walk-counter" id="rnnCounter">01 / 06</span>
+        </div>
+        <div class="walk-stage">
+          <div class="walk-info">
+            <div class="wk-tag">TIME STEP</div>
+            <h4 id="rnnStepTitle">t = 1 · 读到「我」<span class="wk-en">h₁</span></h4>
+            <p id="rnnStepDesc"></p>
+            <div class="wk-flow" id="rnnFlow"></div>
+            <div class="rnn-formula" id="rnnFormula"></div>
+          </div>
+          <div class="walk-tape" id="rnnTape">
+            <div class="tape-row2 tape-head"><span></span><span>h[1]</span><span>h[2]</span><span>h[3]</span><span>h[4]</span><span>yₜ</span></div>
+          </div>
+        </div>
+        <div class="walk-note"><b>注意：</b>同一个 W 和 b 在六个时间步里<b>完全共用</b>（参数共享），就像同一台机器反复加工流水线上的零件。正因为参数共用，RNN 才能处理任意长度的句子，也不会因句子变长而参数暴涨。</div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>hₜ 是「到此刻为止的压缩记忆」</span><span>tanh 把数值压在 −1～1</span><span>4 维是教学示意，真实高得多</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">🔗</div><h3>① 展开 Unroll</h3><p class="small">把循环按时间复制成一条链：第 1 步 → 第 2 步 → …。看起来像很深的前馈网络，但每一环用的是<b>同一套参数</b>。</p></div>
+      <div class="card v"><div class="ic">🧠</div><h3>② 记忆传递</h3><p class="small">hₜ 把历史压进一个向量。理论上它能记住所有过去，但实际上<span class="kw v">越久的事被「冲淡」得越厉害</span>——下一节就讲为什么。</p></div>
+      <div class="card a"><div class="ic">🔁</div><h3>③ 输出方式</h3><p class="small">可以每一步都输出（如词性标注），也可以只看最后一步（如情感分类），还可以像语言模型那样用 hₜ 预测下一个词。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 GRADIENT ============ -->
+<section id="grad">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / VANISHING & EXPLODING GRADIENTS</div>
+      <h2>为什么普通 RNN <span class="g">「记不远」？</span></h2>
+      <p class="sub">反向传播每经过一个时间步，都要乘上该步的雅可比矩阵（包含循环权重与激活导数）。为建立直觉，下面把每一步简化成一个标量增益 λ：λ&lt;1 连乘后趋近 0（消失），λ&gt;1 则爆炸增长。拖动序列长度和 λ 看梯度幅度怎么变；真实网络是矩阵乘积，不能只看一个数。曲线为教学示意。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 序列长度 / 增益 λ → 梯度幅度曲线
+        <span class="tag">对数纵轴 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="range-line"><span>序列长度 L</span><input type="range" id="gdLen" min="1" max="30" step="1" value="10"><output id="gdLenOut">10</output></div>
+        <div class="range-line" style="margin-top:10px"><span>每步增益 λ</span><input type="range" id="gdLam" min="0.80" max="1.20" step="0.01" value="0.90"><output id="gdLamOut">0.90</output></div>
+        <div class="chart-box" style="margin-top:16px">
+          <canvas id="gdCanvas" width="1100" height="440" aria-label="梯度幅度随序列长度变化的曲线"></canvas>
+        </div>
+        <div class="calc-grid" style="margin-top:14px">
+          <div class="calc-box"><span>λ^L（当前）</span><b id="gdVal">—</b></div>
+          <div class="calc-box warn"><span>梯度状态</span><b id="gdState" style="font-size:14px">—</b></div>
+          <div class="calc-box"><span>参考：λ=0.9 / 1.08</span><b id="gdRef" style="font-size:13px">消失 / 爆炸</b></div>
+        </div>
+        <div class="cv-legend" style="margin-top:12px"><span><i style="background:rgba(69,215,255,.8)"></i>当前 λ</span><span><i style="background:rgba(255,111,174,.8)"></i>λ=0.9（消失）</span><span><i style="background:rgba(255,190,92,.8)"></i>λ=1.08（爆炸）</span><span>纵轴为对数刻度</span></div>
+      </div>
+      <div class="demo-foot"><b>核心机制</b><span>梯度 ≈ 各步雅可比矩阵的连乘</span><span>标量 λ 只是教学简化：真实要看矩阵乘积的奇异值/谱与激活导数</span><span>连乘 → 指数衰减或爆炸，是长距离依赖难学的根源</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>📉 消失 Vanishing</h3>
+        <p class="small">在标量简化下，当每步因子 λ&lt;1，传 10 步只剩 λ¹⁰：λ=0.9 时约 <span class="mono">0.35</span>，30 步只剩约 <span class="mono">0.04</span>。<span class="kw p">远处词的梯度几乎归零</span>，网络很难学到「句首影响句尾」。真实 RNN/BPTT 中，每一步乘的是雅可比矩阵 ∂hₜ/∂hₜ₋₁（含 W 与 tanh/sigmoid 导数），要看连乘矩阵的奇异值/谱半径和激活导数是否让梯度持续衰减。</p>
+      </div>
+      <div class="card a">
+        <h3>📈 爆炸 Exploding</h3>
+        <p class="small">因子 &gt; 1 时反向增长：λ=1.08 传 30 步约 <span class="mono">10</span> 倍，权重被大梯度一顿猛改，训练直接发散。<span class="kw a">梯度裁剪（clip）</span>能缓解爆炸，但对消失无能为力。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>和 CNN 的对比：</b>CNN 的梯度路径短、层间连接规整，加上残差后更稳；RNN 的梯度要沿时间穿过几十上百步，而且<span class="kw">每一步都在乘雅可比矩阵</span>（包含权重与激活导数），所以数值问题格外严重。LSTM 的细胞状态用加法更新，当遗忘门 f≈1、输入门 i≈0（逐元素）时，梯度沿 C 的路径近似直通、可在很长距离上保留；但门值由 sigmoid 产生且随输入变化，f 一旦明显小于 1 梯度仍会衰减，只是比普通 RNN 更容易保住长程信息——和 ResNet 的恒等捷径精神很像。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 LSTM ============ -->
+<section id="lstm">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / LSTM: THREE GATES, ONE STATE</div>
+      <h2>LSTM：<span class="g">三门一状态，学会取舍</span></h2>
+      <p class="sub">LSTM 在隐藏状态之外，多了一条<b>细胞状态 Cₜ</b>（长期记忆的传送带）。三个门 i/f/o 用 sigmoid 压到 0～1，像开关一样决定忘掉多少旧记忆、写入多少新内容、读出多少给外界；<b>候选内容 ĉₜ 用 tanh 压到 −1～1</b>，可正可负，表示要写入的新信息方向和强度。拖下面的滑块，看 Cₜ 和 hₜ 怎么被更新。数值为教学示意。</p>
+    </div>
+
+    <div class="formula reveal" style="line-height:2.05">
+      iₜ = σ(W<sub>i</sub>·[hₜ₋₁, xₜ] + b<sub>i</sub>)　　fₜ = σ(W<sub>f</sub>·[hₜ₋₁, xₜ] + b<sub>f</sub>)　　oₜ = σ(W<sub>o</sub>·[hₜ₋₁, xₜ] + b<sub>o</sub>)<br>
+      ĉₜ = <span class="fn">tanh</span>(W<sub>c</sub>·[hₜ₋₁, xₜ] + b<sub>c</sub>) ∈ (−1, 1)<br>
+      Cₜ = fₜ ⊙ Cₜ₋₁ + iₜ ⊙ ĉₜ　　　hₜ = oₜ ⊙ <span class="fn">tanh</span>(Cₜ)
+      <span class="sm">　σ=sigmoid 把三个门压到 0～1；候选 ĉ 用 tanh 压到 −1～1（不是门）；⊙ 是逐元素相乘　·　三门 + 候选共 4 组权重 W 与偏置 b</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 调节三门与候选，观察记忆更新
+        <span class="tag">滑块实时计算</span>
+      </div>
+      <div class="demo-body">
+        <div class="grid2">
+          <div>
+            <div class="conv-ttl"><span>① 三个门（σ → 0～1）+ 候选（tanh → −1～1）</span></div>
+            <div class="gate-row"><span class="gl">遗忘 fₜ</span><span class="gate-bar"><i id="barF"></i></span><span class="gv" id="valF">0.90</span></div>
+            <input type="range" id="gtF" min="0" max="1" step="0.01" value="0.90" style="width:100%;margin-top:4px">
+            <div class="gate-row"><span class="gl">输入 iₜ</span><span class="gate-bar"><i id="barI"></i></span><span class="gv" id="valI">0.10</span></div>
+            <input type="range" id="gtI" min="0" max="1" step="0.01" value="0.10" style="width:100%;margin-top:4px">
+            <div class="gate-row"><span class="gl">输出 oₜ</span><span class="gate-bar"><i id="barO"></i></span><span class="gv" id="valO">0.80</span></div>
+            <input type="range" id="gtO" min="0" max="1" step="0.01" value="0.80" style="width:100%;margin-top:4px">
+            <div class="gate-row"><span class="gl">候选 ĉₜ</span><span class="gate-bar"><i id="barC"></i></span><span class="gv" id="valC">0.60</span></div>
+            <input type="range" id="gtC" min="-1" max="1" step="0.01" value="0.60" style="width:100%;margin-top:4px">
+          </div>
+          <div>
+            <div class="conv-ttl"><span>② 上一时刻记忆</span></div>
+            <div class="gate-row"><span class="gl">Cₜ₋₁</span><span class="gate-bar"><i id="barCp" style="background:linear-gradient(90deg,var(--pink),var(--amber))"></i></span><span class="gv" id="valCp">0.70</span></div>
+            <input type="range" id="gtCp" min="0" max="1" step="0.01" value="0.70" style="width:100%;margin-top:4px">
+            <div class="cell-state">
+              <div class="cell-box"><span>Cₜ₋₁ 旧记忆</span><b id="cellOld">0.70</b></div>
+              <div class="cell-box a"><span>Cₜ 新记忆</span><b id="cellNew">—</b></div>
+              <div class="cell-box"><span>hₜ 输出</span><b id="cellH">—</b></div>
+            </div>
+            <div class="rnn-formula" id="gateCalc"></div>
+            <button class="btn-sm" id="gateReset" style="margin-top:10px">↺ 恢复默认</button>
+          </div>
+        </div>
+        <div class="callout blue" style="margin-top:16px;padding:12px 14px 12px 44px;font-size:13px" id="gateExplain"></div>
+      </div>
+      <div class="demo-foot"><b>三句话记住</b><span>遗忘门：旧记忆留多少</span><span>输入门：新内容写多少</span><span>输出门：此刻对外说多少</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>🛤️ 为什么能记长？</h3>
+        <p class="small">细胞状态 C 的更新是<b>加法</b>：<span class="mono">f·Cₜ₋₁ + i·ĉ</span>。当遗忘门 f≈1、输入门 i≈0（逐元素）时，Cₜ ≈ Cₜ₋₁——旧记忆几乎原样保留，误差从 Cₜ 回传到 Cₜ₋₁ 的路径乘的因子近似是 f，梯度可以沿这条「传送带」在很长距离上保持量级，不会像普通 RNN 那样每步都被矩阵连乘指数踩扁。</p>
+        <p class="small">但这只是<b>近似</b>：门的取值随时间/输入变化，f&lt;1 时梯度仍会逐步衰减，i 也可能把新信息混入。LSTM 只是提供了一条更接近恒等的路径，并不能保证梯度绝对不衰减。这和 ResNet 的 <span class="mono">y = F(x)+x</span> 是同一个思想：<span class="kw">给梯度和信息修一条更容易直通的短路</span>。</p>
+      </div>
+      <div class="card v">
+        <h3>🔢 门是怎么「学」出来的？</h3>
+        <p class="small">每个门本身是一个小小的神经网络：<span class="mono">σ(W·[hₜ₋₁, xₜ] + b)</span>，sigmoid 把它压到 0～1。W、b 都是训练学出来的，于是网络自己学会「什么时候该忘、什么时候该记」。</p>
+        <p class="small">LSTM 有<b>三个门 + 一个候选内容，共 4 组</b>独立的线性变换（W<sub>i</sub>, W<sub>f</sub>, W<sub>o</sub>, W<sub>c</sub> 及对应偏置），所以参数量约为普通 RNN 的 <b>4 倍</b>——准确说不是「三个门所以 4 倍」，而是「3 门 + 候选 = 4 组权重」，用更多参数换来更精细的记忆控制。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 GRU ============ -->
+<section id="gru">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / GRU & COMPARISON</div>
+      <h2>GRU：<span class="g">两个门，更轻的近似</span></h2>
+      <p class="sub">GRU（Gated Recurrent Unit, 2014）把 LSTM 的三门两状态简化成两门一状态：只有<b>更新门 zₜ</b>和<b>重置门 rₜ</b>，不再单独维护 Cₜ 和 hₜ。效果常常和 LSTM 相当，但参数更少、训练更快。</p>
+    </div>
+
+    <div class="mini-formula reveal" style="font-size:14px;line-height:2;white-space:normal">
+      <b style="color:var(--cyan)">GRU：</b> zₜ = σ(W_z·[hₜ₋₁,xₜ])　 rₜ = σ(W_r·[hₜ₋₁,xₜ])　 ĥₜ = tanh(W·[rₜ·hₜ₋₁, xₜ])　 hₜ = (1−zₜ)·hₜ₋₁ + zₜ·ĥₜ
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:20px">
+      <table>
+        <tr><th>模型</th><th>门 / 状态</th><th>参数量（相对）</th><th>长距离记忆</th><th>适用场景</th></tr>
+        <tr><td><b>普通 RNN</b></td><td>0 门 / 1 状态</td><td>1×</td><td class="kw p">差：梯度很快消失</td><td>短序列、教学基线、算力极受限</td></tr>
+        <tr><td><b>LSTM</b> (1997)</td><td>3 门 / 2 状态（C 与 h）</td><td>约 4×</td><td class="good">强：加法传送带 + 精细门控</td><td>长序列、翻译、语音、需要精细记忆</td></tr>
+        <tr><td><b>GRU</b> (2014)</td><td>2 门 / 1 状态（只有 h）</td><td>约 3×</td><td class="good">接近 LSTM</td><td>数据/算力有限、追求训练速度</td></tr>
+      </table>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>🔄 更新门 zₜ：合并了遗忘+输入</h3>
+        <p class="small">zₜ 决定「保留多少旧状态、写入多少新候选」：<span class="mono">hₜ = (1−z)·hₜ₋₁ + z·ĥₜ</span>。z≈0 时几乎原样保留旧记忆，z≈1 时几乎完全换成新内容——一个门干了两件事。</p>
+      </div>
+      <div class="card v">
+        <h3>🔧 重置门 rₜ：决定忽略多少过去</h3>
+        <p class="small">rₜ 控制计算候选时「要不要参考旧状态」：<span class="mono">r≈0</span> 就好比把历史清掉、只看当前输入，允许模型丢掉与未来无关的记忆。</p>
+        <p class="small muted" style="font-size:12.3px;margin-top:8px">经验法则：LSTM 表达力略强、更稳健；GRU 更快、更省。很多任务上二者差距很小，常常直接选 GRU 降低开销。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 SEQ2SEQ ============ -->
+<section id="s2s">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / SEQ2SEQ & THE ROAD TO ATTENTION</div>
+      <h2>从「一句翻一句」到<span class="g">注意力的前夜</span></h2>
+      <p class="sub">seq2seq 用编码器把整句读成一个上下文向量 c，再由解码器逐词生成译文。问题：再长的句子也只塞进一个向量里。注意力让解码的每一步都能「回看」所有输入位置——这正是 Transformer的核心起点。</p>
+    </div>
+
+    <div class="grid2 reveal" style="align-items:start">
+      <div class="card">
+        <div class="conv-ttl"><span>① 无注意力的 seq2seq</span><span>整句 → 一个向量 c</span></div>
+        <div class="flow" style="margin:12px 0 8px">
+          <span class="node-tok done">我</span><span class="node-tok done">爱</span><span class="node-tok done">机器</span><span class="node-tok on">翻译</span>
+          <span style="color:var(--violet)">→</span>
+          <span class="node-tok" style="border-color:rgba(155,140,255,.4);color:#d6cdff">c</span>
+          <span style="color:var(--cyan)">→</span>
+          <span class="node-tok">I</span><span class="node-tok">love</span><span class="node-tok">ML</span>
+        </div>
+        <p class="small">编码器（左）逐个读完源句，把最后一刻的隐藏状态当作<b>唯一的上下文 c</b>；解码器（右）再逐词吐出译文。<span class="kw p">句子一长，一个向量装不下所有细节</span>，译文质量随长度明显下降。</p>
+      </div>
+      <div class="card v">
+        <div class="conv-ttl"><span>② 加注意力的 seq2seq</span><span>每步都能回看全部源词</span></div>
+        <div class="flow" style="margin:12px 0 8px">
+          <span class="node-tok done">我</span><span class="node-tok done">爱</span><span class="node-tok done">机器</span><span class="node-tok done">翻译</span>
+          <span style="color:var(--violet)">↗</span><span style="color:var(--violet)">↗</span><span style="color:var(--violet)">↗</span><span style="color:var(--violet)">↗</span>
+          <span class="node-tok on" style="background:rgba(155,140,255,.16);border-color:var(--violet)">解码</span>
+        </div>
+        <p class="small">解码每个词时，先用当前状态和所有源位置算一遍<b>对齐分数</b>，得到一组注意力权重，再加权求和出一个「专属上下文」。<span class="kw v">译「机器」时更盯着 source 里的「机器」</span>，长句也不怕。</p>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:18px;align-items:start">
+      <div class="card">
+        <h3>🏫 训练解码：Teacher Forcing（教师强制）</h3>
+        <p class="small">训练时，每个时间步喂给解码器的「上一个词」<b>不是模型自己猜的，而是标准答案里真实的前一个词</b>：把目标序列右移一位（开头加 BOS），位置 t 的输入是 y&lt;t，预测目标是 yₜ。即使模型某步猜错，下一步仍能看到正确前缀，于是各位置可并行计算交叉熵损失，训练稳定高效。</p>
+        <p class="small muted">配合 causal mask：位置 t 只能看已给前缀，不能偷看未来的目标词。序列级损失通常对所有非 PAD 位置求平均或求和。</p>
+      </div>
+      <div class="card v">
+        <h3>🚶 推理解码：自回归 + Exposure Bias</h3>
+        <p class="small">推理时没有标准答案，只能从 BOS（或给定前缀）开始，把<b>模型自己上一步生成的词</b>接回输入，一步生成一个词，直到 EOS 或长度上限（可用贪心、beam search、采样等策略）。</p>
+        <p class="small muted">训练时总以完美前缀为条件，推理时却以自己可能带误差的生成结果为前缀——这种训练/推理分布不一致叫 <b>exposure bias（暴露偏差）</b>，错误可能逐步累积。Scheduled sampling、beam search、序列级训练等可缓解，但不能完全消除。</p>
+      </div>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 注意力的对齐表：解码每个词时在「看」哪些源词
+        <span class="tag">点击目标词切换</span>
+      </div>
+      <div class="demo-body">
+        <div class="chip-row" id="attnTargets" style="margin-bottom:8px">
+          <button class="attn-tgt" data-i="0">I</button>
+          <button class="attn-tgt" data-i="1">love</button>
+          <button class="attn-tgt" data-i="2">machine</button>
+          <button class="attn-tgt on" data-i="3">translation</button>
+        </div>
+        <p class="small muted" style="font-size:12px;margin:0 0 6px">行 = 正在生成的译文词，列 = 源句词，格子里的数 = 注意力权重（越亮权重越高，一行之和为 1）。教学示意。</p>
+        <div class="attn-grid" id="attnGrid"></div>
+        <div class="callout blue" style="margin-top:14px;padding:12px 14px 12px 44px;font-size:13px" id="attnInfo"></div>
+      </div>
+      <div class="demo-foot"><b>关键一步</b><span>注意力把「编码成一个向量」变成「按需查询所有位置」</span><span>权重本身就是一种可解释的「对齐」</span><span>去掉 RNN 外壳，只留注意力 = Transformer</span></div>
+    </div>
+
+    <div class="bridge-arrow reveal">⇅</div>
+    <div class="grid2 reveal" style="margin-top:6px">
+      <div class="card">
+        <h3>🧠 从注意力到 Transformer</h3>
+        <p class="small">2017 年的 Transformer 做了一件大胆的事：<b>把 RNN 整个丢掉</b>，只保留注意力机制。Encoder 用自注意力一次看全输入，Decoder 带掩码自回归生成，位置编码补回顺序。</p>
+        <p class="small">好处是<b>并行</b>：RNN 必须一步步算第 t 步，Transformer 所有位置同时算；而且任意两个位置一步就能交互，长距离依赖不再是难题。</p>
+      </div>
+      <div class="card v">
+        <h3>🔗 姊妹篇继续</h3>
+        <p class="small">想看懂 Q / K / V、多头注意力、位置编码、残差与层归一化怎么拼成 Transformer，请接着读 transformer.html。那篇里的「自注意力」，就是本篇注意力表的推广：每个词都去查询所有词。</p>
+        <p style="margin-top:10px"><a class="btn-sm primary" href="transformer.html">去 Transformer 图解 →</a></p>
+      </div>
+    </div>
+
+    <div class="lineage reveal">
+      <span><b>循环</b> hₜ 传递记忆</span>
+      <span><b>门控</b> LSTM / GRU</span>
+      <span><b>编码</b> seq2seq 的 c</span>
+      <span><b>对齐</b> 注意力权重</span>
+      <span><b>并行</b> Transformer 自注意力</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 NLP TASK ATLAS ============ -->
+<section id="tasks">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / NLP TASK ATLAS</div>
+      <h2>从「一串 token」到<span class="g">「翻译、摘要、问答、听写」</span></h2>
+      <p class="sub">RNN / seq2seq / 注意力讲的是「怎么建模序列」，这一节把图解合集里的语言任务摆成地图：分词、词性、句法、NER、情感、摘要、翻译、问答、语音与多语言。点任务看输入与输出到底长什么样。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-05 · 语言任务「输入 / 输出」切换台
+        <span class="tag">点击任务切换</span>
+      </div>
+      <div class="demo-body">
+        <div class="chip-row" id="nlpTaskRow" style="margin-bottom:12px">
+          <button class="chip active" data-task="seg">分词</button>
+          <button class="chip v" data-task="pos">词性 / 句法</button>
+          <button class="chip a" data-task="ner">NER</button>
+          <button class="chip" data-task="sent">情感分析</button>
+          <button class="chip v" data-task="sum">文本摘要</button>
+          <button class="chip a" data-task="mt">机器翻译</button>
+          <button class="chip" data-task="qa">问答</button>
+          <button class="chip v" data-task="asr">ASR</button>
+          <button class="chip a" data-task="tts">TTS</button>
+          <button class="chip" data-task="multi">多语言</button>
+        </div>
+        <div class="at-view" id="nlpView"></div>
+        <div class="calc-grid" style="margin-top:12px">
+          <div class="res"><span>任务类型</span><b id="nlpUnit">—</b></div>
+          <div class="res"><span>输入输出</span><b id="nlpIO">—</b></div>
+          <div class="res"><span>典型模型</span><b id="nlpModel">—</b></div>
+        </div>
+        <div class="callout blue" style="margin-top:12px;padding:12px 14px 12px 44px;font-size:13px" id="nlpNote"></div>
+      </div>
+      <div class="demo-foot"><b>关键一步</b><span>序列标注：每个 token 一个标签</span><span> seq2seq：读一串、写另一串</span><span>大模型时代：全变成「续写下一个 token」</span></div>
+    </div>
+
+    <div class="formula reveal" style="margin-top:16px">
+      <span class="fn">理解（NLU）</span> 文本 → <span class="op">标签 / 结构</span>　<span style="color:var(--dim)">｜</span>
+      <span class="fn">生成（NLG）</span> 输入 → <span class="op">新文本</span>　<span style="color:var(--dim)">｜</span>
+      <span class="fn">统一后</span> P(next token | prefix)
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:16px">
+      <div class="card"><h3>🔤 分词与词嵌入：一切的入口</h3><p class="small"><b>分词</b>（WordPiece / BPE / SentencePiece）决定模型「看见什么单位」；<b>词嵌入</b>把符号变成向量，让「国王−男人+女人≈女王」这类语义关系有了坐标。中文还要先解决切词歧义，详见 <a href="token.html">Token 图解</a>。</p></div>
+      <div class="card v"><h3>🏷️ 序列标注：一字一标签</h3><p class="small">词性标注（名词/动词）、<b>命名实体识别</b>（人名/地点/时间）、<b>句法分析</b>（依存或成分树）都属于「每个位置都要答案」。经典做法是 BiLSTM-CRF，Transformer 时代用 BERT + 线性头即可。</p></div>
+      <div class="card a"><h3>😊 文本分类：情感、意图、垃圾邮件</h3><p class="small">整句/整段给一个标签。贝叶斯页里的词袋 + log 概率相加就是最经典的基线；深度时代换成 CNN / RNN / Transformer 编码再接分类头。数据少时，<a href="fine-tune.html#transfer">迁移学习</a>往往比换结构更划算。</p></div>
+      <div class="card"><h3>🔁 翻译与摘要：读一串，写另一串</h3><p class="small">两者都是 seq2seq：编码器读源文本，解码器写目标文本。Transformer 论文正是从机器翻译起家，并顺手证明能迁移到句法分析。摘要分抽取式（挑原句）与生成式（重写），后者更容易幻觉。</p></div>
+      <div class="card v"><h3>❓ 问答与对话：找答案还是编答案</h3><p class="small"><b>抽取式 QA</b>从原文里圈片段（SQuAD 思路），<b>生成式 QA</b>自己组织语言；检索增强（RAG）先把相关文档拼进上下文，再让模型回答。评测要看精确匹配 / F1 / 事实一致性，不能只看「说得顺」。</p></div>
+      <div class="card a"><h3>🎧 语音与多语言：模态和语言的扩展</h3><p class="small"><b>ASR</b>把声波变成字（声学特征 → 编码器 → CTC/seq2seq 解码），<b>TTS</b>反过来把字变成波形（文本分析 → 声学模型 → 声码器）。多语言模型靠共享 token / 参数迁移，低资源语言仍吃亏；语音进 LLM 靠音频编码器 + 投影层，见 <a href="llm.html#multimodal">多模态</a>。</p></div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <tr><th>任务族</th><th>典型输出</th><th>评价方式</th><th>主要坑</th></tr>
+        <tr><td><b>分词 / 词性 / NER / 句法</b></td><td>每个 token 一个标签或一棵树</td><td>准确率 / F1 / LAS</td><td>边界歧义、嵌套实体、长句解析退化</td></tr>
+        <tr><td><b>情感 / 意图分类</b></td><td>整段一个类别</td><td>Accuracy / macro-F1</td><td>类别不平衡、反讽、领域迁移</td></tr>
+        <tr><td><b>翻译 / 摘要</b></td><td>另一段文本</td><td>BLEU / ROUGE / 人工</td><td>漏译、重复、摘要幻觉</td></tr>
+        <tr><td><b>问答 / 对话</b></td><td>片段或生成回答</td><td>EM / F1 / 事实一致性</td><td>编造来源、上下文过长被淹没</td></tr>
+        <tr><td><b>ASR / TTS / 多语言</b></td><td>文本 ↔ 波形 / 跨语言输出</td><td>WER / MOS / 跨语言 Benchmark</td><td>口音噪声、韵律机械、低资源语言</td></tr>
+      </table>
+    </div>
+
+    <div class="callout pink reveal" style="margin-top:16px">
+      <b>别被「大模型统一一切」骗了：</b>把任务写成 next-token 只是<b>接口统一</b>，不等于评测统一。NER 仍要看实体边界 F1，翻译看 BLEU，ASR 看 WER，问答看事实一致性；少样本 / 思维链提示不更新参数，微调才把能力写进权重，两者成本和风险完全不同。
+    </div>
+
+    <div class="callout violet reveal" style="margin-top:14px">
+      <b>关联的知识：</b>任务地图的每一格都能往回接到本课的底层机制。<br>
+      <span class="kw v">token 怎么切 → </span><a href="token.html">Token 图解</a> ·
+      <span class="kw v">序列怎么建模 → </span><a href="#rnn">RNN 展开</a> / <a href="#s2s">seq2seq 与注意力</a> ·
+      <span class="kw v">注意力怎么升级成 Transformer → </span><a href="transformer.html">Transformer 图解</a> ·
+      <span class="kw v">文本分类的老办法 → </span><a href="naive-bayes.html">朴素贝叶斯</a> ·
+      <span class="kw v">不改权重只改提示 → </span><a href="llm.html#rag">Prompt &amp; RAG</a> ·
+      <span class="kw v">检索式问答 → </span><a href="rag.html">RAG 图解</a> ·
+      <span class="kw v">小样本适配 → </span><a href="fine-tune.html#transfer">迁移学习</a> ·
+      <span class="kw v">视觉任务对照 → </span><a href="cnn.html#tasks">CV 任务地图</a>
+    </div>
+
+    <div class="lineage reveal">
+      <span><b>符号</b> token / embedding</span>
+      <span><b>标注</b> 词性 / NER / 句法</span>
+      <span><b>分类</b> 情感 / 意图</span>
+      <span><b>生成</b> 翻译 / 摘要</span>
+      <span><b>问答</b> 抽取 / RAG</span>
+      <span><b>语音</b> ASR / TTS</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">9 道题，覆盖 RNN、梯度、LSTM 门控、GRU、seq2seq / 教师强制与 NLP 任务地图。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">序列模型 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过 RNN/LSTM」的读者制作。所有隐藏向量、梯度与注意力权重均为教学构造，不是任何真实模型的精确输出。</div>
+      <div class="srcs">
+        <span>📄 Elman <a href="https://direct.mit.edu/neco/article-abstract/2/4/459/6062" target="_blank" rel="noopener">Finding Structure in Time (1990)</a> · Werbos <a href="https://ieeexplore.ieee.org/document/58319" target="_blank" rel="noopener">BPTT (1990)</a></span>
+        <span>📄 Hochreiter &amp; Schmidhuber <a href="https://direct.mit.edu/neco/article-abstract/9/8/1735/6120" target="_blank" rel="noopener">LSTM (1997)</a> · Cho et al. <a href="https://arxiv.org/abs/1406.1078" target="_blank" rel="noopener">GRU / Encoder-Decoder (2014)</a></span>
+        <span>📄 Bahdanau et al. <a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">Neural Machine Translation by Jointly Learning to Align and Translate (2014)</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="transformer.html">姊妹篇 · Transformer 图解</a></div>
+      <div><a href="time-series.html">姊妹篇 · 时间序列 AI（用过去预测未来）</a></div>
+      <div><a href="token.html">姊妹篇 · Token 图解</a></div>
+      <div><a href="http://colah.github.io/posts/2015-08-Understanding-LSTMs/" target="_blank" rel="noopener">Colah · Understanding LSTMs</a></div>
+      <div><a href="https://web.stanford.edu/~jurafsky/slp3/" target="_blank" rel="noopener">Stanford CS224N · 教材</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+function hashStr(str) {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+  return h;
+}
+const fmt = v => (v >= 0 ? "+" : "") + v.toFixed(2);
+
+/* =========================================================
+   1. RNN unroll tape
+   ========================================================= */
+(function rnnUnroll() {
+  const tape = $("#rnnTape"); if (!tape) return;
+  const TOK = ["我", "爱", "深", "度", "学", "习"];
+  const WH = [
+    [0.70, -0.20, 0.10, 0.05],
+    [0.10, 0.60, -0.20, 0.10],
+    [-0.10, 0.20, 0.70, 0.10],
+    [0.20, 0.10, -0.10, 0.60]
+  ];
+  function vec(t) {
+    let hv = hashStr(t), v = [];
+    for (let d = 0; d < 4; d++) { hv = (Math.imul(hv, 1664525) + 1013904223) >>> 0; v.push(((hv % 2000) / 1000) - 1); }
+    return v;
+  }
+  let states = [], cur = 0, timer = null;
+  function build() {
+    let h = [0, 0, 0, 0];
+    states = [h.slice()];
+    TOK.forEach(t => {
+      const x = vec(t);
+      const nh = h.map((hh, d) => {
+        let s = x[d];
+        for (let j = 0; j < 4; j++) s += WH[d][j] * h[j];
+        return Math.tanh(s);
+      });
+      h = nh; states.push(h.slice());
+    });
+  }
+  function render() {
+    const css = v => "background:rgba(69,215,255," + (0.05 + Math.min(1, Math.abs(v)) * 0.2).toFixed(2) + ")";
+    let html = '<div class="tape-row2 tape-head"><span></span><span>h[1]</span><span>h[2]</span><span>h[3]</span><span>h[4]</span><span>yₜ</span></div>';
+    for (let t = 1; t <= TOK.length; t++) {
+      const h = states[t];
+      const cells = h.map((v, d) => '<div class="tape-c2 ' + (t - 1 === cur ? "on" : "") + '" style="' + css(v) + '">' + fmt(v) + "</div>").join("");
+      html += '<div class="tape-row2"><span class="tape-t2">' + TOK[t-1] + "</span>" + cells +
+        '<span class="tape-y2">' + fmt(h[0]) + "</span></div>";
+    }
+    const buf = tape.querySelector(".tape-hint");
+    tape.innerHTML = html + (buf ? "" : '<div class="tape-hint">黄框 = 当前时间步；yₜ 用 hₜ 的第一维示意「输出」。</div>');
+    tape.querySelectorAll(":scope > div").forEach((row, i) => { if (i >= 1) row.classList.toggle("on-row", i - 1 === cur); });
+    const hPrev = states[cur], hNow = states[cur + 1], x = vec(TOK[cur]);
+    $("#rnnStepTitle").innerHTML = "t = " + (cur+1) + " · 读到「" + TOK[cur] + "」<span class=\"wk-en\">h" + (cur+1) + "</span>";
+    $("#rnnStepDesc").innerHTML = "把上一时刻的记忆 <b>h" + cur + "</b> 和当前词的嵌入 <b>x" + (cur+1) +
+      " = [" + x.map(fmt).join(", ") + "]</b> 拼在一起，过一次线性变换和 tanh，得到新的记忆 <b>h" + (cur+1) + "</b>。";
+    $("#rnnFlow").innerHTML = "h" + cur + " → 拼接 x" + (cur+1) + " → W → tanh → <b>h" + (cur+1) + "</b> → 预测下一个词";
+    $("#rnnFormula").innerHTML = "h" + (cur+1) + " = tanh( W·[h" + cur + ", x" + (cur+1) + "] + b )<br>" +
+      "<b>h" + cur + " = [" + hPrev.map(fmt).join(", ") + "] → h" + (cur+1) + " = [" + hNow.map(fmt).join(", ") + "]</b>";
+    $("#rnnCounter").textContent = String(cur + 1).padStart(2, "0") + " / 06";
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; $("#rnnPlay").textContent = "▶ 自动播放"; } }
+  $("#rnnPlay").addEventListener("click", function () {
+    if (timer) { stop(); return; }
+    this.textContent = "⏸ 暂停";
+    timer = setInterval(() => { if (cur >= TOK.length - 1) { stop(); return; } cur++; render(); }, 1300);
+  });
+  $("#rnnNext").addEventListener("click", () => { stop(); cur = Math.min(TOK.length - 1, cur + 1); render(); });
+  $("#rnnPrev").addEventListener("click", () => { stop(); cur = Math.max(0, cur - 1); render(); });
+  $("#rnnReset").addEventListener("click", () => { stop(); cur = 0; render(); });
+  build(); render();
+})();
+
+/* =========================================================
+   2. Vanishing / exploding gradient chart
+   ========================================================= */
+(function gradChart() {
+  const cv = $("#gdCanvas"); if (!cv) return;
+  const ctx = cv.getContext("2d"); if (!ctx) return;
+  const L = $("#gdLen"), lam = $("#gdLam");
+  function yOf(v) {
+    const lv = Math.log10(Math.max(0.001, Math.min(100, v)));
+    return H - PAD - (lv + 3) / 5 * (H - 2 * PAD);
+  }
+  const W = 1100, H = 440, PAD = 42;
+  function line(fn, color, width, dash) {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.setLineDash(dash || []);
+    for (let l = 1; l <= 30; l++) {
+      const x = PAD + (l - 1) / 29 * (W - 2 * PAD);
+      const y = yOf(fn(l));
+      if (l === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  function render() {
+    const LL = +L.value, LA = +lam.value;
+    $("#gdLenOut").textContent = LL; $("#gdLamOut").textContent = LA.toFixed(2);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#070c18"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(126,160,255,.13)"; ctx.lineWidth = 1;
+    ctx.font = "20px monospace"; ctx.fillStyle = "#9fb2d4";
+    [0.01, 0.1, 1, 10, 100].forEach(v => {
+      const y = yOf(v);
+      ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
+      ctx.fillText(v >= 1 ? String(v) : v.toFixed(2), 4, y + 6);
+    });
+    ctx.fillStyle = "#9fb2d4";
+    ctx.fillText("step 1", PAD, H - 12); ctx.fillText("step 30", W - PAD - 90, H - 12);
+    line(l => Math.pow(0.9, l), "rgba(255,111,174,.9)", 3, [8, 6]);
+    line(l => Math.pow(1.08, l), "rgba(255,190,92,.9)", 3, [8, 6]);
+    line(l => Math.pow(LA, l), "rgba(69,215,255,.95)", 5);
+    const px = PAD + (LL - 1) / 29 * (W - 2 * PAD), py = yOf(Math.pow(LA, LL));
+    ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fillStyle = "#45d7ff"; ctx.fill();
+    ctx.strokeStyle = "rgba(69,215,255,.4)"; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, H - PAD); ctx.stroke();
+    const val = Math.pow(LA, LL);
+    $("#gdVal").textContent = val < 0.01 ? val.toExponential(1) : val.toFixed(3);
+    let state;
+    if (LA < 0.98) state = "消失 ↓"; else if (LA > 1.02) state = "爆炸 ↑"; else state = "基本稳定";
+    $("#gdState").textContent = state;
+    $("#gdState").style.color = LA < 0.98 ? "var(--pink)" : (LA > 1.02 ? "var(--amber)" : "var(--green)");
+  }
+  [L, lam].forEach(el => el.addEventListener("input", render));
+  render();
+})();
+
+/* =========================================================
+   3. LSTM gates
+   ========================================================= */
+(function lstmGates() {
+  const gtF = $("#gtF"); if (!gtF) return;
+  const ids = ["gtF", "gtI", "gtO", "gtC", "gtCp"];
+  function render() {
+    const f = +gtF.value, i = +$("#gtI").value, o = +$("#gtO").value, c = +$("#gtC").value, cp = +$("#gtCp").value;
+    const pairs = [["F", f], ["I", i], ["O", o], ["C", c], ["Cp", cp]];
+    pairs.forEach(([k, v]) => {
+      $("#val" + k).textContent = v.toFixed(2);
+      $("#bar" + k).style.width = (Math.abs(v) * 100).toFixed(0) + "%";
+    });
+    const Ct = f * cp + i * c;
+    const ht = o * Math.tanh(Ct);
+    $("#cellOld").textContent = cp.toFixed(2);
+    $("#cellNew").textContent = Ct.toFixed(3);
+    $("#cellH").textContent = ht.toFixed(3);
+    $("#gateCalc").innerHTML = "Cₜ = " + f.toFixed(2) + "×" + cp.toFixed(2) + " + " + i.toFixed(2) + "×" + c.toFixed(2) + " = <b>" + Ct.toFixed(3) + "</b><br>" +
+      "hₜ = " + o.toFixed(2) + "×tanh(" + Ct.toFixed(3) + ") = <b>" + ht.toFixed(3) + "</b>";
+    let msg = "当前设置下，";
+    if (f >= 0.8 && i <= 0.3) msg += "<b>遗忘门大、输入门小</b>：旧记忆几乎原样保留（Cₜ≈Cₜ₋₁），适合长期保存信息——这就是 LSTM 能记长的秘密。";
+    else if (f <= 0.3 && i >= 0.7) msg += "<b>遗忘门小、输入门大</b>：旧记忆被清掉，几乎全部写入新内容，适合遇到「转折/新主题」时刷新记忆。";
+    else msg += "三个门协同工作：遗忘门决定旧记忆留多少，输入门决定新内容写多少，输出门决定此刻对外透露多少。";
+    if (o <= 0.2) msg += " 但输出门很小，hₜ 接近 0——记忆保存在 C 里，却不对外说。";
+    $("#gateExplain").innerHTML = msg;
+  }
+  ids.forEach(id => $("#" + id).addEventListener("input", render));
+  $("#gateReset").addEventListener("click", () => {
+    const defs = { gtF: 0.9, gtI: 0.1, gtO: 0.8, gtC: 0.6, gtCp: 0.7 };
+    ids.forEach(id => { $("#" + id).value = defs[id]; }); render();
+  });
+  render();
+})();
+
+/* =========================================================
+   4. Seq2seq attention alignment
+   ========================================================= */
+(function attention() {
+  const grid = $("#attnGrid"); if (!grid) return;
+  const SRC = ["我", "爱", "机器", "翻译"];
+  const TGT = ["I", "love", "machine", "translation"];
+  const MAT = [
+    [0.62, 0.08, 0.06, 0.24],
+    [0.10, 0.70, 0.10, 0.10],
+    [0.04, 0.12, 0.76, 0.08],
+    [0.03, 0.06, 0.13, 0.78]
+  ];
+  const INFO = [
+    "生成 <b>「I」</b> 时，注意力最关注源句的「我」（0.62），但也分了一些给「翻译」——模型在确认句子边界。",
+    "生成 <b>「love」</b> 时，权重集中在「爱」（0.70）。注意力学会了简单的词对齐。",
+    "生成 <b>「machine」</b> 时，「机器」得到 0.76 的权重——对齐非常清晰，这正是注意力最擅长的事。",
+    "生成 <b>「translation」</b> 时，「翻译」权重最高（0.78）。每一个目标词都由一组不同的源词加权组合而成。"
+  ];
+  let cur = 3;
+  function render() {
+    let html = '<div class="attn-row"><span></span>' + SRC.map(s => '<div class="attn-h">' + s + "</div>").join("") + "</div>";
+    TGT.forEach((t, ri) => {
+      html += '<div class="attn-row"><span class="attn-l">' + t + "</span>";
+      MAT[ri].forEach((v, ci) => {
+        const on = ri === cur;
+        html += '<div class="attn-cell" style="background:rgba(69,215,255,' + (0.05 + v * 0.9).toFixed(2) + ');color:' +
+          (v > 0.5 ? "#04121a" : "#dce8fb") + ';' + (on ? "outline:2px solid var(--cyan)" : "") + '">' + v.toFixed(2) + "</div>";
+      });
+      html += "</div>";
+    });
+    grid.innerHTML = html;
+    $$(".attn-tgt", $("#attnTargets")).forEach(b => b.classList.toggle("on", +b.dataset.i === cur));
+    $("#attnInfo").innerHTML = INFO[cur] + "<br><span style='color:var(--dim)'>去掉底下的 RNN，让每个词都这样去「查询」所有词，就是自注意力。</span>";
+  }
+  $$(".attn-tgt", $("#attnTargets")).forEach(b => b.addEventListener("click", () => { cur = +b.dataset.i; render(); }));
+  render();
+})();
+
+/* =========================================================
+   5. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "RNN 的隐藏状态 hₜ 主要作用是什么？", opts: ["存模型的权重", "把过去的信息带到当前时间步", "加速矩阵乘法", "替代词嵌入"], a: 1,
+      exp: "hₜ 是截至当前时刻的压缩记忆，每读一个时间步就更新一次，把历史信息传给下一步。" },
+    { q: "普通 RNN 为什么难以学习长距离依赖？", opts: ["序列太长装不下", "梯度沿时间经过雅可比矩阵连乘，容易消失/爆炸", "词向量维度太低", "参数不共享"], a: 1,
+      exp: "BPTT 沿时间回传时，每步都要乘该步的雅可比矩阵（含 W 和激活导数），连乘矩阵的奇异值/谱决定梯度缩放。教学里常简化成一个标量 λ：|λ|<1 连乘后趋近 0，远处词的梯度几乎消失；|λ|>1 则可能爆炸。" },
+    { q: "LSTM 的细胞状态更新 Cₜ = f·Cₜ₋₁ + i·ĉ 中，遗忘门 f≈1、输入门 i≈0 意味着？", opts: ["清空记忆", "旧记忆近似保留，梯度更容易长距离传递", "立刻输出", "候选状态变成 0"], a: 1,
+      exp: "f≈1、i≈0（逐元素）时 Cₜ≈Cₜ₋₁，细胞状态这条近似恒等/加法路径让梯度在很长距离上保持量级；但门值随时间变化，f<1 时仍会衰减，所以只是近似而非绝对不衰减。" },
+    { q: "LSTM 的候选内容 ĉₜ 通常用什么激活函数、取值范围是？", opts: ["sigmoid，0～1", "tanh，−1～1", "ReLU，0～+∞", "softmax，0～1 且和为 1"], a: 1,
+      exp: "三个门 i/f/o 用 sigmoid 得到 0～1 的开关；候选内容 ĉₜ 用 tanh 得到 (−1,1)，可正可负，表示要写入的新信息方向和强度，再乘以输入门 i 后写入细胞状态。" },
+    { q: "seq2seq 训练时常用 teacher forcing（教师强制），它指什么？", opts: ["总把模型自己的预测当下一步输入", "把标准答案的前一个词（目标右移一位）作为解码器下一步输入，配合因果掩码并行训练", "训练时不用任何标签", "只在推理时使用标准答案"], a: 1,
+      exp: "Teacher forcing 把目标序列右移一位作为解码器输入，让每个位置都以真实前缀为条件预测下一个词，可并行算损失、训练稳定；推理时没有标准答案，只能把模型自己生成的词接回输入自回归生成。训练/推理输入分布不一致会带来 exposure bias（暴露偏差）。" },
+    { q: "GRU 与 LSTM 相比，主要区别是？", opts: ["GRU 完全不能记长", "GRU 用两个门、一个状态，参数更少", "GRU 只能处理图像", "GRU 不需要训练"], a: 1,
+      exp: "GRU 把 LSTM 的三门两状态简化为更新门 z、重置门 r 和一个状态 h，参数约为 LSTM 的 3/4，速度更快。" },
+    { q: "经典 seq2seq 的「上下文向量 c」指的是？", opts: ["源句每个词的嵌入", "编码器读完整句后的单个向量", "解码器的第一个输出", "注意力权重矩阵"], a: 1,
+      exp: "没有注意力时，编码器把整句压缩成最后一个隐藏状态 c，解码器只靠它生成——长句信息容易丢失。" },
+    { q: "注意力机制相较单一上下文向量 c 的关键改进是？", opts: ["让模型不用词嵌入", "解码每步都能按权重回看所有源位置", "减少层的数量", "取消隐藏状态"], a: 1,
+      exp: "注意力在解码每一步动态计算对所有源位置的权重并加权求和，长句也能按需取信息，不必把整句塞进一个向量。" },
+    { q: "关于「少样本提示」与「微调」的区别，正确的是？", opts: ["少样本提示会更新模型权重，微调不会", "少样本提示不改参数，只在提示里给几个例子；微调会把能力写进权重", "两者完全等价，只是叫法不同", "微调只能用标注数据，少样本只能用图片"], a: 1,
+      exp: "少样本（in-context learning）把示例放进上下文，参数纹丝不动，换任务只要换提示；微调（含 LoRA）通过梯度更新权重，能力固化、成本更高，也更容易过拟合或灾难性遗忘。" }
+  ];
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => '<div class="q" data-q="' + qi + '">' +
+      '<div class="qt"><span>Q' + String(qi+1).padStart(2,"0") + "</span>" + it.q + "</div>" +
+      '<div class="opts">' + it.opts.map((o, oi) => '<button class="opt" data-q="' + qi + '" data-o="' + oi + '"><span class="k">' +
+      "ABCD"[oi] + "</span><span>" + o + "</span></button>").join("") + "</div>" +
+      '<div class="expl" id="ex-' + qi + '"></div></div>').join("") +
+      '<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ' + QS.length + "</span>" +
+      '<button class="btn-sm" id="quizReset">↺ 重新作答</button>' +
+      '<span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>';
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector('.q[data-q="' + qi + '"]').querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经可以给别人讲 RNN 了 🎉" :
+        score >= 6 ? "很不错！回看错题对应章节就稳了。" : "别急，回到 01～06 节再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+/* =========================================================
+   6. NLP task atlas (interactive-05)
+   ========================================================= */
+(function nlpTaskAtlas() {
+  const view = $("#nlpView"); if (!view) return;
+  const TASKS = {
+    seg: { unit: "序列标注", io: "字符 → 词/子词", model: "BPE / WordPiece / CRF",
+      note: "分词决定后续所有任务的基本单位。英文按空格还有例外，中文必须显式切分；大模型用 BPE 子词把罕见词拆开，兼顾词表大小与覆盖率。详见 token.html。",
+      html: "<div>📌 原句：<span class='at-tok'>我</span><span class='at-tok'>爱</span><span class='at-tok'>机器</span><span class='at-tok'>学习</span></div><div><span class='dimx'>切分结果 →</span> 我 / 爱 / 机器 / 学习</div>" },
+    pos: { unit: "序列标注", io: "token → 词性 / 句法树", model: "BiLSTM-CRF / BERT",
+      note: "词性给每个词贴语法标签，句法分析输出成分树或依存树。它们常作为「中间结构」帮助翻译、问答与信息抽取；Transformer 论文也拿句法分析证明架构通用。",
+      html: "<div>📌 我/r 爱/v 机器/n 学习/n</div><div>🌳 依存：<span class='at-tok v'>爱 → 我（nsubj）</span><span class='at-tok v'>爱 → 学习（obj）</span></div>" },
+    ner: { unit: "序列标注", io: "token → 实体类型", model: "BiLSTM-CRF / BERT-CRF",
+      note: "NER 找人名、地名、机构、时间等。常用 BIO 标记（B-开头 / I-内部 / O-非实体），评测看实体级精确率/召回率/F1，不是逐 token 准确率。",
+      html: "<div>📌 <span class='at-tok a'>李雷</span> 在 <span class='at-tok a'>北京</span> 的 <span class='at-tok a'>百度</span> 工作</div><div><span class='dimx'>输出 →</span> PER:李雷 · LOC:北京 · ORG:百度</div>" },
+    sent: { unit: "文本分类", io: "整段 → 一个标签", model: "词袋+NB / BERT",
+      note: "情感分析是文本分类的典型场景：朴素贝叶斯用词袋 log 概率相加做极快基线，深度模型用 [CLS] 向量接分类头。反讽、否定与领域迁移最容易翻车。",
+      html: "<div>📌 「画面很美，但等了半小时」</div><div><span class='at-tok a'>情感：负面 0.82</span> <span class='dimx'>（转折词决定整体极性）</span></div>" },
+    sum: { unit: "文本生成", io: "长文 → 短文", model: "seq2seq / BART / LLM",
+      note: "抽取式直接挑原句，生成式重新组织语言。评测常用 ROUGE（与参考摘要的 n-gram 重合）。生成式更自然，但更容易「编」出原文没有的事实。",
+      html: "<div>📌 三页会议纪要 →</div><div><span class='at-tok v'>摘要：确认下周三发布 v2，测试覆盖率需达 90%。</span></div>" },
+    mt: { unit: "文本生成", io: "源语言 → 目标语言", model: "seq2seq+Attention / Transformer",
+      note: "Transformer 就是从机器翻译起家的：编码器读源句，解码器自回归写译文，注意力负责源—目标对齐。BLEU 衡量 n-gram 重合，但和人工感受只能粗略对应。",
+      html: "<div>📌 我爱机器学习 →</div><div><span class='at-tok'>I</span><span class='at-tok'>love</span><span class='at-tok v'>machine</span><span class='at-tok v'>learning</span></div><div class='dimx'>译到「machine」时注意力更盯着源句的「机器」。</div>" },
+    qa: { unit: "抽取 / 生成", io: "问题 + 文档 → 答案", model: "BERT-QA / RAG / LLM",
+      note: "抽取式 QA 在原文里圈出片段（EM/F1 评测），生成式自己组织语言（需查事实一致性）。RAG 不改权重，把证据拼进上下文，知识更新只需换文档。",
+      html: "<div>📌 Q：发布会在哪天？ + 会议纪要</div><div><span class='at-tok a'>答案：下周三</span> <span class='dimx'>← 来自第 2 段第 1 句</span></div>" },
+    asr: { unit: "语音 → 文本", io: "波形 → 字符序列", model: "声学特征 + CTC / seq2seq",
+      note: "ASR 先把波形变成梅尔频谱等声学特征，再由编码器 + CTC/注意力解码成文字。评测看 WER（词错误率）；口音、噪声、专有名词是老大难。",
+      html: "<div>🎧 波形 → 梅尔频谱 → 编码器</div><div><span class='at-tok'>今天</span><span class='at-tok'>天气</span><span class='at-tok v'>不错</span></div><div class='dimx'>CTC 解决「音频帧数 ≠ 字数」的对齐问题。</div>" },
+    tts: { unit: "文本 → 语音", io: "字符序列 → 波形", model: "文本分析 + 声学模型 + 声码器",
+      note: "TTS 与 ASR 方向相反：先做文本正则化与音素转换，再生成梅尔频谱，最后由声码器（HiFi-GAN 等）合成波形。自然度看 MOS，韵律机械感是常见短板。",
+      html: "<div>📌 「今天天气不错」→ 音素 → 频谱 → 波形</div><div><span class='at-tok a'>🔊 播放 3.2s</span> <span class='dimx'>重音/停顿决定像不像人</span></div>" },
+    multi: { unit: "跨语言", io: "多种语言 → 共享表示", model: "多语言 BERT / mT5 / LLM",
+      note: "多语言模型把不同语言映射到共享 token / 向量空间，高资源语言能「零样本迁移」到低资源语言；但词表切分不均会让低资源语言 token 更多、更贵也更弱。",
+      html: "<div>📌 中文「你好」 ≈ 英文「hello」 ≈ 法文「bonjour」</div><div><span class='at-tok v'>共享向量空间</span><span class='dimx'>低资源语言常被「挤压」到少量 token 上</span></div>" }
+  };
+  let cur = "seg";
+  function render() {
+    const t = TASKS[cur];
+    view.innerHTML = t.html;
+    $("#nlpUnit").textContent = t.unit;
+    $("#nlpIO").textContent = t.io;
+    $("#nlpModel").textContent = t.model;
+    $("#nlpNote").innerHTML = "<b>" + cur.toUpperCase() + "：</b>" + t.note;
+    $$("#nlpTaskRow .chip").forEach(b => b.classList.toggle("active", b.dataset.task === cur));
+  }
+  $$("#nlpTaskRow .chip").forEach(b => b.addEventListener("click", () => { cur = b.dataset.task; render(); }));
+  render();
+})();
+
+</script>
+</body>
+</html>

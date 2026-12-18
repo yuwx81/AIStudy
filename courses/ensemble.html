@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的集成学习图解：大白话讲清偏差与方差、Bagging 与随机森林、Boosting 与梯度提升、Stacking 元学习器、特征重要性与因果之别，配多个互动演示。">
+<title>Ensembles Beat the Single Star · 大白话图解集成学习</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+/* ================= ensemble.html extras ================= */
+.plot-note{font-size:11.8px;color:var(--dim);margin-top:9px;line-height:1.65}
+.legend-row{display:flex;gap:13px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:11px;align-items:center}
+.legend-row i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.readout2{border:1px solid var(--line2);border-radius:12px;padding:13px 15px;background:rgba(6,10,20,.5);
+  font-size:13.2px;color:var(--muted);margin-top:12px;line-height:1.8}
+.readout2 b{color:var(--cyan)}
+.stat-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat-mini div{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:rgba(6,10,20,.42);text-align:center}
+.stat-mini span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono);letter-spacing:.3px}
+.stat-mini b{font-size:15px;color:var(--cyan);font-family:var(--mono);font-weight:600}
+.flowrow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin-top:8px}
+.flowrow .fbox{flex:1;min-width:150px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+.flowrow .fbox h4{margin:0 0 4px;font-size:13.5px;color:#e3ebfb}
+.flowrow .fbox p{margin:0;font-size:12px;color:var(--muted);line-height:1.6}
+.flowarrow{align-self:center;color:var(--cyan);font-size:20px}
+@media(max-width:980px){
+  #enBgGrid,#enRfGrid{grid-template-columns:1fr!important}
+}
+@media(max-width:620px){
+  .stat-mini{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>集成学习 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#biasvar">偏差方差</a>
+      <a href="#bagging">Bagging</a>
+      <a href="#boost">Boosting</a>
+      <a href="#stack">Stacking</a>
+      <a href="#importance">特征重要性</a>
+      <a href="#compare">选型</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 从一个高手到一群高手</div>
+        <h1><span class="g">Ensembles<br>Beat the Single Star</span></h1>
+        <p class="hero-cn">一群人投票比一个高手更稳 —— <em>把不确定性摊开，让错误互相抵消</em></p>
+        <p class="lead">单个模型总会犯错：有的<b>系统性错</b>（偏差），有的<b>时对时错</b>（方差）。集成学习的想法朴素得可疑——既然一个不稳，那就<b>训练一堆，各干各的，最后投票</b>。但「怎么让这群人错得不一样」，才是 Bagging、Boosting、Stacking 三条路线的真正区别。这一页把它们拆开算给你看：每一棵树的样本、每一轮负梯度/伪残差、每一个元学习器的权重，全都摊在屏幕上。</p>
+        <div class="btn-row">
+          <a class="btn" href="#biasvar">从偏差与方差开始 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#bagging">直接玩 Bagging</a>
+        </div>
+        <div class="hero-meta">
+          <span>🔍 <b>集成 / 基学习器 / 偏差 / 方差</b></span>
+          <span>🌲 Bagging · 随机森林 · Gradient Boosting · Stacking</span>
+          <span>📊 OOB · 负梯度/伪残差 · 特征重要性</span>
+          <span>⏱️ 约 30 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="180" rx="168" ry="120"/>
+          <ellipse class="ring" cx="210" cy="180" rx="112" ry="78"/>
+          <g fill="#0c1426" stroke-width="1.6">
+            <circle cx="92" cy="112" r="24" stroke="#45d7ff"/>
+            <circle cx="150" cy="86" r="24" stroke="#9b8cff"/>
+            <circle cx="268" cy="96" r="24" stroke="#ffbe5c"/>
+            <circle cx="322" cy="140" r="24" stroke="#ff6fae"/>
+          </g>
+          <g stroke="#45d7ff" fill="#45d7ff" opacity=".85">
+            <circle cx="92" cy="112" r="5"/><circle cx="150" cy="86" r="5"/><circle cx="268" cy="96" r="5"/><circle cx="322" cy="140" r="5"/>
+          </g>
+          <path class="arc a1" d="M92 112 C110 60 220 40 268 96"/>
+          <path class="arc a2" d="M150 86 C210 150 250 170 322 140"/>
+          <path class="arc a3" d="M92 112 C150 230 280 230 322 140"/>
+          <circle cx="210" cy="180" r="34" class="node glow" stroke="#4fe0a0"/>
+          <text x="210" y="184" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">投票</text>
+          <text x="210" y="268" style="font-size:10px">一堆模型 → 一个更稳的答案</text>
+          <text x="210" y="330" style="font-size:10px">偏差↓ 靠Boosting · 方差↓ 靠Bagging</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1 个</b><span>基学习器：被反复调用的小模型（树、线性、KNN 都行）</span></div>
+      <div class="stat"><b>≈36.8%</b><span>袋装时每个样本没被抽中的概率 (1−1/n)ⁿ ≈ e⁻¹（约 36.8%）</span></div>
+      <div class="stat"><b>2 条主线</b><span>Bagging 并行降方差 · Boosting 串行降偏差</span></div>
+      <div class="stat"><b>0.1–0.3</b><span>梯度提升常用学习率 η 的经验取值范围（教学经验值）</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「集成学习」总览与四个核心问题</summary>
+      <div class="abstract-body">
+        <p>集成学习（ensemble learning）就是<b>把多个模型的输出组合成一个最终答案</b>。为什么有效？因为单个模型的误差可以拆成两部分：<b>偏差</b>（系统性错，模型本身 too simple/too biased）与<b>方差</b>（换个训练集就变脸，太敏感）。集成主要压<b>方差</b>：如果一群模型的错误<b>互相不相关</b>，平均之后误差会大幅下降；一旦错误高度相关，集成就白做了。</p>
+        <p>四个核心问题：<b>① 怎么让模型「错得不一样」？</b>（Bagging 换数据、Boosting 换目标、随机森林换特征） <b>② 怎么把输出合成一个？</b>（投票 / 平均 / 元学习器） <b>③ 什么时候不该用？</b>（数据太少、单模型已足够强、延迟与成本不允许） <b>④ 特征重要性能说明因果吗？</b>（不能）</p>
+        <div class="contrib">
+          <span><b>① Bagging</b> 有放回抽样 + 投票，稳健、并行友好</span>
+          <span><b>② Boosting</b> 串行纠错，精度高但对噪声标签/轮数敏感，需早停、收缩与子采样</span>
+          <span><b>③ Stacking</b> 基模型预测当新特征，再学一层元模型</span>
+          <span><b>④ 随机森林</b> Bagging + 每次分裂只随机取部分特征</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把十个词认清</span></h2>
+      <p class="sub">集成学习的词汇量不大，但每个词都对应一个具体的机制。这十个词认下来，后面三章基本不用查字典。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>集成（Ensemble）：一群人一起干活</h3>
+        <p>把<b>多个模型</b>的预测组合成一个最终结果。<span class="say">像是请五个人各自写方案，再把五份合起来交</span>。它的价值不在「人多」，而在<b>这群人的错误不相关</b>——如果五个人犯的是同一个错，投票等于没投。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>基学习器（Base learner）：被叫来干活的那个人</h3>
+        <p>集成里每一个独立的模型。<span class="say">Ensemble 是班组，基学习器是组员</span>。可以是决策树、线性回归、KNN、SVM——<b>只要比随机瞎猜强就行</b>。注意不同路线对「基学习器强弱」偏好不同：<b>Boosting</b> 常故意用弱模型（深度 1~3 的树）逐步纠错；<b>随机森林</b> 反而通常用<b>较深、不剪枝</b>的树（低偏差、高方差），再靠 Bagging/特征随机平均降方差——把树限得太浅反而容易欠拟合。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>投票（Voting）：少数服从多数</h3>
+        <p>分类任务里最常见的组合方式：<b>多数票</b>（Hard voting）直接数类别；<b>软投票</b>（Soft voting）把每个模型的<b>类别概率</b>取平均再决定。后者一般更稳，因为「模型觉得自己有 90% 把握」也是一条信息。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>平均（Averaging）：回归任务的老办法</h3>
+        <p>回归任务没法数票，就取<b>平均</b>（也可取中位数，更抗离群点）。<span class="say">五个人各自报一个数字，取平均比取任何一个都稳</span>。数学上：平均 M 个<b>误差不相关</b>的模型，方差会降到原来的约 1/M（这是集成的核心公式）。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>相关性（Correlation）：他们错得像不像</h3>
+        <p>指基学习器之间<b>错误模式的相关程度</b>。<span class="say">五个人如果总在同一题上错，投票就白投了</span>。这是集成<b>唯一的成败关键</b>：Bagging 用「换数据」制造差异，随机森林用「换特征」制造差异，Boosting 用「换目标」制造差异。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>偏差（Bias）：系统性地错</h3>
+        <p>模型<b>平均意义上</b>离真实答案有多远。<span class="say">瞄靶总是偏在左下角</span>。模型太简单、假设太强 → 偏差大。Boosting 主要治它：把「当前整体预测」和「真实值」的差距当成新目标，一轮轮补上。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>方差（Variance）：换个数据就变脸</h3>
+        <p>模型对<b>训练数据的微小变化</b>有多敏感。<span class="say">今天交这版、明天交那版，评分差很大</span>。模型太灵活 → 方差大。Bagging 主要治它：换一份训练集就换一个模型，平均下来就稳了。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>袋装（Bagging）：有放回地抽签</h3>
+        <p>Bootstrap AGGregating：对训练集<b>有放回抽样</b>出多个子集，各训一个模型，再投票/平均。<span class="say">像发牌时允许重复发同一张牌</span>。平行结构，可同时开十台机器一起跑。代表：<b>随机森林</b>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>提升（Boosting）：按错题补课</h3>
+        <p>串行地加模型：每加一个，都<b>专门去修上一个还没修好的部分</b>。<span class="say">像刷题：上一轮做错的题，这一轮重点练</span>。代表：<b>梯度提升</b>（XGBoost / LightGBM / CatBoost）与 <b>AdaBoost</b>。精度常更高，但对噪声标签/学习轮数敏感，需要早停、收缩（学习率）与子采样；树与树之间串行，但单棵树内部的分裂查找、直方图构建等可多线程并行。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>堆叠（Stacking）：再请一个人来打分</h3>
+        <p>把基学习器的<b>预测结果当成新特征</b>，再训练一个「元学习器」来组合。<span class="say">五个组员先写初稿，组长看完初稿决定哪份该采纳多少</span>。做法上要用<b>折外（out-of-fold）预测</b>训练元模型，否则会「偷看答案」。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>集成 = <b>造差异</b>（让模型错得不一样）＋ <b>做组合</b>（投票 / 平均 / 元学习器）。Bagging 靠<b>换数据</b>造差异，Boosting 靠<b>换目标</b>造差异，随机森林再多加一招<b>换特征</b>；组合方式上，分类投票、回归平均、Stacking 让模型学着组合。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 BIAS & VARIANCE ============ -->
+<section id="biasvar">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / BIAS & VARIANCE</div>
+      <h2>为什么「组合」能让模型变强？<span class="g">偏差与方差的分工</span></h2>
+      <p class="sub">单个模型的期望误差可以拆成三块：<b>偏差² ＋ 方差 ＋ 噪声</b>。前两块是你能动手的部分，第三块是数据自带的、谁也拿不走的。集成的本事，是<b>把方差那一块压下去</b>。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span style="color:var(--amber)">E[(y − f̂(x))²]</span>
+      <span class="op">=</span>
+      <span style="color:var(--violet)">Bias</span><sub style="color:var(--violet)">²</sub>
+      <span class="op">+</span>
+      <span style="color:var(--cyan)">Var</span>
+      <span class="op">+</span>
+      <span style="color:var(--pink)">σ²</span>
+      <span class="sm">　偏差：系统性错　·　方差：换个数据集就变脸　·　噪声：数据本身的不确定性</span>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:6px">
+      <div class="card">
+        <div class="ic">🎯</div><h3>偏差大 = 「 Consistently wrong」</h3>
+        <p class="small">模型太简单、或假设太强（用直线拟合曲线），无论换多少训练数据都学不到真相。<b>增加数据没用，加模型容量才有用</b>。Boosting 的思路：保留一个弱模型，但让它<b>专注修正大模型的系统性偏差</b>。</p>
+      </div>
+      <div class="card v">
+        <div class="ic">🎲</div><h3>方差大 = 「Unstable」</h3>
+        <p class="small">模型太灵活，把噪声也学进去了。<b>增加数据有用</b>，减小容量也有用。Bagging 的思路：同一份数据，抽不同的子集，得到几个「抖法不同」的模型，平均它们的抖动 → 方差大幅下降。</p>
+      </div>
+      <div class="card a">
+        <div class="ic">🔗</div><h3>为什么平均能降方差</h3>
+        <p class="small">若 M 个模型误差<b>互不相关</b>，各自方差为 σ²，则平均后方差 ≈ <b>σ²/M</b>；若它们高度相关（相关系数 ρ），则约为 <span class="mono">σ²·(1/M + (M−1)ρ/M)</span>。<b>ρ 越接近 1，集成越白费</b>——这就是「造差异」的意义。</p>
+      </div>
+    </div>
+
+    <div class="demo reveal" style="margin-top:20px">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 拖动模型复杂度，看总误差曲线与最优平衡点
+        <span class="tag">教学示意 · 公式化曲线</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <div class="range-line">
+            <span style="min-width:88px">模型复杂度</span>
+            <input type="range" id="enBvC" min="0" max="100" step="1" value="47" aria-label="模型复杂度">
+            <output id="enBvCOut">0.47</output>
+          </div>
+          <div class="range-line">
+            <span style="min-width:88px">数据噪声 σ</span>
+            <input type="range" id="enBvN" min="0" max="40" step="1" value="10" aria-label="噪声水平">
+            <output id="enBvNOut">0.10</output>
+          </div>
+          <label class="sw"><input type="checkbox" id="enBvEns" checked> 显示集成曲线（M=10，ρ=0.3）</label>
+        </div>
+        <canvas id="enBvCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="enBvOut">正在计算…</div>
+        <p class="plot-note">曲线用一组固定参数化的教学模型画出（偏差² = 0.8(1−c)²，方差 = 1.3c³），用于直观展示<b>偏差与方差如何此消彼长</b>；具体数值是教学示意，形状与结论才是一般规律。</p>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>单模型最优点偏左（太复杂会亏）</span><span>集成把方差压平，最优点可以右移</span><span>噪声 σ 抬高整条曲线，不改变形状</span></div>
+    </div>
+
+    <div class="callout pink reveal">
+      <b>别把这句话记反了：</b>Bagging 主要降<b>方差</b>（并行、稳健、通常更不容易过拟合），Boosting 主要降<b>偏差</b>（串行、精度高，但学习率 × 树数调不好会过拟合）。Stacking 两者都可能改善（因为它自己学怎么组合），但实现最麻烦，也最容易「泄漏」。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 BAGGING ============ -->
+<section id="bagging">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / BAGGING & RANDOM FOREST</div>
+      <h2>有放回地抽签：<span class="g">让一群人错得不一样</span></h2>
+      <p class="sub">Bagging（Bootstrap AGGregating）的全部机制只有两步：<b>① 有放回抽样</b>造出多个「视角不同」的训练集；<b>② 各训一个模型，投票/平均</b>。因为每棵树看到的样本组合不一样，它们的错误模式也就错开，平均之后抖动就被抹平了。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 亲手抽签：每棵树看到哪些样本？投票怎么合起来？
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="enBgTree">🎲 抽一棵树（Bootstrap）</button>
+          <button class="btn-sm" id="enBgAuto">⏩ 连续抽 5 棵</button>
+          <button class="btn-sm" id="enBgReset">↺ 重置</button>
+          <span class="walk-counter" id="enBgCounter">0 棵树</span>
+        </div>
+        <div style="display:grid;grid-template-columns:.9fr 1.1fr;gap:16px" id="enBgGrid">
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">样本平面：实心 = 这棵树抽到的样本，空心 = 没抽到（OOB）</div>
+            <canvas id="enBgCanvas" style="width:100%;display:block"></canvas>
+            <div class="legend-row">
+              <span><i style="background:#45d7ff"></i>真实类别 A</span>
+              <span><i style="background:#ff6fae"></i>真实类别 B</span>
+              <span><i style="background:transparent;border:2px solid #4fe0a0"></i>这棵树预测对了</span>
+              <span><i style="background:transparent;border:2px solid #ff7a7a"></i>这棵树预测错了</span>
+            </div>
+          </div>
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">这棵树抽到的样本编号（重复出现 = 抽样有放回）</div>
+            <div class="seg-line" id="enBgSample"></div>
+            <div class="readout2" id="enBgOut">还没有抽树。</div>
+            <div class="plot-note" style="margin:12px 0 6px">集成投票：每个样本被各棵树投了几票</div>
+            <div id="enBgTable"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>约 36.8%（≈ e⁻¹）样本抽不到 → OOB 估计</span><span>抽到的样本里常有重复 → 每棵树看到约 63.2% 的不同样本</span><span>树与树错得不一样，投票才有意义</span></div>
+    </div>
+
+    <h3 class="reveal" style="margin-top:30px">🌲 随机森林：再多加一招「换特征」</h3>
+    <p class="small reveal" style="max-width:820px">随机森林 = <b>Bagging + 每次分裂只随机取一部分特征来试</b>。只换数据的话，如果有一个特征特别强，所有树都会盯着它，长得一模一样；加入特征随机性后，树与树的差异更大，集成更稳、也不会过度依赖某一个特征。典型设置：分类每次分裂试 <span class="mono">max_features ≈ √d</span> 个特征，回归约 <span class="mono">d/3</span>（也可用全部特征或概率型分裂）；树通常长到较深/不剪枝以降低偏差，靠增加树的数量让泛化误差趋稳（树多到一定程度后收益递减，但不易因树多而过拟合）。</p>
+
+    <div class="demo reveal" style="margin-top:14px">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 单棵树 vs 随机森林：决策边界差在哪？
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <span style="font-size:13px;color:var(--muted)">森林棵数</span>
+          <input type="range" id="enRfN" min="1" max="15" step="1" value="1" style="max-width:200px" aria-label="森林棵数">
+          <output id="enRfNOut">1</output>
+          <button class="btn-sm" id="enRfRebuild">🎲 换一批树</button>
+          <span class="muted" style="font-size:12px">每个节点分裂时，只随机试 1 个特征（共 2 个）</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" id="enRfGrid">
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">左：单棵树（演示为可视化限制深度 2；真实随机森林通常用更深/不剪枝的树）的决策边界</div>
+            <canvas id="enRfLeft" style="width:100%;display:block"></canvas>
+          </div>
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">右：随机森林（投票）的决策边界</div>
+            <canvas id="enRfRight" style="width:100%;display:block"></canvas>
+          </div>
+        </div>
+        <div class="readout2" id="enRfOut">正在计算…</div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>单棵树的边界是方的、硬的</span><span>森林的边界更平滑、更贴合真实分布</span><span>棵树越多越稳，但收益递减</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div>
+        <h4>📐 复杂度与工程</h4>
+        <p class="small">训练：B 棵树可并行，每棵树建 CART 的最坏复杂度约 <span class="mono">O(n²·d·log n)</span>（更精细的实现/预排序可到 <span class="mono">O(n·d·log n)</span> 量级，每次分裂只试 m 个特征时还要乘 m/d 的因子）。<b>树与树之间完全可并行</b>——这是 Bagging 相对 Boosting 最大的工程优势。<br>
+        预测：单棵树 <span class="mono">O(depth)</span>（最坏 <span class="mono">O(n)</span>，不平衡退化时），B 棵树 <span class="mono">O(B·depth)</span>。<br>
+        内存：整棵树要存下来，所以 B 越大越占地方。</p>
+        <h4>✅ OOB（out-of-bag）估计</h4>
+        <p class="small">每次抽样约 <b>36.8%</b> 的样本没被抽到（<span class="mono">(1−1/n)ⁿ ≈ e⁻¹</span>）。用这些「袋外」样本给对应的树打分，再把所有树的袋外误差平均，就是一个<b>不需要额外验证集</b>的泛化误差估计。</p>
+        <h4>⚠️ Bagging 对谁有效？</h4>
+        <p class="small">Bagging 主要降低<b>方差</b>，只对<b>不稳定、高方差</b>的基学习器（如深决策树）效果明显；对线性回归/逻辑回归这类本身很稳的模型，平均几个几乎相同的模型收益微乎其微，甚至主要只是增加计算量。</p>
+      </div>
+      <div>
+        <h4>❌ 局限</h4>
+        <p class="small">① <b>单模型若已经很强很稳</b>，集成收益有限；② <b>模型体积膨胀</b>，线上延迟增加；③ <b>可解释性下降</b>（几百棵树没法画成一棵树）；④ <b>不能外推到训练分布之外</b>（树模型天生如此）；⑤ 对<b>极高维稀疏数据</b>不如线性模型。</p>
+        <div class="callout" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>和深度学习的关系：</b>随机森林/GBDT 在中小规模纯表格数据上通常是<b>强基线</b>——数据量不大时往往比深度模型更稳、且不用调那么多超参；但并非不可战胜，FT-Transformer/TabPFN 等表格深度模型在部分任务上也能竞争。深度模型胜在海量数据 + 图像/文本这类高维稠密结构。工程上常两者对比，选赢的那个。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 BOOSTING ============ -->
+<section id="boost">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / BOOSTING</div>
+      <h2>一步一步加树：<span class="g">拟合负梯度（平方损失下就是残差）</span></h2>
+      <p class="sub">Bagging 让模型「错得不一样」，Boosting 让模型「<b>专门去错别人没错的地方</b>」。核心公式极短：<b>先算当前模型的负梯度（平方损失下就是残差），再让一棵新树去拟合它，最后把它加到当前预测上</b>。一轮一轮，误差被一点点吃掉。分类任务常用对数损失/指数损失，这时拟合的是负梯度/伪残差，而不一定叫「残差」。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span class="fn">F</span><sub style="color:var(--cyan)">m</sub>(x)
+      <span class="op">=</span>
+      <span class="fn">F</span><sub style="color:var(--cyan)">m−1</sub>(x)
+      <span class="op">+</span>
+      <span style="color:var(--amber)">η · f<sub>m</sub>(x)</span>
+      <span class="sm">　f<sub>m</sub>：第 m 棵新树，拟合负梯度 g<sub>i</sub> = −∂L/∂F(x<sub>i</sub>)（平方损失时 = 残差 y<sub>i</sub> − F<sub>m−1</sub>(x<sub>i</sub>)）　·　η：学习率</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 一棵一棵树加上去，看残差怎么被吃掉
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="enBsAdd">➕ 加一棵树</button>
+          <button class="btn-sm" id="enBsReset">↺ 重置</button>
+          <div class="range-line" style="max-width:300px">
+            <span style="min-width:88px">学习率 η</span>
+            <input type="range" id="enBsEta" min="5" max="100" step="5" value="40" aria-label="学习率">
+            <output id="enBsEtaOut">0.40</output>
+          </div>
+          <span class="walk-counter" id="enBsCounter">0 棵树</span>
+        </div>
+        <canvas id="enBsCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="enBsOut">正在计算…</div>
+        <p class="plot-note">上半部分是数据与当前模型曲线 F(x)（每加一棵树，曲线就多一段台阶）；下半部分是<b>当前残差</b>的散点图——残差点越贴近 0，说明这一轮学到的东西越准。</p>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>每棵树都很浅（这里用深度 1 的树桩），但加多了很强</span><span>学习率小 → 要更多树、更慢但更稳</span><span>树加太多 → 开始拟合噪声，过拟合</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>🧮 梯度提升到底在算什么</h3>
+        <p class="small">普通梯度下降更新的是<b>参数</b>；梯度提升更新的是<b>函数本身</b>——把「当前预测」当成待优化的对象，在损失 L 下计算每个样本的负梯度 <span class="mono">g<sub>i</sub> = −∂L(y<sub>i</sub>, F(x<sub>i</sub>))/∂F(x<sub>i</sub>)</span>。平方损失时负梯度恰好就是残差 <span class="mono">r = y − F(x)</span>；对数损失（分类）时得到的是伪残差 <span class="mono">y − p</span>，指数损失则对应 AdaBoost 的加权样本。所以每一步都可以理解为：<b>用一棵树近似这个负梯度/伪残差函数</b>，再把它加进总预测。<span class="say">像一群学徒接力，每一棒只补上一棒没补上的坑</span>。</p>
+        <p class="small">首个模型通常取常数（回归为均值，分类为对数几率/先验），之后再一棵棵加树。</p>
+      </div>
+      <div>
+        <h4>⚙️ 三个关键超参数</h4>
+        <p class="small"><b>① 学习率 η</b>（0.01~0.3 常用）：每棵树的贡献打个折。η 小 → 需要更多树，训练更久但更稳、不易过拟合。<br>
+        <b>② 树的数量 M</b>：加到验证集不再提升就停（early stopping）。<br>
+        <b>③ 树的深度</b>：常用 3~8 层；深度越大越能拟合复杂交互，也越容易过拟合。</p>
+        <h4>❌ 局限</h4>
+        <p class="small">① <b>树间串行</b>：第 m 棵要等前 m−1 棵，但现代实现（XGBoost/LightGBM/CatBoost）会用多线程并行单棵树内的分裂查找/直方图统计，并非「完全不能并行」。<br>② <b>对噪声标签和错标签敏感</b>：Boosting 会持续拟合错误的标签，需早停/鲁棒损失/子采样。<br>③ <b>对轮数敏感</b>：加太多树可能在后期开始拟合噪声，实际必须盯验证集做 early stopping，并用收缩（小 η）、行/列子采样控制。<br>④ <b>调参敏感</b>（η、M、深度、列/行采样比例、正则项）。</p>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px;align-items:start">
+      <div class="card">
+        <h3>🎯 AdaBoost：给样本「加权补课」</h3>
+        <p class="small">AdaBoost 是 Boosting 的经典前身（通常配浅树桩，也可配其他弱学习器）：每轮给<b>被分错的样本</b>提高权重、分对的降低权重；得到一个基学习器后，根据它的加权错误率给它一个发言权重 <span class="mono">α<sub>m</sub> = ½·ln((1−ε<sub>m</sub>)/ε<sub>m</sub>)</span>，最后按 α 做<b>加权投票</b>（回归则加权平均）。</p>
+        <p class="small">它等价于用<b>前向分步加法模型</b>在<b>指数损失</b> <span class="mono">L = Σ exp(−y·F(x))</span> 上做优化；对噪声标签和异常点比较敏感。不要把它和梯度提升的「拟合负梯度」混为一谈：AdaBoost 通过重加权样本实现，而梯度提升直接让新树拟合负梯度/伪残差。</p>
+      </div>
+      <div class="card v">
+        <h3>🧰 XGBoost / LightGBM / CatBoost 怎么更快更强</h3>
+        <p class="small"><b>XGBoost</b>：对损失做二阶泰勒展开（一阶梯度 + 二阶曲率），目标里显式加入 <span class="mono">Ω(f)=γT+½λ‖w‖²</span> 正则、行列采样与缺失值默认分支。<br>
+        <b>LightGBM</b>：在直方图分桶上加速分裂查找；<b>leaf-wise</b>（按最大增益分裂，需限制叶子数防过拟合）；<b>GOSS</b>（梯度单边采样：保留大梯度样本、对小梯度抽样并加权）与 <b>EFB</b>（互斥特征捆绑）进一步加速；<b>CatBoost</b>：有序提升（ordered boosting）缓解目标泄漏/预测偏移，使用对称/遗忘树（oblivious trees）与类别特征处理器。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <thead><tr><th>算法</th><th>核心思路</th><th>分裂/树结构</th><th>偏差-方差与特点</th></tr></thead>
+        <tbody>
+          <tr><td><b>AdaBoost</b></td><td>样本重加权 + 弱学习器加权投票</td><td>通常浅树桩；前向分步加法模型</td><td>优化指数损失；对噪声标签/离群点敏感</td></tr>
+          <tr><td><b>XGBoost</b></td><td>梯度提升 + 二阶泰勒展开</td><td>level-wise/近似直方图，支持缺失值默认分支</td><td>显式 L1/L2 正则 + 行列采样；工程成熟</td></tr>
+          <tr><td><b>LightGBM</b></td><td>直方图 + leaf-wise + GOSS + EFB</td><td>按叶分裂，叶子数可限</td><td>大规模数据快、内存省；小数据需控深度/叶子数</td></tr>
+          <tr><td><b>CatBoost</b></td><td>有序提升 + 对称树 + 类别特征处理</td><td>oblivious trees（同层同分裂）</td><td>类别特征友好、默认参数较稳；训练/推理开销视配置而定</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>📐 复杂度与实现：</b>设 B 棵树、每棵树 T 个叶子、d 维、n 样本，训练约 <span class="mono">O(B · n · T · d)</span>，预测 <span class="mono">O(B · T)</span>（实际还受直方图桶数、缓存、并行度影响）。LightGBM 的<b>直方图</b>用于加速分裂查找，并不是「按梯度排序自动取样」——按梯度做单边采样的是 <b>GOSS</b>，二者要分清；EFB 则用于捆绑稀疏互斥特征。XGBoost / LightGBM / CatBoost 都支持多线程/并行化树内计算。
+    </div>
+
+    <div class="callout violet reveal" style="margin-top:18px">
+      <b>关联的知识：</b>Boosting 的「拟合负梯度」直接借用 <a href="training.html">训练与优化页</a>的梯度概念，只是优化对象从<b>参数</b>换成了<b>函数</b>；基学习器树本身见 <a href="decision-tree.html">决策树</a>，梯度下降/反向传播的背景在 <a href="nn-basics.html">神经网络基础</a>。组合方式上可对比 <a href="#stack">本页 Stacking</a>（学一个元学习器）与 <a href="llm.html#moe">llm.html 的 MoE</a>（稀疏门控选专家）；应用边界见 <a href="classic.html">经典机器学习总览</a>。此外，<a href="fine-tune.html#transfer">迁移学习</a>让模型复用旧经验，<a href="llm-training.html#federated">联邦学习</a>则讨论数据不能集中时如何训练。
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:14px">
+      <div class="card"><h3>🌳 基学习器：决策树 →</h3><p class="small"><a href="decision-tree.html">decision-tree.html</a>：分裂准则、连续特征切分、剪枝与特征重要性。</p></div>
+      <div class="card"><h3>📉 梯度的来源 →</h3><p class="small"><a href="training.html">training.html</a>：梯度下降、学习率、正则与早停，Boosting 的 η 和 M 同源。</p></div>
+      <div class="card"><h3>🧠 更新对象不同 →</h3><p class="small"><a href="nn-basics.html">nn-basics.html</a>：普通训练更新参数，梯度提升更新函数 F(x)。</p></div>
+      <div class="card"><h3>🧩 另一种组合 →</h3><p class="small"><a href="llm.html#moe">llm.html #moe</a>：MoE 用门控稀疏选专家，Boosting 串行加树补残差。</p></div>
+      <div class="card"><h3>🔁 复用旧经验 →</h3><p class="small"><a href="fine-tune.html#transfer">fine-tune.html #transfer</a>：迁移学习与微调，把已学到的特征搬到新任务。</p></div>
+      <div class="card"><h3>🔐 数据不能集中 →</h3><p class="small"><a href="llm-training.html#federated">llm-training.html #federated</a>：联邦学习里也有模型聚合，但目标不同。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 STACKING ============ -->
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / STACKING</div>
+      <h2>让机器自己学「该信谁」：<span class="g">元学习器</span></h2>
+      <p class="sub">投票和平均都是<b>写死的规则</b>（一律平等、平均）。Stacking 更进一步：把基学习器的预测当成<b>新特征</b>，再训练一个元学习器去组合它们。元学习器可以是线性/逻辑回归（这时权重可解释）、GBDT、神经网络等，不一定是「学权重」。Wolpert 在 1992 年提出的思路，如今是 Kaggle 里的常客。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-05 · 基模型预测 → 新特征 → 元模型给最终答案
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="enStFit">🔁 重新划分数据并训练</button>
+          <span class="muted" style="font-size:12px">训练集 → 基模型；验证集 → 元模型的训练特征；测试集 → 公平评估</span>
+        </div>
+        <div id="enStFlow"></div>
+        <div class="readout2" id="enStOut">正在计算…</div>
+        <div class="table-wrap" style="margin-top:12px"><table id="enStTable"></table></div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>本演示用线性元模型，所以系数可当「权重」看；换 GBDT/神经网络元模型则不再是简单权重</span><span>不同基模型错得越不一样，元模型收益越大</span><span>元模型必须在「没见过的预测」上训练，否则会自欺欺人</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>📐 标准做法：折外预测（out-of-fold）</h3>
+        <p class="small">直接把「基模型在训练集上的预测」喂给元模型是<b>错的</b>——基模型在训练集上几乎零误差，元模型学到的权重毫无意义（<b>信息泄漏</b>）。正确做法：把训练集切成 K 折，每折用「其余 K−1 折」训练基模型，再对这一折做预测，拼成一份「折外预测矩阵」给元模型。K=5 时常用。代价是<b>训练量 ×K</b>。</p>
+      </div>
+      <div>
+        <h4>❌ 局限与坑</h4>
+        <p class="small">① <b>实现复杂、易泄漏</b>：任何环节没隔离好都会让测试成绩虚高。<br>② <b>训练成本最高</b>：K 折 × 基模型 × 元模型。<br>③ <b>元模型也可能是过拟合</b>（尤其 K 折数少时）。<br>④ <b>收益未必大</b>：如果基模型同质、错误高度相关，元模型也学不出花样。<br>⑤ <b>超参多</b>：基模型选型、K 折数、元模型类型、是否加一层（multi-layer stacking）。</p>
+        <div class="callout violet" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>怎么用才划算：</b>先确认「单模型 + 调参」已经做到位。集成是<b>锦上添花</b>，不是起点。很多比赛里，一个调好的 GBDT 就足够赢；Stacking 更多是「多个强模型 + 异质特征」时的最后一招。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 FEATURE IMPORTANCE ============ -->
+<section id="importance">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / FEATURE IMPORTANCE</div>
+      <h2>模型说这个特征很重要，<span class="g">能当因果用吗？</span></h2>
+      <p class="sub">集成模型最常被追问的一个问题：<b>到底哪些特征起了作用？</b>树模型自带一个「重要度」数字，但它的含义比想象中窄。下面用一个「影子特征」的构造，把三种重要度并排放给你看。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-06 ·  impurity 重要度 vs 置换重要度：一个影子特征骗了谁？
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="enFiRecompute">🔁 重新训练并计算重要度</button>
+          <span class="muted" style="font-size:12px">数据构造：目标只依赖 x₁；x₂ 是 x₁ 的「影子」（高度相关但不是原因）；x₃ 是纯噪声</span>
+        </div>
+        <canvas id="enFiCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="enFiOut">正在计算…</div>
+        <div class="legend-row">
+          <span><i style="background:#45d7ff"></i>impurity 重要度（分裂时累计的纯度下降）</span>
+          <span><i style="background:#ffbe5c"></i>置换重要度（打乱该特征后误差上升多少）</span>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>影子特征 x₂ 拿到了不该拿的分</span><span>纯噪声 x₃ 常常也拿到一点分</span><span>重要度 = 模型的视角，不是世界的视角</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:20px">
+      <div class="card">
+        <div class="ic">🌳</div><h3>Impurity 重要度（树自带）</h3>
+        <p class="small">把每个节点分裂时「纯度下降量」按样本数加权，累加到分裂所用的特征上。<b>优点</b>：算得快、训练时顺便就有。<b>缺点</b>：<b>系统性偏向取值多的特征</b>（连续变量天然比二元变量更容易「切出纯子集」），而且只知道「用了多少」，不知道「方向和大小」；相关特征之间会互相分摊/争抢重要度。</p>
+      </div>
+      <div class="card v">
+        <div class="ic">🔀</div><h3>置换重要度（Permutation）</h3>
+        <p class="small">把某个特征的值<b>随机打乱</b>，看模型误差上升多少，上升越多说明该特征越重要。<b>优点</b>：不依赖模型内部实现，对任何模型都能用。<b>缺点</b>：要重复多次取平均才稳（有随机性），且特征之间高度相关时会互相顶替——可对相关特征<b>成组打乱/分组置换</b>再评估。</p>
+      </div>
+      <div class="card a">
+        <div class="ic">🧮</div><h3>SHAP：每个样本各自的账</h3>
+        <p class="small">基于<b>合作博弈论</b>的 Shapley 值，把预测拆成「各特征的贡献」。能给出<b>单样本级别</b>的解释（这一单为什么预测成 A），代价是计算更贵。XGBoost 有 `pred_contribs`、SHAP 库对树模型有快速近似实现。</p>
+      </div>
+    </div>
+
+    <div class="callout pink reveal">
+      <b>⚠️ 重要度 ≠ 因果，这是本页最该记住的一句。</b>上例里的 <span class="mono">x₂</span> 纯粹是 <span class="mono">x₁</span> 的影子，它<b>不可能</b>导致结果，但模型仍会分给它不少权重——因为模型看到的是<b>相关性</b>。另外两种典型误读：<b>① 重要度是相对量</b>（一个特征分高，可能只是因为别的特征被抢了）；<b>② 训练集上的重要度不能代表部署后</b>（线上数据分布一变，重要性排序会漂移）。要谈因果，请上因果推断工具（DoWhy、因果森林、双重差分），不是靠重要度。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 COMPARE ============ -->
+<section id="choose">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / PICK ONE</div>
+      <h2>方法选择对照表 <span class="g">+ 速查</span></h2>
+      <p class="sub">集成不是「永远更好」，而是用<b>训练成本和解释成本</b>换<b>一点准确率</b>。选之前先问一句：单模型调到最好还差多少？</p>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <tr><th>方法</th><th>核心机制</th><th>训练成本</th><th>可解释性</th><th>过拟合风险</th><th>什么时候用它</th></tr>
+        <tr><td><b>单棵决策树</b></td><td>递归二分特征空间</td><td>低</td><td><b>高</b>（能画出来）</td><td>高（长深了很脆）</td><td>需要解释、要规则、样本少</td></tr>
+        <tr><td><b>随机森林</b></td><td>Bagging + 特征随机</td><td>中（可并行）</td><td>低（但有重要度）</td><td>低</td><td>表格数据、稳健基线、要特征重要度</td></tr>
+        <tr><td><b>梯度提升树</b></td><td>串行拟合负梯度/伪残差</td><td>中高（树间串行、树内可并行）</td><td>低</td><td>中（需 early stopping / 正则 / 子采样）</td><td>表格数据、追求精度、业务落地</td></tr>
+        <tr><td><b>Stacking</b></td><td>基模型预测 + 元学习器（线性/GBDT/NN 等）</td><td><b>高</b></td><td>中（线性元模型权重可看）</td><td>中（易泄漏）</td><td>已有多个<b>异质</b>强模型时再考虑</td></tr>
+        <tr><td><b>线性模型</b></td><td>加权求和</td><td>低</td><td><b>高</b></td><td>低（加了正则）</td><td>特征少、关系近线性、要外推</td></tr>
+        <tr><td><b>KNN</b></td><td>找最近的邻居</td><td>低（存数据）</td><td>低</td><td>中（k 与尺度敏感）</td><td>小数据、距离有意义、局部模式</td></tr>
+        <tr><td><b>深度网络</b></td><td>多层非线性变换</td><td>高</td><td>很低</td><td>高（需正则/早停）</td><td>海量数据、图像/文本/音频</td></tr>
+      </table>
+    </div>
+
+    <div class="cheat-grid reveal" style="margin-top:20px">
+      <div class="cheat-card">
+        <h3>📌 一页速查</h3>
+        <dl>
+          <dt>集成 = ?</dt><dd>多个基学习器的输出组合成一个答案</dd>
+          <dt>基学习器</dt><dd>被反复调用的那个小模型（树最常用）</dd>
+          <dt>偏差</dt><dd>系统性错；太简单的模型</dd>
+          <dt>方差</dt><dd>换个数据就变脸；太灵活的模型</dd>
+          <dt>误差分解</dt><dd><code>总误差 = 偏差² + 方差 + 噪声</code></dd>
+          <dt>Bagging</dt><dd>有放回抽样 + 投票；并行；降方差</dd>
+          <dt>随机森林</dt><dd>Bagging + 每次分裂只随机取部分特征</dd>
+          <dt>Boosting</dt><dd>串行加树拟合负梯度/伪残差；降偏差；可调学习率</dd>
+          <dt>梯度提升</dt><dd><code>F<sub>m</sub> = F<sub>m−1</sub> + η·f<sub>m</sub></code>；平方损失下残差 = 负梯度</dd>
+          <dt>AdaBoost</dt><dd>样本重加权 + 基学习器权重 α，等价指数损失前向分步</dd>
+          <dt>Stacking</dt><dd>基模型预测当新特征 + 元学习器（线性/GBDT/NN）；须用折外预测</dd>
+          <dt>OOB 估计</dt><dd>用没被抽到的约 36.8%（≈e⁻¹）样本给树打分</dd>
+          <dt>相关性的代价</dt><dd>平均 M 个模型，方差 ≈ <code>σ²(1/M + (M−1)ρ/M)</code></dd>
+          <dt>重要度 ≠ 因果</dt><dd>模型看到的是相关性</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>⚠️ 常见坑</h3>
+        <dl>
+          <dt>先集成再调参</dt><dd>顺序应该反过来：单模型调好，再谈集成</dd>
+          <dt>基模型太像</dt><dd>错误高度相关 = 白集成，先想「怎么造差异」</dd>
+          <dt>Boosting 不看验证集</dt><dd>树加多了必然过拟合，early stopping 是必需品</dd>
+          <dt>Stacking 泄漏</dt><dd>元模型必须用折外预测训练</dd>
+          <dt>Bagging 乱配基模型</dt><dd>Bagging 只对不稳定高方差模型有效，线性模型平均几乎没收益</dd>
+          <dt>相信重要度 = 因果</dt><dd>影子特征会偷走分数；相关特征会分摊重要度，可成组置换</dd>
+          <dt>在线不校验</dt><dd>特征分布漂移后，集成优势会悄悄消失</dd>
+          <dt>只看训练分数</dt><dd>集成必须用 OOB / 独立验证集来评估</dd>
+          <dt>忽略成本</dt><dd>延迟、体积、维护都要算进账</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>选型三句话：</b>① <b>表格数据 + 样本不多</b> → 先试 GBDT（LightGBM/XGBoost），几乎总是强基线；② <b>需要解释 / 要规则</b> → 单棵树或浅层模型，别急着集成；③ <b>已有多个异质强模型</b> → 再考虑 Stacking，把它们的差异榨干。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">9 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">集成学习 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过机器学习」的读者制作。页面中的数据集均为教学构造的二维玩具数据；所有曲线、误差、重要度均为真实算法在这些玩具数据上的计算结果，不代表任何真实业务的性能。</div>
+      <div class="srcs">
+        <span>📖 <a href="https://en.wikipedia.org/wiki/Bootstrapping_(statistics)" target="_blank" rel="noopener">Wikipedia · Bootstrapping</a> · <a href="https://en.wikipedia.org/wiki/Random_forest" target="_blank" rel="noopener">Wikipedia · Random forest</a> · <a href="https://en.wikipedia.org/wiki/Gradient_boosting" target="_blank" rel="noopener">Wikipedia · Gradient boosting</a></span>
+        <span>📄 Breiman <a href="https://link.springer.com/article/10.1023/A:1018054314350" target="_blank" rel="noopener">Random Forests (Machine Learning, 2001)</a> · Friedman <a href="https://www.jstor.org/stable/1293262" target="_blank" rel="noopener">Greedy Function Approximation (2001)</a></span>
+        <span>📄 Wolpert <a href="https://doi.org/10.1109/ICNN.1992.298971" target="_blank" rel="noopener">Stacked Generalization (1992)</a> · Breiman <a href="https://www.jstor.org/stable/151961" target="_blank" rel="noopener">Random Forests variable importance (2001)</a></span>
+        <span>🧰 <a href="https://scikit-learn.org/stable/modules/ensemble.html" target="_blank" rel="noopener">scikit-learn · Ensemble methods</a> · <a href="https://scikit-learn.org/stable/modules/permutation_importance.html" target="_blank" rel="noopener">scikit-learn · Permutation importance</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://www.cs.cornell.edu/people/tj/publications/ensemble-icml.pdf" target="_blank" rel="noopener">Caruana et al. · Ensemble Selection (ICML 2004)</a></div>
+      <div><a href="https://explainer.postman.com/api-scaling/does-machine-learning-fall-in-the-enforcement-problem/" target="_blank" rel="noopener">Postman · 集成方法概览</a></div>
+      <div><a href="https://www.youtube.com/watch?v=5XORjJCSB2g" target="_blank" rel="noopener">StatQuest · Bagging 讲解</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* =========================================================
+   shared helpers + a tiny ML kit
+   ========================================================= */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function setupCanvas(id, height) {
+  const cv = document.getElementById(id);
+  if (!cv) return null;
+  const ctx = cv.getContext("2d");
+  const o = { cv, ctx, w: 600, h: height };
+  o.resize = function () {
+    const r = cv.getBoundingClientRect();
+    o.w = Math.max(300, Math.round(r.width || 600));
+    o.h = height;
+    cv.style.height = height + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(o.w * dpr);
+    cv.height = Math.round(o.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (o.draw) o.draw();
+  };
+  o.resize();
+  window.addEventListener("resize", () => o.resize());
+  return o;
+}
+
+/* --- classification data used by the bagging / forest demos --- */
+function makeClassData(seed) {
+  const rng = mulberry32(seed);
+  const X = [], y = [];
+  const push = (x, yy, lab) => { X.push([x, yy]); y.push(lab); };
+  push(0.18, 0.86, 0); push(0.26, 0.74, 0); push(0.12, 0.68, 0); push(0.32, 0.90, 0); push(0.22, 0.56, 0);
+  push(0.80, 0.20, 1); push(0.86, 0.32, 1); push(0.72, 0.34, 1); push(0.90, 0.14, 1); push(0.66, 0.24, 1);
+  push(0.42, 0.44, 0); push(0.58, 0.60, 1); push(0.36, 0.30, 1); push(0.64, 0.82, 0);
+  // two deliberately ambiguous points
+  push(0.46, 0.52, 0); push(0.54, 0.50, 1);
+  // shuffle deterministically
+  const idx = X.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+  const Xs = idx.map(i => X[i]), ys = idx.map(i => y[i]);
+  return { X: Xs, y: ys };
+}
+
+/* --- CART classification tree --- */
+function buildTree(X, y, opts) {
+  const o = opts || {};
+  const maxDepth = o.maxDepth === undefined ? 2 : o.maxDepth;
+  const minLeaf = o.minLeaf === undefined ? 2 : o.minLeaf;
+  const F = X[0].length;
+  const pick = o.pickFeatures || (() => [...Array(F).keys()]);
+  function giniOf(idx) {
+    if (!idx.length) return 0;
+    let c1 = 0; for (const i of idx) if (y[i] === 1) c1++;
+    const p1 = c1 / idx.length, p0 = 1 - p1;
+    return 1 - p1 * p1 - p0 * p0;
+  }
+  function recurse(idx, depth) {
+    const node = { n: idx.length, imp: giniOf(idx) };
+    const p1 = idx.length ? idx.filter(i => y[i] === 1).length / idx.length : 0.5;
+    if (depth >= maxDepth || idx.length < 2 * minLeaf || node.imp < 1e-9) {
+      node.leaf = true; node.p = p1; return node;
+    }
+    let best = null;
+    const feats = pick(depth);
+    for (const f of feats) {
+      const vals = idx.map(i => X[i][f]).sort((a, b) => a - b);
+      for (let k = 1; k < idx.length; k++) {
+        if (vals[k] === vals[k - 1]) continue;
+        const thr = (vals[k - 1] + vals[k]) / 2;
+        const L = idx.filter(i => X[i][f] <= thr), R = idx.filter(i => X[i][f] > thr);
+        if (L.length < minLeaf || R.length < minLeaf) continue;
+        const imp = (L.length * giniOf(L) + R.length * giniOf(R)) / idx.length;
+        const gain = node.imp - imp;
+        if (!best || gain > best.gain) best = { f, thr, gain, L, R };
+      }
+    }
+    if (!best || best.gain <= 1e-9) { node.leaf = true; node.p = p1; return node; }
+    node.f = best.f; node.thr = best.thr;
+    node.gainTotal = best.gain * idx.length;
+    node.left = recurse(best.L, depth + 1);
+    node.right = recurse(best.R, depth + 1);
+    return node;
+  }
+  return recurse(X.map((_, i) => i), 0);
+}
+function treePredict(node, x) {
+  let nd = node;
+  while (!nd.leaf) nd = x[nd.f] <= nd.thr ? nd.left : nd.right;
+  return nd.p;
+}
+/* --- CART regression tree (for stacking demo) --- */
+function buildRegTree(X, y, o) {
+  const opts = o || {};
+  const maxDepth = opts.maxDepth === undefined ? 2 : opts.maxDepth;
+  const minLeaf = opts.minLeaf === undefined ? 2 : opts.minLeaf;
+  const F = X[0].length;
+  function varOf(idx) {
+    if (idx.length < 2) return 0;
+    const m = idx.reduce((a, i) => a + y[i], 0) / idx.length;
+    return idx.reduce((a, i) => a + (y[i] - m) * (y[i] - m), 0) / idx.length;
+  }
+  function rec(idx, depth) {
+    const node = { n: idx.length };
+    const m = idx.length ? idx.reduce((a, i) => a + y[i], 0) / idx.length : 0;
+    if (depth >= maxDepth || idx.length < 2 * minLeaf || varOf(idx) < 1e-9) {
+      node.leaf = true; node.v = m; return node;
+    }
+    let best = null;
+    for (let f = 0; f < F; f++) {
+      const vals = idx.map(i => X[i][f]).sort((a, b) => a - b);
+      for (let k = 1; k < idx.length; k++) {
+        if (vals[k] === vals[k - 1]) continue;
+        const thr = (vals[k - 1] + vals[k]) / 2;
+        const L = idx.filter(i => X[i][f] <= thr), R = idx.filter(i => X[i][f] > thr);
+        if (L.length < minLeaf || R.length < minLeaf) continue;
+        const v = (L.length * varOf(L) + R.length * varOf(R)) / idx.length;
+        const gain = varOf(idx) - v;
+        if (!best || gain > best.gain) best = { f, thr, gain, L, R };
+      }
+    }
+    if (!best || best.gain <= 1e-9) { node.leaf = true; node.v = m; return node; }
+    node.f = best.f; node.thr = best.thr; node.gainTotal = best.gain * idx.length;
+    node.left = rec(best.L, depth + 1);
+    node.right = rec(best.R, depth + 1);
+    return node;
+  }
+  return rec(X.map((_, i) => i), 0);
+}
+function regPredict(node, x) {
+  let nd = node;
+  while (!nd.leaf) nd = x[nd.f] <= nd.thr ? nd.left : nd.right;
+  return nd.v;
+}
+function treeImportance(node, F) {  const imp = new Array(F).fill(0);
+  (function walk(nd) {
+    if (nd.leaf) return;
+    imp[nd.f] += nd.gainTotal || 0;
+    walk(nd.left); walk(nd.right);
+  })(node);
+  return imp;
+}
+function bootstrap(n, rng) {
+  const idx = [];
+  for (let i = 0; i < n; i++) idx.push(Math.floor(rng() * n));
+  return idx;
+}
+/* --- linear regression with normal equations --- */
+function solveLin(A, b) {
+  const n = A.length;
+  const M = A.map((row, i) => row.slice().concat([b[i]]));
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if (Math.abs(M[piv][c]) < 1e-12) continue;
+    const t = M[c]; M[c] = M[piv]; M[piv] = t;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((row, i) => (Math.abs(row[i]) < 1e-12 ? 0 : row[n] / row[i]));
+}
+function linregFit(X, y) {
+  const n = X.length, d = X[0].length + 1;
+  const A = Array.from({ length: d }, () => new Array(d).fill(0));
+  const b = new Array(d).fill(0);
+  for (let i = 0; i < n; i++) {
+    const row = [1].concat(X[i]);
+    for (let a = 0; a < d; a++) {
+      b[a] += row[a] * y[i];
+      for (let c = 0; c < d; c++) A[a][c] += row[a] * row[c];
+    }
+  }
+  for (let a = 0; a < d; a++) A[a][a] += 1e-6;
+  const w = solveLin(A, b);
+  return { w: w.slice(1), b: w[0] };
+}
+function linregPredict(model, x) { return model.b + model.w.reduce((s, wi, i) => s + wi * x[i], 0); }
+/* --- kNN --- */
+function knnPredict(Xtr, ytr, x, k) {
+  const d = Xtr.map((p, i) => ({ d: Math.hypot(p[0] - x[0], p[1] - x[1]), y: ytr[i] }));
+  d.sort((a, b) => a.d - b.d);
+  const near = d.slice(0, k);
+  const c1 = near.filter(o => o.y === 1).length;
+  return c1 / near.length;
+}
+/* --- regression stump for gradient boosting --- */
+function fitStump(X, r) {
+  const F = X[0].length;
+  let best = null;
+  for (let f = 0; f < F; f++) {
+    const vals = X.map(p => p[f]).slice().sort((a, b) => a - b);
+    for (let k = 1; k < vals.length; k++) {
+      if (vals[k] === vals[k - 1]) continue;
+      const thr = (vals[k - 1] + vals[k]) / 2;
+      const L = [], R = [];
+      X.forEach((p, i) => (p[f] <= thr ? L : R).push(r[i]));
+      if (!L.length || !R.length) continue;
+      const ml = L.reduce((a, b) => a + b, 0) / L.length;
+      const mr = R.reduce((a, b) => a + b, 0) / R.length;
+      const sse = L.reduce((a, b) => a + (b - ml) * (b - ml), 0) + R.reduce((a, b) => a + (b - mr) * (b - mr), 0);
+      if (!best || sse < best.sse) best = { f, thr, ml, mr, sse };
+    }
+  }
+  return best;
+}
+function stumpPredict(st, x) { return x[st.f] <= st.thr ? st.ml : st.mr; }
+
+/* =========================================================
+   1. Bias / variance trade-off
+   ========================================================= */
+(function biasVarDemo() {
+  const box = setupCanvas("enBvCanvas", 360); if (!box) return;
+  const ctx = box.ctx;
+  const PAD = { l: 52, r: 18, t: 18, b: 40 };
+  const M = 10, RHO = 0.3;
+  const ENS_FACTOR = 1 / M + (M - 1) / M * RHO;
+  let c = 0.47, sigma = 0.10, showEns = true;
+
+  const bias2 = x => 0.8 * (1 - x) * (1 - x);
+  const variance = x => 1.3 * x * x * x;
+  const noise = () => sigma * sigma;
+  const total = x => bias2(x) + variance(x) + noise();
+  const totalEns = x => bias2(x) + variance(x) * ENS_FACTOR + noise();
+  function argmin(fn) {
+    let best = 0, bv = Infinity;
+    for (let i = 0; i <= 1000; i++) { const x = i / 1000; const v = fn(x); if (v < bv) { bv = v; best = x; } }
+    return best;
+  }
+  function px(x) { return PAD.l + x * (box.w - PAD.l - PAD.r); }
+  function py(v, vmax) { return PAD.t + (1 - v / vmax) * (box.h - PAD.t - PAD.b); }
+  function render() {
+    let vmax = 0;
+    for (let i = 0; i <= 200; i++) { const x = i / 200; vmax = Math.max(vmax, total(x), totalEns(x)); }
+    vmax *= 1.12;
+    ctx.clearRect(0, 0, box.w, box.h);
+    // grid + axes
+    ctx.strokeStyle = "rgba(126,160,255,.13)"; ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const y = PAD.t + (box.h - PAD.t - PAD.b) * i / 5;
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(box.w - PAD.r, y); ctx.stroke();
+      ctx.font = "10px monospace"; ctx.fillStyle = "#7d8bab"; ctx.textAlign = "right";
+      ctx.fillText((vmax * (1 - i / 5)).toFixed(2), PAD.l - 6, y + 4);
+    }
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 5; i++) {
+      const x = PAD.l + (box.w - PAD.l - PAD.r) * i / 5;
+      ctx.fillStyle = "#7d8bab"; ctx.fillText((i / 5).toFixed(1), x, box.h - PAD.b + 16);
+    }
+    ctx.fillStyle = "#7d8bab"; ctx.fillText("模型复杂度 →", (PAD.l + box.w - PAD.r) / 2, box.h - 8);
+    ctx.save(); ctx.translate(14, (PAD.t + box.h - PAD.b) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText("误差", 0, 0); ctx.restore();
+    ctx.textAlign = "left";
+
+    function curve(fn, color, dash, width) {
+      ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = width || 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const x = i / 200; const X = px(x), Y = py(fn(x), vmax); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+      ctx.stroke(); ctx.restore();
+    }
+    // noise line
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(255,111,174,.75)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(PAD.l, py(noise(), vmax)); ctx.lineTo(box.w - PAD.r, py(noise(), vmax)); ctx.stroke(); ctx.restore();
+    curve(bias2, "rgba(155,140,255,.95)", [], 1.8);
+    curve(variance, "rgba(69,215,255,.95)", [], 1.8);
+    curve(total, "#ffbe5c", [], 2.4);
+    if (showEns) curve(totalEns, "#4fe0a0", [7, 4], 2.2);
+
+    // optima
+    const o1 = argmin(total), o2 = argmin(totalEns);
+    function mark(x, color, label) {
+      ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px(x), PAD.t); ctx.lineTo(px(x), box.h - PAD.b); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(px(x), py(total(x), vmax), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.font = "10.5px monospace"; ctx.fillStyle = color; ctx.textAlign = "center";
+      ctx.fillText(label, px(x), PAD.t + 12);
+      ctx.textAlign = "left";
+    }
+    mark(o1, "#ffbe5c", "单模型最优点 c=" + o1.toFixed(2));
+    if (showEns) mark(o2, "#4fe0a0", "集成最优点 c=" + o2.toFixed(2));
+
+    // current marker + decomposition
+    const X = px(c);
+    ctx.strokeStyle = "rgba(234,246,255,.55)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(X, PAD.t); ctx.lineTo(X, box.h - PAD.b); ctx.stroke();
+    const parts = [
+      { v: bias2(c), color: "rgba(155,140,255,.9)" },
+      { v: variance(c) * (showEns ? ENS_FACTOR : 1), color: "rgba(69,215,255,.9)" },
+      { v: noise(), color: "rgba(255,111,174,.9)" }
+    ];
+    let acc = 0;
+    parts.forEach(p => {
+      const y0 = py(acc, vmax), y1 = py(acc + p.v, vmax);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(X - 9, y1, 18, y0 - y1);
+      acc += p.v;
+    });
+    ctx.font = "10.5px monospace"; ctx.fillStyle = "#e6eeff"; ctx.textAlign = "left";
+    ctx.fillText("c=" + c.toFixed(2), X + 12, PAD.t + 26);
+    ctx.fillText("总误差 " + (showEns ? totalEns(c) : total(c)).toFixed(3), X + 12, PAD.t + 42);
+
+    $("#enBvOut").innerHTML =
+      "当前复杂度 <b>c = " + c.toFixed(2) + "</b>：偏差² = <b>" + bias2(c).toFixed(3) + "</b>，" +
+      "方差 = <b>" + (showEns ? (variance(c) * ENS_FACTOR).toFixed(3) + "（集成后）" : variance(c).toFixed(3)) + "</b>，" +
+      "噪声 σ² = <b>" + noise().toFixed(3) + "</b>，总误差 = <b>" + (showEns ? totalEns(c) : total(c)).toFixed(3) + "</b>（教学示意）。<br>" +
+      "单模型最优复杂度 <b>c = " + o1.toFixed(2) + "</b>（总误差 " + total(o1).toFixed(3) + "）；" +
+      (showEns ? "集成（M=10、ρ=0.3，方差被压到原来的 " + ENS_FACTOR.toFixed(2) + " 倍）最优复杂度 <b>c = " + o2.toFixed(2) + "</b>（总误差 " + totalEns(o2).toFixed(3) + "）。<br>"
+        : "<br>") +
+      "关键点：<b>集成把方差压平，于是可以放心用更复杂的模型</b>——最优点向右移，总误差也更低。这就是「 ensemble 更准」的直观来源。";
+  }
+  box.draw = render;
+  $("#enBvC").addEventListener("input", e => { c = +e.target.value / 100; $("#enBvCOut").textContent = c.toFixed(2); render(); });
+  $("#enBvN").addEventListener("input", e => { sigma = +e.target.value / 100; $("#enBvNOut").textContent = sigma.toFixed(2); render(); });
+  $("#enBvEns").addEventListener("change", e => { showEns = e.target.checked; render(); });
+  render();
+})();
+
+
+/* =========================================================
+   2. Bagging: bootstrap sampling + voting
+   ========================================================= */
+(function baggingDemo() {
+  const cv = document.getElementById("enBgCanvas"); if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const data = makeClassData(4242);
+  const N = data.X.length;
+  const COL = ["#45d7ff", "#ff6fae"];
+  let rng = mulberry32(20240211);
+  let trees = [], last = null;
+
+  function drawTree() {
+    const idx = bootstrap(N, rng);
+    const Xs = idx.map(i => data.X[i]), ys = idx.map(i => data.y[i]);
+    const tree = buildTree(Xs, ys, { maxDepth: 2, minLeaf: 2 });
+    const pred = data.X.map(x => treePredict(tree, x));
+    const inBag = new Set(idx);
+    const oob = data.X.map((_, i) => i).filter(i => !inBag.has(i));
+    let correct = 0;
+    pred.forEach((p, i) => { if ((p >= 0.5 ? 1 : 0) === data.y[i]) correct++; });
+    let oobCorrect = 0;
+    oob.forEach(i => { if ((pred[i] >= 0.5 ? 1 : 0) === data.y[i]) oobCorrect++; });
+    last = { idx, pred, inBag, oob, correct, oobCorrect, tree };
+    trees.push(last);
+    draw();
+    update();
+  }
+  function votesFor() {
+    const v = data.X.map(() => ({ a: 0, b: 0 }));
+    trees.forEach(t => t.pred.forEach((p, i) => { (p >= 0.5 ? v[i].b++ : v[i].a++); }));
+    return v;
+  }
+  function update() {
+    $("#enBgCounter").textContent = trees.length + " 棵树";
+    const t = last;
+    if (t) {
+      const chips = t.idx.map((i, k) => {
+        const dup = t.idx.slice(0, k).indexOf(i) >= 0;
+        return `<span class="bpe-piece" style="${dup ? "border-color:rgba(255,190,92,.5);color:#ffd9a3" : ""}">#${i}${dup ? " ×" : ""}</span>`;
+      }).join("");
+      $("#enBgSample").innerHTML = chips;
+    }
+    const votes = votesFor();
+    let ensCorrect = 0;
+    votes.forEach((v, i) => { const dec = v.a > v.b ? 0 : (v.b > v.a ? 1 : data.y[i]); if (dec === data.y[i]) ensCorrect++; });
+    const rows = data.X.map((p, i) => {
+      const dec = votes[i].a > votes[i].b ? 0 : (votes[i].b > votes[i].a ? 1 : -1);
+      const ok = dec === data.y[i];
+      return `<tr><td>#${i}</td><td>${data.y[i] === 0 ? "A" : "B"}</td><td>${votes[i].a}</td><td>${votes[i].b}</td>` +
+        `<td>${dec < 0 ? "—" : (dec === 0 ? "A" : "B")}</td><td class="${ok ? "good" : ""}" style="color:${ok ? "#4fe0a0" : "#ff7a7a"}">${ok ? "✓" : "✕"}</td></tr>`;
+    }).join("");
+    $("#enBgTable").innerHTML = `<table style="margin-top:0"><tr><th>样本</th><th>真实</th><th>A 票</th><th>B 票</th><th>集成</th><th>对错</th></tr>${rows}</table>`;
+    const oobText = t ? `这棵树抽到了 <b>${t.idx.length}</b> 次样本（其中重复 <b>${t.idx.length - new Set(t.idx).size}</b> 个），没抽到的 <b>${t.oob.length}</b> 个（OOB，约占 ${(t.oob.length / N * 100).toFixed(0)}%）。<br>` : "";
+    $("#enBgOut").innerHTML =
+      oobText +
+      "这棵树在全部样本上答对 <b>" + (t ? t.correct : 0) + "/" + N + "</b>，其中 OOB 样本答对 <b>" + (t ? t.oobCorrect : 0) + "/" + (t ? t.oob.length : 0) + "</b>（OOB 误差是免费的泛化估计）。<br>" +
+      "当前集成（<b>" + trees.length + "</b> 棵树投票）在全部样本上答对 <b>" + ensCorrect + "/" + N + "</b>。<br>" +
+      "<span class=\"muted\" style=\"font-size:12px\">注意：单棵树会认错几个点，但不同的树错得不一样，投票把它们互相抵消——这就是集成的全部秘密。</span>";
+  }
+  function draw() {
+    const W = Math.max(260, Math.round(cv.getBoundingClientRect().width || 420));
+    const H = 320;
+    cv.style.height = H + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const PL = 26, PR = 14, PT = 14, PB = 26;
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PL, PT, W - PL - PR, H - PT - PB);
+    const px = x => PL + x * (W - PL - PR), py = y => PT + (1 - y) * (H - PT - PB);
+    data.X.forEach((p, i) => {
+      const x = px(p[0]), y = py(p[1]);
+      const t = last;
+      const inBag = t ? t.inBag.has(i) : false;
+      const predOk = t ? ((t.pred[i] >= 0.5 ? 1 : 0) === data.y[i]) : true;
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
+      if (inBag) { ctx.fillStyle = COL[data.y[i]]; ctx.fill(); }
+      else { ctx.fillStyle = "rgba(10,14,26,.6)"; ctx.fill(); }
+      ctx.strokeStyle = t ? (predOk ? "#4fe0a0" : "#ff7a7a") : "rgba(140,160,200,.5)";
+      ctx.lineWidth = t ? 2 : 1.2;
+      ctx.stroke();
+      ctx.font = "9.5px monospace"; ctx.fillStyle = "#9fb0cc"; ctx.textAlign = "center";
+      ctx.fillText("#" + i, x, y - 11);
+    });
+    ctx.textAlign = "left"; ctx.font = "10.5px monospace"; ctx.fillStyle = "#7d8bab";
+    ctx.fillText("实心 = 被抽到　空心 = OOB", PL + 4, H - 8);
+  }
+  $("#enBgTree").addEventListener("click", drawTree);
+  $("#enBgAuto").addEventListener("click", () => { for (let i = 0; i < 5; i++) drawTree(); });
+  $("#enBgReset").addEventListener("click", () => { trees = []; last = null; rng = mulberry32((Math.random() * 1e6) | 0); update(); draw(); });
+  window.addEventListener("resize", draw);
+  drawTree();
+})();
+
+/* =========================================================
+   3. Random forest: feature randomness + decision boundary
+   ========================================================= */
+(function forestDemo() {
+  const L = document.getElementById("enRfLeft"), R = document.getElementById("enRfRight");
+  if (!L || !R) return;
+  const data = makeClassData(4242);
+  const N = data.X.length;
+  let rng = mulberry32(777001);
+  let forest = [], nTrees = 1;
+
+  function buildForest(n) {
+    rng = mulberry32(777001 + Math.floor(rng() * 1000));
+    const trees = [];
+    for (let b = 0; b < n; b++) {
+      const idx = bootstrap(N, rng);
+      const Xs = idx.map(i => data.X[i]), ys = idx.map(i => data.y[i]);
+      const tree = buildTree(Xs, ys, {
+        maxDepth: 2, minLeaf: 2,
+        pickFeatures: () => { const f = Math.floor(rng() * 2); return [f]; }   // each split tries ONE random feature
+      });
+      trees.push(tree);
+    }
+    return trees;
+  }
+  function forestPred(trees, x) {
+    let s = 0;
+    trees.forEach(t => { s += treePredict(t, x) >= 0.5 ? 1 : 0; });
+    return s / trees.length;
+  }
+  function err(treeOrForest) {
+    let bad = 0;
+    data.X.forEach((p, i) => {
+      const pr = Array.isArray(treeOrForest) ? (forestPred(treeOrForest, p) >= 0.5 ? 1 : 0) : (treePredict(treeOrForest, p) >= 0.5 ? 1 : 0);
+      if (pr !== data.y[i]) bad++;
+    });
+    return bad;
+  }
+  function paint(canvas, trees) {
+    const W = Math.max(240, Math.round(canvas.getBoundingClientRect().width || 420));
+    const H = 320;
+    canvas.style.height = H + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const PL = 16, PR = 12, PT = 12, PB = 20;
+    const w = W - PL - PR, h = H - PT - PB;
+    // low-res decision map
+    const off = document.createElement("canvas");
+    const GW = 110, GH = 110;
+    off.width = GW; off.height = GH;
+    const octx = off.getContext("2d");
+    const img = octx.createImageData(GW, GH);
+    for (let j = 0; j < GH; j++) {
+      for (let i = 0; i < GW; i++) {
+        const x = i / (GW - 1), y = j / (GH - 1);
+        const pr = forestPred(trees, [x, y]);
+        const c = pr >= 0.5 ? [255, 111, 174] : [69, 215, 255];
+        const k = (j * GW + i) * 4;
+        img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2];
+        img.data[k + 3] = 26;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, PL, PT, w, h);
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PL, PT, w, h);
+    const px = x => PL + x * w, py = y => PT + (1 - y) * h;
+    data.X.forEach((p, i) => {
+      const pr = forestPred(trees, p) >= 0.5 ? 1 : 0;
+      ctx.beginPath(); ctx.arc(px(p[0]), py(p[1]), 5, 0, Math.PI * 2);
+      ctx.fillStyle = pr === data.y[i] ? (data.y[i] === 0 ? "#45d7ff" : "#ff6fae") : "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = pr === data.y[i] ? "rgba(6,10,20,.8)" : "#ff7a7a";
+      ctx.lineWidth = 2; ctx.stroke();
+    });
+    ctx.font = "10.5px monospace"; ctx.fillStyle = "#9fb0cc"; ctx.textAlign = "center";
+    ctx.fillText("x₁", PL + w - 8, H - 6);
+    ctx.textAlign = "left";
+  }
+  function update() {
+    forest = buildForest(nTrees);
+    paint(L, [forest[0]]);
+    paint(R, forest);
+    const e1 = err([forest[0]]);
+    const eAll = err(forest);
+    $("#enRfNOut").textContent = nTrees;
+    $("#enRfOut").innerHTML =
+      "森林棵数 <b>" + nTrees + "</b>：单棵树在这 " + N + " 个样本上错了 <b>" + e1 + "</b> 个，投票后的森林错了 <b>" + eAll + "</b> 个（教学示意，真实计算）。<br>" +
+      "每次分裂只随机试 <b>1 个特征</b>（共 2 个），所以每棵树都可能在某一个节点上「放弃」真正有用的那个特征——这正是随机森林的「特征随机性」，它让树与树更不一样。<br>" +
+      "<span class=\"muted\" style=\"font-size:12px\">边界图里背景色 = 该位置被分到 A（青）还是 B（粉），白点 = 被分错的样本。</span>";
+  }
+  $("#enRfN").addEventListener("input", e => { nTrees = +e.target.value; update(); });
+  $("#enRfRebuild").addEventListener("click", update);
+  window.addEventListener("resize", () => { paint(L, [forest[0]]); paint(R, forest); });
+  update();
+})();
+
+
+/* =========================================================
+   4. Gradient boosting: add stumps one by one
+   ========================================================= */
+(function boostDemo() {
+  const box = setupCanvas("enBsCanvas", 440); if (!box) return;
+  const ctx = box.ctx;
+  const rng = mulberry32(2024);
+  const N = 26;
+  const X = [], Y = [];
+  for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) / N + (rng() - 0.5) * 0.02;
+    const y = 0.9 * Math.sin(2 * Math.PI * x) + 0.6 * (x - 0.5) + (rng() - 0.5) * 0.36;
+    X.push([x]); Y.push(y);
+  }
+  const F0 = Y.reduce((a, b) => a + b, 0) / N;
+  let stumps = [], eta = 0.40;
+  const PL = 40, PR = 16, PT = 18, TOP_BOT = 250, RES_TOP = 300, RES_BOT = 415;
+
+  function modelAt(x) {
+    let v = F0;
+    stumps.forEach(st => { v += eta * stumpPredict(st, [x]); });
+    return v;
+  }
+  function residuals() {
+    return Y.map((y, i) => y - modelAt(X[i][0]));
+  }
+  function render() {
+    const W = box.w, H = box.h;
+    ctx.clearRect(0, 0, W, H);
+    const res = residuals();
+    const mse = res.reduce((a, b) => a + b * b, 0) / N;
+    const px = x => PL + x * (W - PL - PR);
+    // top plot: data + model curve
+    let ymin = -1.4, ymax = 1.4;
+    ctx.strokeStyle = "rgba(126,160,255,.2)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PL, PT, W - PL - PR, TOP_BOT - PT);
+    ctx.beginPath(); ctx.moveTo(PL, PT + (TOP_BOT - PT) / 2); ctx.lineTo(W - PR, PT + (TOP_BOT - PT) / 2);
+    ctx.strokeStyle = "rgba(126,160,255,.18)"; ctx.stroke();
+    const py = v => PT + (1 - (v - ymin) / (ymax - ymin)) * (TOP_BOT - PT);
+    X.forEach((p, i) => {
+      ctx.beginPath(); ctx.arc(px(p[0]), py(Y[i]), 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(200,216,245,.8)"; ctx.fill();
+    });
+    // model curve
+    ctx.strokeStyle = "#ffbe5c"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = 0; i <= 240; i++) {
+      const x = i / 240, y = modelAt(x);
+      const X0 = px(x), Y0 = py(y);
+      i ? ctx.lineTo(X0, Y0) : ctx.moveTo(X0, Y0);
+    }
+    ctx.stroke();
+    // residual panel
+    ctx.strokeStyle = "rgba(126,160,255,.2)";
+    ctx.strokeRect(PL, RES_TOP, W - PL - PR, RES_BOT - RES_TOP);
+    const mid = (RES_TOP + RES_BOT) / 2, scale = (RES_BOT - RES_TOP) / 2 / 0.6;
+    ctx.beginPath(); ctx.moveTo(PL, mid); ctx.lineTo(W - PR, mid); ctx.strokeStyle = "rgba(126,160,255,.3)"; ctx.stroke();
+    res.forEach((r, i) => {
+      ctx.beginPath(); ctx.arc(px(X[i][0]), mid - r * scale, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = Math.abs(r) > 0.25 ? "rgba(255,122,122,.85)" : "rgba(79,224,160,.85)";
+      ctx.fill();
+    });
+    ctx.font = "10.5px monospace"; ctx.fillStyle = "#7d8bab"; ctx.textAlign = "left";
+    ctx.fillText("残差 r = y − F(x)", PL + 4, RES_TOP - 6);
+    ctx.fillText("模型曲线 F(x)", PL + 4, PT - 4);
+    ctx.textAlign = "right";
+    ctx.fillText("x", W - PR, TOP_BOT + 14);
+
+    $("#enBsCounter").textContent = stumps.length + " 棵树";
+    $("#enBsOut").innerHTML =
+      "已加 <b>" + stumps.length + "</b> 棵树（每棵是深度 1 的树桩），学习率 η = <b>" + eta.toFixed(2) + "</b>：训练 MSE = <b>" + mse.toFixed(4) + "</b>，" +
+      "平均 |残差| = <b>" + (res.reduce((a, b) => a + Math.abs(b), 0) / N).toFixed(4) + "</b>（教学示意，真实计算）。<br>" +
+      (stumps.length === 0
+        ? "当前模型是一常数（训练集均值），残差最大。点「加一棵树」看它怎么一点点把曲线补出来。"
+        : stumps.length < 4
+          ? "曲线刚刚开始贴合数据，残差还很大——Boosting 就是靠「一轮补一点」把误差磨掉的。"
+          : stumps.length < 10
+            ? "曲线已经明显贴合：每一轮新树都在拟合<b>上一轮剩下的残差</b>，这就是「串行纠错」。"
+            : "树加得很多了，曲线开始出现锯齿——<b>这时该看验证集了</b>，再往上加就是在拟合噪声（过拟合）。");
+  }
+  box.draw = render;
+  function addTree() {
+    if (stumps.length >= 30) return;
+    const res = residuals();
+    const st = fitStump(X, res);
+    if (!st) return;
+    stumps.push(st);
+    render();
+  }
+  $("#enBsAdd").addEventListener("click", addTree);
+  $("#enBsReset").addEventListener("click", () => { stumps = []; render(); });
+  $("#enBsEta").addEventListener("input", e => { eta = +e.target.value / 100; $("#enBsEtaOut").textContent = eta.toFixed(2); render(); });
+  render();
+})();
+
+/* =========================================================
+   5. Stacking: base predictions as meta features
+   ========================================================= */
+(function stackDemo() {
+  const flow = document.getElementById("enStFlow"); if (!flow) return;
+  const rng = mulberry32(8899);
+  const N = 60;
+  const X = [], Y = [];
+  for (let i = 0; i < N; i++) {
+    const x1 = rng(), x2 = rng();
+    const y = 2.0 * x1 - 1.2 * x2 + 0.5 + (rng() - 0.5) * 0.7;
+    X.push([x1, x2]); Y.push(y);
+  }
+  const idx = X.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+  const tr = idx.slice(0, 24), va = idx.slice(24, 36), te = idx.slice(36);
+  const take = (ix) => ({ X: ix.map(i => X[i]), Y: ix.map(i => Y[i]) });
+  const TR = take(tr), VA = take(va), TE = take(te);
+
+  function run() {
+    const lin = linregFit(TR.X, TR.Y);
+    const reg = buildRegTree(TR.X, TR.Y, { maxDepth: 2, minLeaf: 2 });
+    const knnPred = (arr, x) => {
+      const d = TR.X.map((p, i) => ({ d: Math.hypot(p[0] - x[0], p[1] - x[1]), y: TR.Y[i] })).sort((a, b) => a.d - b.d);
+      const near = d.slice(0, 5);
+      return near.reduce((a, b) => a + b.y, 0) / near.length;
+    };
+    const feats = (set) => set.X.map(x => [
+      linregPredict(lin, x),
+      knnPred(set, x),
+      regPredict(reg, x)
+    ]);
+    const mX = feats(VA);
+    const meta = linregFit(mX, VA.Y);
+    const tX = feats(TE);
+    const base = [0, 1, 2].map(j => {
+      const e = tX.reduce((a, v, i) => a + (v[j] - TE.Y[i]) ** 2, 0) / TE.Y.length;
+      return e;
+    });
+    const stacked = tX.map(v => meta.b + meta.w.reduce((s, wi, j) => s + wi * v[j], 0));
+    const stackErr = stacked.reduce((a, v, i) => a + (v - TE.Y[i]) ** 2, 0) / TE.Y.length;
+    const names = ["线性回归", "KNN (k=5)", "回归树 (深度2)"];
+    flow.innerHTML =
+      `<div class="grid3" style="gap:10px">
+        <div class="card" style="padding:14px 16px"><div class="ic" style="margin-bottom:8px">📈</div><h3 style="font-size:14px">线性回归</h3><p class="small" style="font-size:12px">在训练集上拟一条平面</p></div>
+        <div class="card" style="padding:14px 16px"><div class="ic" style="margin-bottom:8px">🧭</div><h3 style="font-size:14px">KNN (k=5)</h3><p class="small" style="font-size:12px">看邻居，擅长局部模式</p></div>
+        <div class="card" style="padding:14px 16px"><div class="ic" style="margin-bottom:8px">🌳</div><h3 style="font-size:14px">回归树 (深度2)</h3><p class="small" style="font-size:12px">切矩形，擅长交互</p></div>
+      </div>
+      <div class="mini-formula" style="margin:12px 0">三个基模型的预测 → 拼成 <b>[ŷ₁, ŷ₂, ŷ₃]</b> 三列「新特征」</div>
+      <div class="card" style="padding:14px 16px"><h3 style="font-size:14px">🧑‍⚖️ 元学习器（在验证集上训练）</h3>
+        <div class="numbox" style="margin-top:10px">
+          <div class="nb"><span>权重 ŷ₁</span><b>${meta.w[0].toFixed(3)}</b></div>
+          <div class="nb"><span>权重 ŷ₂</span><b>${meta.w[1].toFixed(3)}</b></div>
+          <div class="nb hi"><span>权重 ŷ₃</span><b>${meta.w[2].toFixed(3)}</b></div>
+          <div class="nb"><span>截距</span><b>${meta.b.toFixed(3)}</b></div>
+        </div>
+        <p class="small" style="font-size:12.3px;margin-top:10px">元模型学到的其实是「<b>该信谁、信多少</b>」——如果某个基模型明显更强，它的权重就更大；如果几个基模型错误模式不同，权重会更均衡。</p>
+      </div>`;
+    const rows = names.map((nm, j) =>
+      `<tr><td>${nm}</td><td>${base[j].toFixed(4)}</td><td>${Math.min(...base).toFixed(4) === base[j].toFixed(4) ? '<b style="color:#4fe0a0">最佳单模型</b>' : ""}</td></tr>`
+    ).join("");
+    $("#enStTable").innerHTML =
+      `<tr><th>模型</th><th>测试集 MSE</th><th>备注</th></tr>${rows}` +
+      `<tr><td><b>Stacking（元模型组合）</b></td><td><b style="color:#45d7ff">${stackErr.toFixed(4)}</b></td><td>三个基模型加权后</td></tr>`;
+    $("#enStOut").innerHTML =
+      "数据划分：训练集 <b>24</b> 条（训基模型）→ 验证集 <b>12</b> 条（训元模型）→ 测试集 <b>24</b> 条（只用来评估）。<br>" +
+      "测试集 MSE：最佳单模型 <b>" + Math.min(...base).toFixed(4) + "</b>，Stacking <b>" + stackErr.toFixed(4) + "</b>（教学示意，真实计算）。<br>" +
+      "<span class=\"muted\" style=\"font-size:12px\">真实项目里，元模型要用<b>折外（out-of-fold）预测</b>来训练，否则基模型在「见过的样本」上的预测太准，元模型学到的权重是假的。</span><br>" +
+      "<span class=\"muted\" style=\"font-size:12px\">顺带一提：这次 Stacking <b>并没有</b>赢过最佳单模型——元模型只有 12 条验证样本可学，很容易学歪。这很正常：<b>集成是工具不是必胜法</b>，基模型同质、验证集太小、元模型过拟合，都会让 Stacking 白折腾。</span>";
+  }
+  $("#enStFit").addEventListener("click", run);
+  run();
+})();
+
+/* =========================================================
+   6. Feature importance: impurity vs permutation
+   ========================================================= */
+(function importanceDemo() {
+  const box = setupCanvas("enFiCanvas", 340); if (!box) return;
+  const ctx = box.ctx;
+  const rng = mulberry32(3131);
+  const N = 160;
+  const X = [], Y = [];
+  for (let i = 0; i < N; i++) {
+    const x1 = rng();
+    const x2 = Math.min(1, Math.max(0, x1 + (rng() - 0.5) * 0.12));   // shadow of x1
+    const x3 = rng();                                                   // pure noise
+    const lab = (x1 + (rng() - 0.5) * 0.18 > 0.5) ? 1 : 0;
+    X.push([x1, x2, x3]); Y.push(lab);
+  }
+  const NAMES = ["x₁（真正的原因）", "x₂（x₁ 的影子）", "x₃（纯噪声）"];
+  function compute() {
+    const trees = [];
+    for (let b = 0; b < 8; b++) {
+      const idx = bootstrap(N, mulberry32(9000 + b));
+      const tree = buildTree(idx.map(i => X[i]), idx.map(i => Y[i]), { maxDepth: 3, minLeaf: 3 });
+      trees.push(tree);
+    }
+    const imp = [0, 0, 0];
+    trees.forEach(t => { const v = treeImportance(t, 3); v.forEach((x, j) => imp[j] += x); });
+    const tot = imp.reduce((a, b) => a + b, 0) || 1;
+    const normImp = imp.map(v => v / tot);
+    // permutation importance on the same data (repeated shuffles)
+    const perm = [0, 0, 0];
+    const errBase = (Xa, Ya) => {
+      let bad = 0;
+      for (let i = 0; i < N; i++) {
+        let s = 0; trees.forEach(t => { s += treePredict(t, Xa[i]) >= 0.5 ? 1 : 0; });
+        if ((s / trees.length >= 0.5 ? 1 : 0) !== Ya[i]) bad++;
+      }
+      return bad / N;
+    };
+    const base = errBase(X, Y);
+    for (let f = 0; f < 3; f++) {
+      let acc = 0;
+      for (let rep = 0; rep < 8; rep++) {
+        const Xp = X.map(p => p.slice());
+        for (let i = N - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = Xp[i][f]; Xp[i][f] = Xp[j][f]; Xp[j][f] = t; }
+        acc += errBase(Xp, Y) - base;
+      }
+      perm[f] = acc / 8;
+    }
+    return { normImp, perm, base };
+  }
+  function render(res) {
+    const W = box.w, H = box.h;
+    ctx.clearRect(0, 0, W, H);
+    const PL = 120, PR = 20, PT = 40, PB = 40;
+    const maxV = Math.max(0.01, ...res.normImp, ...res.perm);
+    const w = W - PL - PR;
+    const rowH = (H - PT - PB) / 3;
+    res.normImp.forEach((v, j) => {
+      const y = PT + j * rowH;
+      const bh = rowH * 0.28;
+      // impurity bar
+      ctx.fillStyle = "rgba(69,215,255,.85)";
+      ctx.fillRect(PL, y + rowH * 0.10, v / maxV * w, bh);
+      // permutation bar
+      ctx.fillStyle = "rgba(255,190,92,.9)";
+      ctx.fillRect(PL, y + rowH * 0.10 + bh + 4, Math.max(0, res.perm[j]) / maxV * w, bh);
+      ctx.font = "12px Inter,sans-serif"; ctx.fillStyle = "#dbe6fb"; ctx.textAlign = "right";
+      ctx.fillText(NAMES[j], PL - 10, y + rowH * 0.30);
+      ctx.font = "11px monospace"; ctx.fillStyle = "#9fe9ff";
+      ctx.fillText((v * 100).toFixed(1) + "%", PL + v / maxV * w + 6, y + rowH * 0.10 + bh - 3);
+      ctx.fillStyle = "#ffd9a3";
+      ctx.fillText((Math.max(0, res.perm[j]) * 100).toFixed(1) + "%", PL + Math.max(0, res.perm[j]) / maxV * w + 6, y + rowH * 0.10 + 2 * bh + 1);
+    });
+    ctx.textAlign = "left"; ctx.font = "11px monospace"; ctx.fillStyle = "#45d7ff";
+    ctx.fillText("■ impurity 重要度", PL, 24);
+    ctx.fillStyle = "#ffbe5c";
+    ctx.fillText("■ 置换重要度", PL + 150, 24);
+    ctx.fillStyle = "#7d8bab";
+    ctx.fillText("（数值越靠右 = 越重要）", PL + 260, 24);
+    const shadowBig = res.perm[1] > 0.4 * res.perm[0];
+    $("#enFiOut").innerHTML =
+      "训练集上随机森林（8 棵、深度 3）的错误率 <b>" + (res.base * 100).toFixed(1) + "%</b>（教学示意，真实计算）。<br>" +
+      "<b>x₁</b> 是唯一真正的原因；<b>x₂</b> 只是 x₁ 的影子（高度相关，<b>不可能</b>导致结果）；<b>x₃</b> 是纯噪声。<br>" +
+      "impurity 口径：x₁ <b>" + (res.normImp[0] * 100).toFixed(0) + "%</b>、x₂ <b>" + (res.normImp[1] * 100).toFixed(0) + "%</b>、x₃ <b>" + (res.normImp[2] * 100).toFixed(0) + "%</b>；" +
+      "置换口径：x₁ <b>" + (Math.max(0, res.perm[0]) * 100).toFixed(1) + "%</b>、x₂ <b>" + (Math.max(0, res.perm[1]) * 100).toFixed(1) + "%</b>、x₃ <b>" + (Math.max(0, res.perm[2]) * 100).toFixed(1) + "%</b>。<br>" +
+      "看第一行：影子 x₂ 在 impurity 口径下就分走了 <b>" + (res.normImp[1] * 100).toFixed(0) + "%</b>——模型分不清「原因」和「影子」，只能按「好不好用」分钱。" +
+      (shadowBig
+        ? "再看置换口径：x₂ 依然拿到 <b>" + (Math.max(0, res.perm[1]) * 100).toFixed(1) + "%</b>，几乎和 x₁ 一样多——因为把 x₂ 打乱，那些靠 x₂ 分裂的树就瞎了。"
+        : "再看置换口径：x₂ 只有 <b>" + (Math.max(0, res.perm[1]) * 100).toFixed(1) + "%</b>，明显比 x₁ 小——因为把 x₂ 打乱后模型还能用 x₁ 顶上。") +
+      "<br><b>结论：再高级的重要度口径，量的也只是「模型用得多不多、换了它掉多少分」，不是「谁导致了结果」</b>。影子特征能分到接近真因子的分数，是这类方法的结构性缺陷；真要谈因果，得用因果推断工具（DoWhy、因果森林、双重差分），而不是看谁分高。";
+  }
+  box.draw = () => render(LAST);
+  let LAST = compute();
+  render(LAST);
+  $("#enFiRecompute").addEventListener("click", () => { LAST = compute(); render(LAST); });
+})();
+
+/* =========================================================
+   7. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "集成学习能变强的关键前提是什么？",
+      opts: ["基学习器的数量越多一定越好", "基学习器之间的错误不能高度相关", "基学习器必须是深度神经网络", "训练数据必须有标签"],
+      a: 1,
+      exp: "平均 M 个模型后方差约等于 σ²(1/M + (M−1)ρ/M)，ρ 是错误相关系数。如果大家都犯同一个错，投票等于没投。所以 Bagging 换数据、随机森林换特征、Boosting 换目标，全都是为了「造差异」。" },
+    { q: "Bagging 与 Boosting 最核心的区别是什么？",
+      opts: ["Bagging 并行、换训练数据、主要降方差；Boosting 串行、拟合负梯度/伪残差、主要降偏差", "Bagging 串行、Boosting 并行", "Bagging 只用于回归，Boosting 只用于分类", "Boosting 不需要基学习器"],
+      a: 0,
+      exp: "Bagging（随机森林的骨架）对每个子集独立训练后投票/平均，可完全并行，主要用于降低不稳定高方差模型（如深树）的方差；Boosting 逐棵加树，每棵拟合当前模型的负梯度/伪残差（平方损失下才是残差）F<sub>m</sub> = F<sub>m−1</sub> + η·f<sub>m</sub>，主要降偏差，精度高但对噪声标签/轮数敏感，需早停、收缩与子采样。Boosting 树与树之间串行，但单棵树内部的分裂查找/直方图可并行。" },
+    { q: "梯度提升里「学习率 η」的作用是什么？",
+      opts: ["决定每棵树能长多深", "把每棵新树的贡献打个折，控制过拟合速度", "决定随机抽样的比例", "决定损失函数的类型"],
+      a: 1,
+      exp: "η 是收缩系数（0.01~0.3 常用）：η 小 → 需要更多棵树、训练更久，但更稳、不易过拟合；η 大 → 收敛快但容易在训练集上过拟合。树的深度与树的数量是另外两个独立超参。" },
+    { q: "随机森林相比普通 Bagging，多加的那一招是什么？",
+      opts: ["每次节点分裂时只随机取一部分特征来试", "把树的数量翻倍", "把学习率调成 0", "把投票改成平均"],
+      a: 0,
+      exp: "只换数据的话，如果某个特征特别强，所有树都会盯着它、长得一样；加入「特征随机性」（每次分裂随机试 m 个特征）后树与树差异更大，集成更稳，也降低了模型过度依赖单个特征的风险。" },
+    { q: "Stacking 训练元学习器时，为什么必须用「折外预测」？",
+      opts: ["因为折外预测更准确", "因为基模型在训练过的样本上误差极小，直接用会让元模型学到虚假的重要性（信息泄漏）", "因为折外预测速度更快", "因为只有折外预测才能分类"],
+      a: 1,
+      exp: "标准做法是把训练集切成 K 折，每折用其余 K−1 折训练基模型再对这一折做预测，拼成折外预测矩阵训元模型。否则基模型在训练集上几乎零误差，元模型拿到的「重要性」全是假的，测试成绩会虚高。" },
+    { q: "关于特征重要性，下面哪句是对的？",
+      opts: ["重要度高的特征一定是对结果的因果原因", "重要度是模型眼里的相对贡献，受相关特征互相顶替影响，不能当因果用", "impurity 重要度比置换重要度更可靠，因为它来自模型内部", "只要重要度不随训练集变化，就可以当因果用"],
+      a: 1,
+      exp: "重要度只反映模型用得多少、以及换了它误差掉多少。高度相关的「影子特征」会分走真因子的分数，纯噪声特征也可能拿到一点分；连续特征在 impurity 口径下还系统性占便宜。相关特征之间还会互相分摊重要度，可考虑成组置换。要谈因果，请用因果推断方法，而不是看谁分高。" },
+    { q: "AdaBoost 和梯度提升树（GBDT）的关系，下面哪句最准确？",
+      opts: ["AdaBoost 就是 GBDT 的别名", "AdaBoost 通过提高错分样本权重并加权投票，等价于指数损失下的前向分步加法模型；GBDT 一般让新树拟合负梯度/伪残差", "AdaBoost 只用于回归，GBDT 只用于分类", "两者都只能使用深度为 10 的树"],
+      a: 1,
+      exp: "AdaBoost 每轮调整样本权重，把更多注意力放到被分错的样本上，并根据基学习器加权错误率 ε 给它权重 α = ½·ln((1−ε)/ε)，最后加权投票；它可看作指数损失 Σexp(−yF(x)) 上的前向分步加法模型，对噪声标签/离群点较敏感。梯度提升则在一般可微损失上让新树拟合负梯度（平方损失下是残差，分类对数损失下是伪残差）。" },
+    { q: "关于 LightGBM 和随机森林的说法，哪句正确？",
+      opts: ["LightGBM 的直方图算法会自动按梯度大小排序采样；随机森林应该把每棵树限得很浅", "LightGBM 用直方图加速分裂查找，GOSS 才按梯度做单边采样；随机森林通常用较深/不剪枝的树，靠 Bagging 和特征随机降方差", "LightGBM 不能处理大规模数据", "随机森林的 max_features 分类时通常取全部特征 d"],
+      a: 1,
+      exp: "LightGBM 的直方图用于把连续特征分桶以加速分裂增益计算；按梯度保留大梯度样本、对小梯度抽样并加权的是 GOSS，EFB 则捆绑稀疏互斥特征；leaf-wise 生长需限制叶子数/深度防过拟合。随机森林每棵树通常较深甚至不剪枝（限太浅会欠拟合），分类每次分裂试约 √d 个特征、回归约 d/3，树越多泛化误差越趋稳但收益递减。" },
+    { q: "随机森林的 OOB（袋外）误差大约利用了多少没被抽到的样本？",
+      opts: ["约 5%", "约 36.8%（(1−1/n)ⁿ ≈ e⁻¹）", "约 63.2%", "100%，因为每棵树只看一部分样本"],
+      a: 1,
+      exp: "bootstrap 有放回抽样 n 次，每个样本一次都没被抽中的概率是 (1−1/n)ⁿ，n 大时趋近 e⁻¹ ≈ 36.8%；约 63.2% 的不同样本会进入袋内（含重复）。用每棵树没见过的 OOB 样本评估它，再对树平均，可得到近似免费的泛化误差估计。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QCLS = "q", OCLS = "opt";
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QCLS}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OCLS}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！集成这关你过了 🎉" : score >= 6 ? "不错！再回扫盲那一节补补漏。" : "别急，回到前面章节再读一遍。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

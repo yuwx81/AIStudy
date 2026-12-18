@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的大模型推理图解：用大白话讲清解码采样、KV cache、连续批处理、量化、投机解码、服务化与成本估算，配多个互动演示。">
+<title>Serving The Model · 大白话图解大模型推理与部署</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+
+/* ================= shared kit for llm/classic pages ================= */
+.svg-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:10px;overflow-x:auto}
+.svg-box svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.span2{grid-column:1/-1}
+.res{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.5);font-size:13px;color:var(--muted);line-height:1.85;margin-top:10px}
+.res b{color:var(--cyan);font-family:var(--mono)}
+.res .warnb{color:var(--amber);font-family:var(--mono)}
+.bars{display:grid;gap:7px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:120px 1fr 78px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.bar-track{height:10px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .3s}
+.bar-fill.warnf{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bar-fill.okf{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.bar-val{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.num-in{width:92px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px}
+.note{font-size:12px;color:var(--dim);line-height:1.7}
+.card h3{font-size:15px;margin:0 0 6px}
+.card p{font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 6px}
+.heat{display:grid;gap:3px;font-family:var(--mono);font-size:10px;margin-top:8px}
+.heat .hc{height:28px;border-radius:4px;display:grid;place-items:center;border:1px solid rgba(126,160,255,.1);color:#dbe6fb}
+.heat .hl{font-size:10px;color:var(--dim);display:grid;place-items:center}
+.out-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.out-item{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:12px;color:#dbe6fb;background:rgba(255,255,255,.03)}
+.out-item.hit{border-color:var(--cyan);background:rgba(69,215,255,.08)}
+.out-item.dim{opacity:.5}
+.opt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tbl-sm td,.tbl-sm th{font-size:12px;padding:5px 8px}
+@media(max-width:820px){.two,.three{grid-template-columns:1fr}}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>推理与部署 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="llm-track.html">大模型进阶</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#decode">解码采样</a>
+      <a href="#kv">KV Cache</a>
+      <a href="#sched">批处理调度</a>
+      <a href="#quant">量化</a>
+      <a href="#speculative">投机解码</a>
+      <a href="#serve">服务化</a>
+      <a href="#cost">成本</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>大模型进阶 · LLM Engineering · 第 2 站</div>
+        <h1><span class="g">Serving<br>The Model</span></h1>
+        <p class="hero-cn">训练完的模型像一匹被驯服的马——推理就是每天骑着它跑成千上万次。跑得快不快、贵不贵，全看你怎么喂它、怎么排队、怎么省料。</p>
+        <p class="lead">这一页讲清楚：模型是如何<b>一个 token 一个 token 吐字</b>的，<b>KV cache 为什么吃显存</b>，<b>连续批处理怎么让 GPU 不闲着</b>，以及量化、投机解码和成本估算。</p>
+        <div class="btn-row">
+          <a class="btn" href="#decode">先试试解码采样 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#kv">直接算 KV Cache</a>
+        </div>
+        <div class="hero-meta"><span>🌡️ <b>Temperature / Top-p</b></span><span>🧠 <b>KV Cache 显存</b></span><span>⚡ <b>连续批处理</b></span><span>⏱ 约 22 分钟读完</span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <rect x="40" y="50" width="340" height="70" rx="10" fill="rgba(69,215,255,.07)" stroke="rgba(69,215,255,.45)"/>
+          <text x="56" y="80" style="fill:#dbe6fb;font-size:12px">prompt: 「今天天气」</text>
+          <text x="56" y="104" style="fill:#8fa2c4;font-size:10px">prefill 一次算完所有输入 token</text>
+          <path d="M210 120 L210 150" stroke="rgba(126,160,255,.5)" marker-end="url(#ar)"/>
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8fa2c4"/></marker></defs>
+          <rect x="40" y="155" width="340" height="60" rx="10" fill="rgba(155,140,255,.08)" stroke="rgba(155,140,255,.45)"/>
+          <text x="56" y="180" style="fill:#dbe6fb;font-size:12px">decode: 每次只生成 1 个 token</text>
+          <g fill="rgba(155,140,255,.35)">
+            <rect x="56" y="190" width="34" height="15" rx="3"/><rect x="98" y="190" width="34" height="15" rx="3"/>
+            <rect x="140" y="190" width="34" height="15" rx="3"/><rect x="182" y="190" width="34" height="15" rx="3"/>
+          </g>
+          <rect x="40" y="240" width="340" height="80" rx="10" fill="rgba(4,8,16,.5)" stroke="rgba(126,160,255,.2)"/>
+          <text x="56" y="264" style="fill:#8fa2c4;font-size:10px">KV cache：历史 token 的 K/V 都存在显存里</text>
+          <g fill="rgba(79,224,160,.3)">
+            <rect x="56" y="276" width="48" height="28" rx="4"/><rect x="110" y="276" width="48" height="28" rx="4"/>
+            <rect x="164" y="276" width="48" height="28" rx="4"/><rect x="218" y="276" width="48" height="28" rx="4"/>
+            <rect x="272" y="276" width="48" height="28" rx="4" stroke="rgba(69,215,255,.7)" stroke-dasharray="3 3"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>2 阶段</b><span>prefill + decode</span></div>
+      <div class="stat"><b>TTFT</b><span>首个 token 延迟</span></div>
+      <div class="stat"><b>TPOT</b><span>后续每个 token 延迟</span></div>
+      <div class="stat"><b>~22 分钟</b><span>建议阅读时长</span></div>
+    </div>
+    <details class="abstract">
+      <summary>📄 展开「推理与部署地图」总览</summary>
+      <div class="abstract-body">
+        <p>推理分两阶段：<b>prefill</b>（把 prompt 所有 token 并行算一遍，生成 KV cache，决定 TTFT）和 <b>decode</b>（每次生成一个 token，决定 TPOT）。优化手段都围绕三件事：<b>少占显存</b>（量化、GQA、PagedAttention）、<b>提高 GPU 利用率</b>（连续批处理、chunked prefill）、<b>减少串行步数</b>（投机解码）。</p>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="glossary">
+  <div class="sec-head reveal">
+    <div class="sec-num">00 / GLOSSARY</div>
+    <h2>扫盲：<span class="g">先认识 8 个词</span></h2>
+    <p class="sub">推理部署的目标只有两个：让用户等得短，让每张卡多干活。</p>
+  </div>
+  <div class="gloss-grid reveal">
+    <div class="card"><h3><span class="tag">01</span>Prefill</h3><p>把用户输入整段并行过一遍模型，产生第一块 KV cache。算力密集，决定「首字延迟」。</p></div>
+    <div class="card"><h3><span class="tag">02</span>Decode</h3><p>自回归地每步生成 1 个 token，每步都要把整个 KV cache 读一遍。显存带宽密集。</p></div>
+    <div class="card"><h3><span class="tag">03</span>TTFT / TPOT</h3><p>Time To First Token（首 token 时间）和 Time Per Output Token（每个后续 token 间隔）。用户体感就看这两个。</p></div>
+    <div class="card"><h3><span class="tag">04</span>Temperature</h3><p>采样温度。→0 几乎总选最高概率词（确定）；调高概率分布被压平，输出更发散更随机。</p></div>
+    <div class="card"><h3><span class="tag">05</span>Top-p / Top-k</h3><p>先只保留累计概率达到 p 的最小候选集合（或前 k 个），再在这些词里按概率采样，避免抽到离谱词。</p></div>
+    <div class="card"><h3><span class="tag">06</span>KV Cache</h3><p>缓存历史 token 的 Key/Value，避免每生成一个新词都把前面全部重算。显存随 层数×序列长度×batch 增长。</p></div>
+    <div class="card"><h3><span class="tag">07</span>量化</h3><p>把权重从 16 位压到 8 位/4 位甚至更低，显存和带宽都省下来，代价是少量精度损失。</p></div>
+    <div class="card"><h3><span class="tag">08</span>连续批处理</h3><p>不等整个 batch 全部生成完，哪个请求结束了立刻腾出位置塞新请求进去，GPU 一直在干活。</p></div>
+  </div>
+</section>
+
+<section id="decode">
+  <div class="sec-head reveal">
+    <div class="sec-num">01 / DECODING &amp; SAMPLING</div>
+    <h2>解码与采样：<span class="g">模型怎么「选」下一个字？</span></h2>
+    <p class="sub">模型输出的是一个概率分布，不是确定的字。Temperature、top-k、top-p 决定怎么从这个分布里抽。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>采样器实验台（真实 softmax 采样）</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="two">
+        <div>
+          <div class="range-line"><span>温度 T</span><input type="range" id="smpT" min="0" max="150" step="1" value="100"><output id="smpTOut">1.00</output></div>
+          <div class="range-line"><span>Top-p</span><input type="range" id="smpP" min="5" max="100" value="90"><output id="smpPOut">0.90</output></div>
+          <div class="range-line"><span>Top-k</span><input type="range" id="smpK" min="1" max="10" value="10"><output id="smpKOut">10</output></div>
+          <div class="opt-row" style="margin-top:8px">
+            <button class="btn-sm primary" id="smpRun">🎲 采样 1 次</button>
+            <button class="btn-sm" id="smpRun20">采 20 次统计</button>
+          </div>
+          <div class="res" id="smpRes">当前 prompt：「天空是」 候选下一个字。</div>
+        </div>
+        <div>
+          <div class="bars" id="smpBars"></div>
+          <div class="out-list" id="smpOut"></div>
+        </div>
+      </div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>T→0 时几乎总选「蓝色」；</span><span>调低 top-p 会剪掉长尾候选；</span><span>采样有真实随机性，教学示意。</span></div>
+  </div>
+  <div class="grid3 reveal" style="margin-top:18px">
+    <div class="card"><h3><span class="tag">Greedy</span>贪心</h3><p>每步直接取概率最大的词。稳、可复现，但容易重复、乏味。</p></div>
+    <div class="card"><h3><span class="tag">Temperature</span>温度</h3><p>logits 先除以 T 再 softmax。T&lt;1 更锐利，T&gt;1 更平；T=0 退化为贪心。</p></div>
+    <div class="card"><h3><span class="tag">Penalty</span>重复惩罚</h3><p>按出现次数降低已生成词的 logit，缓解「复读机」现象。</p></div>
+  </div>
+</section>
+
+<section id="kv">
+  <div class="sec-head reveal">
+    <div class="sec-num">02 / KV CACHE</div>
+    <h2>KV Cache：<span class="g">为什么长对话特别吃显存？</span></h2>
+    <p class="sub">没有缓存的话，每生成一个 token 都要把前面所有 token 的 K、V 重新算一遍。缓存用显存换时间，但显存有上限。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>KV Cache 显存估算器（真实公式）</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="two">
+        <div>
+          <div class="range-line"><span>层数 L</span><input type="range" id="kvL" min="16" max="128" value="32"><output id="kvLOut">32</output></div>
+          <div class="range-line"><span>KV 头数</span><input type="range" id="kvH" min="1" max="64" value="8"><output id="kvHOut">8</output></div>
+          <div class="range-line"><span>头维度 d</span><input type="range" id="kvD" min="64" max="256" value="128"><output id="kvDOut">128</output></div>
+          <div class="range-line"><span>序列长度</span><input type="range" id="kvS" min="1024" max="131072" step="1024" value="4096"><output id="kvSOut">4K</output></div>
+          <div class="range-line"><span>并发请求</span><input type="range" id="kvB" min="1" max="128" value="1"><output id="kvBOut">1</output></div>
+          <div class="opt-row" style="margin-top:8px">
+            <button class="chip active" data-kvd="2">bf16（2 字节）</button>
+            <button class="chip" data-kvd="1">INT8（1 字节）</button>
+          </div>
+        </div>
+        <div>
+          <div class="bars" id="kvBars"></div>
+          <div class="res" id="kvRes"></div>
+        </div>
+      </div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>显存 = 2（K/V）× L × H_kv × d × 字节 × 序列长度 × 并发；</span><span>默认 7B 配置（32 层、8 KV 头、128 维、bf16、4K）单条约 0.50 GiB；</span><span>GQA 把 KV 头数从 32 降到 8 → KV cache 直降 4 倍；</span><span>教学估算（按 GiB=2³⁰ 字节）。</span></div>
+  </div>
+  <div class="grid3 reveal" style="margin-top:18px">
+    <div class="card"><h3><span class="tag">MHA</span>多头注意力</h3><p>每个 Q 头都有自己独立的 K/V 头，KV 头数 = Q 头数（如 32 头 → 32 个 KV 头）。表达力强但 KV cache 最大。</p></div>
+    <div class="card"><h3><span class="tag">MQA</span>多查询注意力</h3><p>所有 Q 头共享 1 组 K/V（KV 头数 = 1），KV cache 最省，但可能损失一些质量/稳定性。</p></div>
+    <div class="card"><h3><span class="tag">GQA</span>分组查询注意力</h3><p>把 Q 头分成组，每组共享 1 个 KV 头：如 32 个 Q 头、8 个 KV 头，每组 4 个 Q 头共享一组 K/V。KV cache 相对 MHA 降 4 倍，质量通常比 MQA 好，是 Llama-2/3 等常见选择。</p></div>
+  </div>
+  <div class="callout blue reveal"><b>维度约束：</b>Q 总维度 = H_q × d_head（通常等于隐藏维度 d_model），K/V 维度 = H_kv × d_head；必须满足 Q/K 的 d_head 相同且 H_q 能被 H_kv 整除（分组共享）。这就是为什么 GQA 只改 KV 头数、不随便改头维：头维与隐藏维度/投影矩阵形状绑定。</div>
+  <div class="grid2 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">KV 优化</span>量化、驱逐与换出</h3><p>KV cache 也可量化到 INT8/FP8 进一步省显存与带宽（需校准/评估掉点）；长上下文可用滑动窗口/注意力汇聚驱逐旧 KV，或把不活跃请求的 KV 换出到 CPU/磁盘（offload），代价是额外拷贝与恢复延迟。</p></div>
+    <div class="card"><h3><span class="tag">调度</span>PagedAttention 与抢占</h3><p>PagedAttention 把 KV 切成固定大小 block，按需分配、共享前缀可用写时复制（COW），beam search 可共享候选块；显存紧张时调度器可抢占（preempt）低优先级请求，swap 出 KV 或重算，避免长请求互相拖死。</p></div>
+  </div>
+</section>
+
+<section id="sched">
+  <div class="sec-head reveal">
+    <div class="sec-num">03 / BATCHING &amp; SCHEDULING</div>
+    <h2>批处理：<span class="g">怎样让 GPU 一直不闲着？</span></h2>
+    <p class="sub">单个 decode 步只算一个 token，GPU 大部分算力在等数据。把多个请求拼成 batch 才能把卡喂饱。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>静态批处理 vs 连续批处理（模拟）</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="chip-row">
+        <button class="chip active" data-sch="cont">连续批处理</button>
+        <button class="chip" data-sch="static">静态批处理</button>
+        <button class="btn-sm primary" id="schStep">▶ 推进一步</button>
+        <button class="btn-sm" id="schReset">↺ 重置</button>
+      </div>
+      <div class="res" id="schRes"></div>
+      <div class="bars" id="schBars"></div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>静态批处理整批按最长请求等：短请求完成后空出的槽位不能补新请求，整批一起等待、算力空转；</span><span>连续批处理在请求结束时立刻补进新请求；</span><span>利用率对比。</span></div>
+  </div>
+</section>
+
+<section id="quant">
+  <div class="sec-head reveal">
+    <div class="sec-num">04 / QUANTIZATION</div>
+    <h2>量化：<span class="g">先用「降精度」换显存和速度</span></h2>
+    <p class="sub">大模型推理常常是显存带宽瓶颈。把 16 位权重压到 8/4 位，显存直接减半再减半。</p>
+  </div>
+  <div class="table-wrap reveal">
+    <table class="cmp-table tbl-sm">
+      <thead><tr><th>格式</th><th>每参数字节</th><th>显存（70B）</th><th>精度影响</th><th>常见做法</th></tr></thead>
+      <tbody>
+        <tr><td>FP16 / BF16</td><td>2</td><td>≈140 GB</td><td>基准</td><td>原始权重</td></tr>
+        <tr><td>FP8</td><td>1</td><td>≈70 GB</td><td>权重通常近无损，但激活/scale 策略可能掉点，需校准评估</td><td>H100 等新卡原生支持</td></tr>
+        <tr><td>INT8</td><td>1</td><td>≈70 GB</td><td>较小，激活离群值需处理</td><td>LLM.int8()、SmoothQuant</td></tr>
+        <tr><td>INT4</td><td>0.5</td><td>≈35 GB</td><td>可接受，需校准</td><td>GPTQ、AWQ、GGUF Q4</td></tr>
+        <tr><td>2-bit 及以下</td><td>≤0.25</td><td>&lt;20 GB</td><td>明显下降</td><td>极限压缩，任务敏感</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout blue reveal"><b>原理一句话：</b>把浮点数按缩放因子映射到整数：<span class="mono">q = round(x / s)</span>（有 zero-point 时 <span class="mono">q = clamp(round(x/s) + z, q_min, q_max)</span>），存整数 + scale（+ zero-point）；反量化时 <span class="mono">x ≈ s · q</span>（仿射时 <span class="mono">x ≈ s · (q − z)</span>）。<b>校准数据</b>（AWQ/GPTQ 里那几百到上千条样本）用来统计激活/权重分布、找敏感通道与确定 scale，不能随便量化。</div>
+  <div class="grid2 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">粒度</span>per-tensor / per-channel / per-group</h3><p>同一个 scale 管整个张量（per-tensor）最省但误差大；每通道一个 scale（per-channel，按输出通道）或每 32/64/128 个权重一组（per-group/per-block）精度更高，需额外存少量 scale/zero-point。激活可做 per-token/per-channel 量化。</p></div>
+    <div class="card"><h3><span class="tag">方案</span>W8A8 / W4A16 与算法</h3><p><b>W8A8</b>（权重和激活都 8-bit）可加速矩阵乘，但激活有离群通道，需 SmoothQuant 等做通道缩放；<b>W4A16</b>（仅权重 4-bit，计算用 fp16/bf16）更易保精度，GPTQ 用二阶误差补偿逐层量化，AWQ 按激活幅度保护重要权重通道；两者都依赖校准集，需在目标任务评估掉点。</p></div>
+  </div>
+</section>
+
+<section id="speculative">
+  <div class="sec-num" style="opacity:0;height:0"></div>
+  <div class="sec-head reveal">
+    <div class="sec-num">05 / SPECULATIVE DECODING</div>
+    <h2>投机解码：<span class="g">用小模型先「猜」，大模型再验证</span></h2>
+    <p class="sub">大模型每步只能吐 1 个 token，但验证多个 token 只需要一次前向——用小模型猜几个，大模型一次性校验，猜对就白赚。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>投机解码加速比模拟（真实概率模型）</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="two">
+        <div>
+          <div class="range-line"><span>猜几个 token γ</span><input type="range" id="spkG" min="1" max="8" value="4"><output id="spkGOut">4</output></div>
+          <div class="range-line"><span>单步接受率 α</span><input type="range" id="spkA" min="10" max="100" value="75"><output id="spkAOut">0.75</output></div>
+          <div class="range-line"><span>小模型单步相对成本 c</span><input type="range" id="spkC" min="5" max="30" value="15"><output id="spkCOut">0.15</output></div>
+          <div class="res" id="spkRes"></div>
+          <div class="note" style="margin-top:8px">模型：每轮小模型猜 γ 个，逐个以概率 α 接受，直到第一个被拒（大模型校验后补出正确的那个，或全接受时多补 1 个）；大模型前向次数即轮数，每轮产出 ≥1 个 token。耗时模型：大模型 1 次前向 = 1，小模型每步相对成本 = c，所以每轮总成本 ≈ 1 + γ·c。</div>
+        </div>
+        <div class="svg-box"><svg id="spkChart" viewBox="0 0 420 240" width="420" height="240"></svg></div>
+      </div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>加速比 ≈ 每轮期望产出 token 数 ÷（1 + γ·c），必须把猜测试探的小模型成本放进分母；</span><span>只有期望产出 &gt; 分母（1+γc）时加速比才 &gt;1；α 低或 γ 太大可能反而变慢；</span><span>默认 γ=4、α=0.75、c=0.15 时期望产出 ≈3.05，加速比 ≈1.91×。</span></div>
+  </div>
+  <div class="callout violet reveal"><b>为什么无损：</b>贪心解码时，小模型逐个猜 token，大模型一次前向并行校验；与目标模型贪心输出一致的前缀接受，遇到第一个不一致就丢弃其余猜测并从大模型分布重新采样，逐 token 校验保证最终输出与只用大模型解码一致。采样解码时需用带拒绝采样的验证规则：对候选 x 以 min(1, p(x)/q(x)) 接受，被拒后从归一化的 max(0, p−q) 残差分布采样，才能保持目标分布不变（数值精度/实现细节也可能影响一致性）。</div>
+  <div class="grid2 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">Draft 模型</span>怎么选小模型</h3><p>Draft 可用同 tokenizer 的更小模型、专门训练/蒸馏的轻量模型，或用 n-gram/检索式草稿。关键指标是<b>接受率 α</b> 与单步成本 c：draft 太弱 α 低，太强则 c 高；γ 通常 3～8 需实测。还可生成树状候选（如 SpecInfer/Medusa 风格）一次验证多条分支提高接受数。</p></div>
+    <div class="card"><h3><span class="tag">落地</span>采样兼容与 batch</h3><p>贪心与采样都可无偏加速，但采样必须实现正确的拒绝采样验证；批量服务中投机解码对小 batch/低并发更有效（decode 偏内存带宽瓶颈），大 batch 下 GPU 已算力饱和，收益下降。与量化/约束解码组合时要分别验证精度与分布一致性。</p></div>
+  </div>
+</section>
+
+<section id="serve">
+  <div class="sec-head reveal">
+    <div class="sec-num">06 / SERVING</div>
+    <h2>服务化：<span class="g">vLLM、PagedAttention 与 SLO</span></h2>
+    <p class="sub">把模型变成一个高并发 API，要解决排队、调度、显存碎片、指标监控和限流。</p>
+  </div>
+  <div class="grid2 reveal">
+    <div class="card"><h3><span class="tag">PagedAttention</span>像操作系统管内存一样管 KV Cache</h3><p>把 KV cache 切成分页的 block，按需分配、不必为每条请求预留最大长度，大幅减少显存碎片，并发吞吐提升数倍。</p></div>
+    <div class="card"><h3><span class="tag">Chunked Prefill</span>长 prompt 切块混入 decode</h3><p>把很长的 prefill 拆成小块，和正在 decode 的请求交错调度，避免一条长请求把其他用户的 token 延迟全堵住。</p></div>
+    <div class="card"><h3><span class="tag">SLO</span>服务等级目标</h3><p>比如 TTFT &lt; 1s、TPOT &lt; 50ms、错误率 &lt; 0.1%。限流、队列长度和自动扩缩容都围绕它设计。</p></div>
+    <div class="card"><h3><span class="tag">监控</span>指标</h3><p>吞吐（tokens/s）、首字延迟、每 token 延迟、队列等待、GPU 利用率、显存峰值、P99 延迟。</p></div>
+  </div>
+  <div class="grid2 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">Prefix Cache</span>自动前缀缓存（APC）</h3><p>多个请求共享相同前缀（系统提示、few-shot 示例、多轮对话历史、RAG 固定模板）时，可复用已算好的 KV block；vLLM 等以 block 为粒度做哈希缓存，命中后直接跳过该前缀的 prefill，降低 TTFT 和算力。命中率取决于前缀重复度；<b>前缀中任何 token 改动都会让后续缓存失效</b>，需要淘汰策略控制显存，并注意多租户隔离避免跨权限复用敏感缓存。</p></div>
+    <div class="card"><h3><span class="tag">约束解码</span>Grammar / JSON Schema</h3><p>用有限状态机/语法或 JSON Schema 在每一步生成 logit mask，把非法 token 的概率置零，保证输出格式合法。它只保证语法/结构，不保证语义正确；与投机解码组合时要让校验/拒绝采样同样遵守 mask，与量化组合时仍需验证格式合规率与性能开销。</p></div>
+    <div class="card"><h3><span class="tag">调度</span>Chunked Prefill + 抢占</h3><p>把长 prefill 切成小块与 decode 交错，控制单步 token 预算，避免长请求饿死其他用户；显存压力大时调度器可抢占请求（swap KV 到 CPU 或丢弃后重算），在公平性、吞吐与延迟间取舍。</p></div>
+    <div class="card"><h3><span class="tag">PagedAttention</span>块管理与写时复制</h3><p>KV 以固定大小 block 管理，逻辑块到物理块按页表映射；相同前缀可共享物理块，beam search/并行采样用写时复制（COW）分叉，显著减少重复占用与碎片。</p></div>
+  </div>
+</section>
+
+<section id="cost">
+  <div class="sec-head reveal">
+    <div class="sec-num">07 / COST</div>
+    <h2>成本估算：<span class="g">跑一次对话要花多少钱？</span></h2>
+    <p class="sub">对企业和开发者来说，推理成本常常是最大的一笔持续开销。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>推理成本估算器（教学示意）</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="two">
+        <div>
+          <div class="range-line"><span>输入 token / 次</span><input type="range" id="cstIn" min="100" max="8000" step="100" value="1500"><output id="cstInOut">1.5K</output></div>
+          <div class="range-line"><span>输出 token / 次</span><input type="range" id="cstOut" min="64" max="4096" step="64" value="512"><output id="cstOutOut">512</output></div>
+          <div class="range-line"><span>日请求量</span><input type="range" id="cstQ" min="1000" max="100000" step="1000" value="10000"><output id="cstQOut">1 万</output></div>
+          <div class="opt-row" style="margin-top:8px">
+            <button class="chip active" data-price="api">按 API 计价</button>
+            <button class="chip" data-price="gpu">自建 GPU 成本</button>
+          </div>
+        </div>
+        <div class="res" id="cstRes"></div>
+      </div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>输出 token 通常比输入贵 3～5 倍（示例 $3/M 输入 vs $15/M 输出）；</span><span>日请求量上来后自建可能更划算，但还受 GPU 利用率、batch、峰谷波动和 SLO 影响；</span><span>极简教学估算，不代表任何供应商报价。</span></div>
+  </div>
+  <div class="callout blue reveal"><b>成本模型别当报价单：</b>这里只按「token 数 × 单价」或「总 token ÷ 峰值吞吐 × 卡时」粗算，未计缓存命中、连续批处理带来的利用率变化、GPU 型号差异、闲置与峰谷调度、网络/存储、失败重试、SLO 延迟约束下的容量冗余，也没有摊销模型研发与运维成本。做容量规划时应以压测得到的吞吐-延迟曲线为准，并留安全余量。</div>
+</section>
+
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">6 道题，覆盖本页全部要点。点选项立刻看解析。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">推理与部署 · 大白话图解</div>
+      <div>为「懂技术、想了解模型怎么上线」的读者制作。页面内数值均为教学示意。</div>
+      <div class="srcs">
+        <span>📄 <a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">vLLM · PagedAttention</a></span>
+        <span>📄 <a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener">AWQ 量化</a></span>
+        <span>📘 <a href="https://docs.vllm.ai/" target="_blank" rel="noopener">vLLM Docs</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="llm-track.html">大模型进阶总览</a></div>
+      <div><a href="rag.html">下一站 · RAG</a></div>
+      <div><a href="fine-tune.html">相关 · 微调</a></div>
+      <div><a href="transformer.html">先修 · Transformer</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => (Math.round(n * 100) / 100).toLocaleString("en-US");
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  if (!bar) return;
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => { const h = a.getAttribute("href") || ""; return h.startsWith("#") ? document.querySelector(h) : null; }).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+
+/* 通用 6 题自测渲染器：页面 JS 末尾调用 buildQuiz([...]) */
+function buildQuiz(QS) {
+  const root = $("#quizRoot"); if (!root) return;
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="q" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经掌握这一页的全部要点。" : score >= 4 ? "不错！把错题的解析再看一遍。" : "别急，回到前面章节再读一遍。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+}
+
+/* ================= 01 sampler ================= */
+(function sampler() {
+  const tS = document.getElementById("smpT"), pS = document.getElementById("smpP"), kS = document.getElementById("smpK");
+  const tO = document.getElementById("smpTOut"), pO = document.getElementById("smpPOut"), kO = document.getElementById("smpKOut");
+  const bars = document.getElementById("smpBars"), res = document.getElementById("smpRes"), out = document.getElementById("smpOut");
+  if (!tS || !bars) return;
+  const WORDS = ["蓝色", "晴朗", "平静", "灰色", "紫色", "黑色", "粉色", "白色", "绿色", "橙色"];
+  const LOGITS = [4.2, 3.6, 2.9, 2.2, 1.9, 1.6, 1.3, 1.1, 0.8, 0.5];
+  let logs = [];
+  function dist() {
+    const T = Math.max(0.05, (+tS.value) / 100); // 0..1.5（默认 100 -> 1.00）
+    tO.textContent = T.toFixed(2);
+    const topP = (+pS.value) / 100, topK = Math.min(10, +kS.value);
+    pO.textContent = topP.toFixed(2); kO.textContent = topK;
+    let z = 0; const ex = LOGITS.map(l => { const v = Math.exp(l / T); z += v; return v; });
+    let probs = ex.map(v => v / z);
+    // apply top-k
+    let order = probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]);
+    const allowed = new Set();
+    let cum = 0;
+    for (let r = 0; r < order.length; r++) {
+      if (r >= topK) break;
+      allowed.add(order[r][1]); cum += order[r][0];
+      if (cum >= topP - 1e-9 && r > 0) break;
+    }
+    let filtered = probs.map((p, i) => allowed.has(i) ? p : 0);
+    let s = filtered.reduce((a, b) => a + b, 0) || 1;
+    filtered = filtered.map(p => p / s);
+    return { T, probs, filtered, topP, topK };
+  }
+  function draw() {
+    const d = dist();
+    bars.innerHTML = WORDS.map((w, i) => {
+      const p = d.probs[i];
+      const fp = d.filtered[i];
+      const cls = fp > 0 ? "" : "warnf";
+      return `<div class="bar-row"><span>${w}</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${(Math.max(fp, p * 0.25) * 100).toFixed(1)}%"></div></div><span class="bar-val">${(fp * 100).toFixed(1)}%</span></div>`;
+    }).join("");
+    res.innerHTML = `T=<b>${d.T.toFixed(2)}</b> · top-k=<b>${d.topK}</b> · top-p=<b>${d.topP.toFixed(2)}</b>　保留候选 <b>${d.filtered.filter(x => x > 0).length}</b> 个（红色条=已被剪掉的候选）`;
+  }
+  function sampleOnce() {
+    const d = dist();
+    let r = Math.random(), acc = 0, pick = 0;
+    for (let i = 0; i < d.filtered.length; i++) { acc += d.filtered[i]; if (r <= acc) { pick = i; break; } pick = i; }
+    return { w: WORDS[pick], p: d.filtered[pick] };
+  }
+  function show(samples) {
+    const counts = {};
+    samples.forEach(s => counts[s.w] = (counts[s.w] || 0) + 1);
+    const list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    out.innerHTML = `<div class="out-item hit">天空是「${samples[0].w}」 (${samples.length === 1 ? "p=" + (samples[0].p * 100).toFixed(0) + "%" : "共采 " + samples.length + " 次"})</div>` +
+      (samples.length > 1 ? list.slice(0, 5).map(([w, c]) =>
+        `<div class="out-item">${w} × ${c}（${(c / samples.length * 100).toFixed(0)}%）</div>`).join("") : "");
+  }
+  [tS, pS, kS].forEach(s => s.addEventListener("input", draw));
+  document.getElementById("smpRun").addEventListener("click", () => { show([sampleOnce()]); });
+  document.getElementById("smpRun20").addEventListener("click", () => {
+    const arr = []; for (let i = 0; i < 20; i++) arr.push(sampleOnce());
+    show(arr);
+  });
+  draw();
+  show([sampleOnce()]);
+})();
+
+/* ================= 02 KV cache ================= */
+(function kv() {
+  const L = document.getElementById("kvL"), H = document.getElementById("kvH"), D = document.getElementById("kvD"),
+        S = document.getElementById("kvS"), B = document.getElementById("kvB");
+  const LO = document.getElementById("kvLOut"), HO = document.getElementById("kvHOut"), DO = document.getElementById("kvDOut"),
+        SO = document.getElementById("kvSOut"), BO = document.getElementById("kvBOut");
+  const bars = document.getElementById("kvBars"), res = document.getElementById("kvRes");
+  if (!L || !bars) return;
+  let bytes = 2;
+  const GiB = x => x / Math.pow(2, 30); // 2^30 字节
+  function draw() {
+    const l = +L.value, h = +H.value, d = +D.value, seq = +S.value, b = +B.value;
+    LO.textContent = l; HO.textContent = h; DO.textContent = d;
+    SO.textContent = seq >= 1024 ? (seq / 1024).toFixed(0) + "K" : seq; BO.textContent = b;
+    const perToken = 2 * l * h * d * bytes; // 2 = K 和 V，单位字节
+    const total = perToken * seq * b; // 字节
+    const weights = 7e9 * 2; // 7B bf16 权重约 14e9 字节 ≈13.0 GiB
+    const scaleGiB = 30;
+    bars.innerHTML = [
+      ["KV 单条（GiB）", GiB(total / b), GiB(total / b) / scaleGiB],
+      ["KV 全部并发（GiB）", GiB(total), GiB(total) / scaleGiB],
+      ["7B 权重（bf16≈13GiB）", GiB(weights), GiB(weights) / scaleGiB]
+    ].map(([n, v, frac]) => `<div class="bar-row"><span>${n}</span><div class="bar-track"><div class="bar-fill ${v > 40 ? "warnf" : ""}" style="width:${Math.min(100, frac * 100).toFixed(1)}%"></div></div><span class="bar-val">${v.toFixed(2)}G</span></div>`).join("");
+    res.innerHTML = `KV = 2 × L × H_kv × d × 字节 × 序列 × 并发<br>= 2 × ${l} × ${h} × ${d} × ${bytes} × ${seq} × ${b} ≈ <b>${GiB(total).toFixed(2)} GiB</b><br>每 token 占用 <b>${(perToken / 1024).toFixed(1)} KB</b>　单条请求 <b>${GiB(total / b).toFixed(2)} GiB</b>　（1 GiB = 2³⁰ 字节）`;
+  }
+  [L, H, D, S, B].forEach(s => s.addEventListener("input", draw));
+  document.querySelectorAll('[data-kvd]').forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll('[data-kvd]').forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); bytes = +b.dataset.kvd; draw();
+  }));
+  draw();
+})();
+
+/* ================= 03 batching ================= */
+(function sched() {
+  const res = document.getElementById("schRes"), bars = document.getElementById("schBars");
+  const btnStep = document.getElementById("schStep"), btnReset = document.getElementById("schReset");
+  if (!res || !bars) return;
+  const REQS = [3, 8, 2, 6, 4, 5, 3, 7];
+  let mode = "cont", t = 0, queue = [], done = [], active = [], totalSteps = 0;
+  function reset() {
+    t = 0; done = []; active = [];
+    queue = REQS.map((len, i) => ({ id: i + 1, len, left: len, start: null }));
+    totalSteps = 0;
+    draw();
+  }
+  function step() {
+    t++;
+    if (mode === "static") {
+      // fill batch of 4 at round start only
+      if (active.length === 0 && queue.length) {
+        active = queue.splice(0, 4);
+        active.forEach(r => { if (r.start === null) r.start = t; });
+      }
+    } else {
+      // refill every step to max 4
+      while (active.length < 4 && queue.length) {
+        const r = queue.shift();
+        r.start = t;
+        active.push(r);
+      }
+    }
+    active.forEach(r => r.left--);
+    const finished = active.filter(r => r.left <= 0);
+    done = done.concat(finished.map(r => ({ id: r.id, len: r.len, start: r.start, end: t })));
+    active = active.filter(r => r.left > 0);
+    totalSteps = t;
+    if (active.length === 0 && queue.length === 0) {
+      // finished
+    }
+    draw();
+  }
+  function draw() {
+    const slots = active.map(r => `<span class="badge-dot" style="color:var(--cyan)">#${r.id} 剩${r.left}</span>`);
+    const q = queue.map(r => "候".slice(0, 0) + `#${r.id}(${r.len})`).join(" ");
+    const finishedCount = done.length;
+    const util = done.length ? (done.reduce((a, r) => a + r.len, 0) / (Math.max(1, totalSteps) * 4) * 100) : 0;
+    res.innerHTML = `<b>${mode === "cont" ? "连续批处理" : "静态批处理"}</b> · 步数 t=${t} · 已完成请求 <b>${finishedCount}/8</b> · 队列 ${queue.length} 个 · 槽位利用率约 <b>${util.toFixed(0)}%</b><br>` +
+      `运行中：${active.length ? active.map(r => `#${r.id} 剩 ${r.left} 步`).join("　") : "（空）"}<br>` +
+      `等待队列：${queue.length ? queue.map(r => `#${r.id}(${r.len})`).join(" ") : "无"}` +
+      (active.length === 0 && queue.length === 0 ? `<br><span style="color:var(--green)">全部完成，用了 ${totalSteps} 步。</span>` : "");
+    bars.innerHTML = done.map(r => {
+      const cls = r.len >= 6 ? "warnf" : r.len <= 3 ? "okf" : "";
+      return `<div class="bar-row"><span>#${r.id} (len ${r.len})</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.min(100, r.len / 8 * 100)}%"></div></div><span class="bar-val">${r.start}→${r.end}</span></div>`;
+    }).join("");
+  }
+  btnStep.addEventListener("click", () => { if (active.length || queue.length) step(); });
+  btnReset.addEventListener("click", reset);
+  document.querySelectorAll('[data-sch]').forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll('[data-sch]').forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); mode = b.dataset.sch; reset();
+  }));
+  reset();
+})();
+
+/* ================= 04 speculative decoding ================= */
+(function spec() {
+  const gS = document.getElementById("spkG"), aS = document.getElementById("spkA"), cS = document.getElementById("spkC");
+  const gO = document.getElementById("spkGOut"), aO = document.getElementById("spkAOut"), cO = document.getElementById("spkCOut");
+  const res = document.getElementById("spkRes"), svg = document.getElementById("spkChart");
+  if (!gS || !svg) return;
+  const expTok = (al, gk) => al >= 0.9999 ? gk + 1 : (1 - Math.pow(al, gk + 1)) / (1 - al);
+  function render() {
+    const g = +gS.value, a = (+aS.value) / 100, c = cS ? (+cS.value) / 100 : 0.15;
+    gO.textContent = g; aO.textContent = a.toFixed(2); if (cO) cO.textContent = c.toFixed(2);
+    const expTokens = expTok(a, g); // 每轮期望产出 token 数（含拒绝/全接受后的 bonus）
+    const costPerRound = 1 + g * c; // 大模型 1 次前向 + γ 次小模型前向，单步相对成本 c
+    const speedup = expTokens / costPerRound;
+    res.innerHTML = `每轮期望产出 ≈ <b>${expTokens.toFixed(2)}</b> token（猜 ${g} 个，逐个以 ${(a * 100).toFixed(0)}% 接受，全接受还会补 1 个）<br>` +
+      `每轮耗时 ≈ 大模型 1 次 + ${g} × 小模型相对成本 ${c.toFixed(2)} = <b>${costPerRound.toFixed(2)}</b>（以小模型 c=0 时一次大模型前向为 1）<br>` +
+      `理论加速比 ≈ 期望产出 / 每轮耗时 = ${expTokens.toFixed(2)} / ${costPerRound.toFixed(2)} ≈ <b style="color:${speedup > 1.5 ? "var(--green)" : speedup > 1 ? "var(--amber)" : "#ff8f8f"}">${speedup.toFixed(2)}×</b>` +
+      (speedup <= 1 ? ' <span class="warnb">（≤1×：多花的小模型算力没赚回来）</span>' : "");
+    // chart: speedup vs γ for α = 0.5, current α, 0.9 (same cost model c)
+    const colors = ["rgba(255,190,92,.7)", "var(--cyan)", "rgba(79,224,160,.85)"];
+    const alphas = [0.5, a, 0.9];
+    const yOf = v => 210 - Math.min(1, v / 4) * 180;
+    const xOf = k => 40 + (k - 1) / 7 * 360;
+    let s = `<rect x="40" y="30" width="360" height="180" fill="none" stroke="rgba(126,160,255,.15)"/>`;
+    for (let i = 0; i <= 4; i++) s += `<line x1="40" y1="${30 + i * 45}" x2="400" y2="${30 + i * 45}" stroke="rgba(126,160,255,.08)"/><text x="8" y="${34 + i * 45}" font-size="9" fill="#8fa2c4">${(4 - i).toFixed(0)}×</text>`;
+    s += `<line x1="40" y1="${yOf(1)}" x2="400" y2="${yOf(1)}" stroke="rgba(255,190,92,.35)" stroke-dasharray="4 4"/>`;
+    alphas.forEach((al, k) => {
+      let d = "";
+      for (let gk = 1; gk <= 8; gk++) {
+        const e = expTok(al, gk);
+        const sp = e / (1 + gk * c);
+        d += (gk === 1 ? "M" : "L") + xOf(gk).toFixed(1) + " " + yOf(sp).toFixed(1);
+      }
+      s += `<path d="${d}" fill="none" stroke="${colors[k]}" stroke-width="${k === 1 ? 2.4 : 1.5}"/>`;
+    });
+    s += `<circle cx="${xOf(g)}" cy="${yOf(speedup)}" r="4" fill="var(--cyan)"/>`;
+    s += `<text x="44" y="228" font-size="9" fill="#8fa2c4">横轴 γ（猜几个）　橙=α0.5　青=当前α　绿=α0.9　虚线=1×　c=${c.toFixed(2)}</text>`;
+    svg.innerHTML = s;
+  }
+  [gS, aS, cS].filter(Boolean).forEach(el => el.addEventListener("input", render));
+  render();
+})();
+
+/* ================= 05 cost ================= */
+(function cost() {
+  const iS = document.getElementById("cstIn"), oS = document.getElementById("cstOut"), qS = document.getElementById("cstQ");
+  const iO = document.getElementById("cstInOut"), oO = document.getElementById("cstOutOut"), qO = document.getElementById("cstQOut");
+  const res = document.getElementById("cstRes");
+  if (!iS || !res) return;
+  let mode = "api";
+  function draw() {
+    const I = +iS.value, O = +oS.value, Q = +qS.value; // 滑块值直接就是 token/请求数
+    iO.textContent = I >= 1000 ? (I / 1000).toFixed(1) + "K" : I;
+    oO.textContent = O >= 1000 ? (O / 1000).toFixed(1) + "K" : O;
+    qO.textContent = Q >= 1e4 ? (Q / 1e4).toFixed(1).replace(/\.0$/, "") + " 万" : Q;
+    let out;
+    if (mode === "api") {
+      const pIn = 3 / 1e6, pOut = 15 / 1e6; // 示意价：$/token
+      const perReq = I * pIn + O * pOut;
+      const daily = perReq * Q;
+      out = `按 API 计价（教学示意：输入 $3/M，输出 $15/M）<br>` +
+        `单次 ≈ <b>$${perReq.toFixed(4)}</b>（输入 $${(I * pIn).toFixed(4)} + 输出 $${(O * pOut).toFixed(4)}）<br>` +
+        `日成本 ≈ <b>$${daily.toFixed(2)}</b>　月成本 ≈ <b>$${(daily * 30).toFixed(0)}</b>`;
+    } else {
+      // self-hosted: 8×H100 node ~ $2/GPU/h => $16/h, throughput ~ 1500 tok/s aggregated
+      const gpuRate = 16; const tput = 1500; // tokens/s
+      const dailyTokens = (I + O) * Q;
+      const hours = dailyTokens / tput / 3600;
+      const daily = hours * gpuRate;
+      out = `按自建 GPU 成本（教学示意：8 卡节点 $16/小时，吞吐 1500 token/s）<br>` +
+        `日 token 总量 ≈ <b>${(dailyTokens / 1e6).toFixed(1)}M</b><br>` +
+        `需 GPU 时间 ≈ <b>${hours.toFixed(1)} 小时/天</b>　日成本 ≈ <b>$${daily.toFixed(2)}</b>　月成本 ≈ <b>$${(daily * 30).toFixed(0)}</b>`;
+    }
+    res.innerHTML = out;
+  }
+  [iS, oS, qS].forEach(s => s.addEventListener("input", draw));
+  document.querySelectorAll('[data-price]').forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll('[data-price]').forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); mode = b.dataset.price; draw();
+  }));
+  draw();
+})();
+
+/* ================= quiz ================= */
+buildQuiz([
+  { q: "Temperature 调低（趋近 0）会带来什么变化？", opts: ["输出更随机、更多样", "概率分布更锐利，几乎总选最高概率的词", "模型变快但更笨", "top-p 自动失效"], a: 1,
+    exp: "logits 先除以 T 再 softmax：T 越小，大小差距被放大，分布越尖锐；T→0 时等价于贪心解码。" },
+  { q: "KV cache 的显存占用与下面哪项无关？", opts: ["层数 L", "KV 头数与头维度", "序列长度与并发请求数", "用户输入文字的语言种类"], a: 3,
+    exp: "KV cache = 2 × L × H × d × 字节数 × 序列长度 × batch，与输入文本的语种无关。" },
+  { q: "GQA（Grouped-Query Attention）主要为了省什么？", opts: ["省 FFN 参数", "把 query 头分组，每组共享一个 KV 头，减少 KV cache 显存和带宽", "提高 tokenizer 速度", "替代位置编码"], a: 1,
+    exp: "MHA 每个 Q 头配独立 KV 头；MQA 所有 Q 头共享 1 组 KV；GQA 折中，把 Q 头分组、每组共享 1 个 KV 头（如 32 个 Q 头配 8 个 KV 头，每组 4 个），KV cache 相对 MHA 降 4 倍。要求 Q/K 头维一致且 Q 头数能被 KV 头数整除。" },
+  { q: "连续批处理（continuous batching）相比静态批处理的最大优势是？", opts: ["每次只处理一条请求", "短请求完成后立刻把新请求补进 batch，GPU 不易空转", "不需要 KV cache", "能把输出长度自动变短"], a: 1,
+    exp: "静态批处理要等整批里最长的请求结束才换下一批，期间空槽浪费；连续批处理逐步调度，请求结束马上补位，吞吐高很多。" },
+  { q: "投机解码什么时候可能「亏」？", opts: ["小模型猜得特别准时", "接受率太低或 γ 太大，猜的 token 大多被拒，小模型开销没换来加速", "序列特别短时永远亏", "永远不可能亏"], a: 1,
+    exp: "加速比 ≈ 每轮期望产出 token 数 ÷（1 + γ·小模型单步相对成本 c）。只有分母可控且期望产出大于 1+γc 才 >1；若接受率 α 太低或 γ 太大、draft 成本 c 太高，加速比可能小于 1。" },
+  { q: "TTFT 和 TPOT 分别指什么？", opts: ["总耗时与平均耗时", "首 token 延迟与之后每个输出 token 的间隔", "输入长度与输出长度", "预填充算力与解码算力"], a: 1,
+    exp: "TTFT（Time To First Token）由 prefill 决定，TPOT（Time Per Output Token）由 decode 每步决定，是衡量体验的两个核心延迟指标。" }
+]);
+
+</script>
+</body>
+</html>

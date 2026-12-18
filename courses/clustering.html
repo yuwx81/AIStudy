@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的聚类图解：大白话讲清无监督学习、K-means、肘部法与轮廓系数、层次聚类与树状图、DBSCAN、PCA 主成分与降维，配多个互动演示。">
+<title>Clustering Without Labels · 大白话图解聚类</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+/* ================= clustering.html extras ================= */
+.plot-note{font-size:11.8px;color:var(--dim);margin-top:9px;line-height:1.65}
+.legend-row{display:flex;gap:13px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:11px;align-items:center}
+.legend-row i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.stat-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat-mini div{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:rgba(6,10,20,.42);text-align:center}
+.stat-mini span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono);letter-spacing:.3px}
+.stat-mini b{font-size:15px;color:var(--cyan);font-family:var(--mono);font-weight:600}
+.readout2{border:1px solid var(--line2);border-radius:12px;padding:13px 15px;background:rgba(6,10,20,.5);
+  font-size:13.2px;color:var(--muted);margin-top:12px;line-height:1.8}
+.readout2 b{color:var(--cyan)}
+.chart-wrap{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:8px}
+.chart-wrap svg{width:100%;height:auto;display:block}
+.canvas-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.45);padding:8px}
+@media(max-width:620px){
+  .stat-mini{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:980px){
+  #clHierGrid{grid-template-columns:1fr!important}
+}
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>聚类 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#what">无监督</a>
+      <a href="#kmeans">K-means</a>
+      <a href="#kchoice">选 k</a>
+      <a href="#hier">层次聚类</a>
+      <a href="#dbscan">DBSCAN</a>
+      <a href="#pca">PCA</a>
+      <a href="#choose">选型</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 从一团乱麻到几个簇</div>
+        <h1><span class="g">Clustering<br>Without Labels</span></h1>
+        <p class="hero-cn">没有标签也能分堆 —— <em>机器自己把散点摆成几堆</em></p>
+        <p class="lead">分类要有答案才学得会：给你「猫 / 狗」的标签，你才能训练一个判断猫狗的模型。<b>无监督学习</b>换了个姿势——没人告诉你答案，机器只能自己发现结构：<b>这些点像是一伙的</b>（聚类），<b>这个维度其实可以扔</b>（降维）。这一页把 K-means、树状图、DBSCAN、PCA 全都拆开给你看：每一步都在屏幕上一格一格跑给你看。</p>
+        <div class="btn-row">
+          <a class="btn" href="#kmeans">从 K-means 开始玩 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#dbscan">直接玩 DBSCAN</a>
+        </div>
+        <div class="hero-meta">
+          <span>🔍 <b>无监督 / 聚类 / 降维</b></span>
+          <span>📐 K-means · 层次聚类 · DBSCAN · PCA</span>
+          <span>🧮 肘部法 · 轮廓系数 · 复杂度</span>
+          <span>⏱️ 约 30 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="180" rx="168" ry="120"/>
+          <ellipse class="ring" cx="210" cy="180" rx="118" ry="80"/>
+          <g stroke="#45d7ff" fill="#45d7ff" opacity=".8">
+            <circle cx="118" cy="118" r="4"/><circle cx="134" cy="106" r="4"/><circle cx="104" cy="136" r="4"/>
+            <circle cx="126" cy="130" r="4"/><circle cx="146" cy="126" r="4"/><circle cx="112" cy="112" r="4"/>
+          </g>
+          <g stroke="#ff6fae" fill="#ff6fae" opacity=".8">
+            <circle cx="292" cy="126" r="4"/><circle cx="308" cy="140" r="4"/><circle cx="278" cy="146" r="4"/>
+            <circle cx="300" cy="118" r="4"/><circle cx="316" cy="120" r="4"/><circle cx="288" cy="158" r="4"/>
+          </g>
+          <g stroke="#ffbe5c" fill="#ffbe5c" opacity=".8">
+            <circle cx="196" cy="252" r="4"/><circle cx="212" cy="262" r="4"/><circle cx="182" cy="238" r="4"/>
+            <circle cx="222" cy="246" r="4"/><circle cx="204" cy="280" r="4"/><circle cx="228" cy="272" r="4"/>
+          </g>
+          <circle cx="126" cy="120" r="20" class="node glow" stroke="#45d7ff"/>
+          <circle cx="298" cy="136" r="20" class="node glow" stroke="#ff6fae"/>
+          <circle cx="204" cy="258" r="20" class="node glow" stroke="#ffbe5c"/>
+          <path class="arc a1" d="M126 120 C126 60 300 60 298 136"/>
+          <path class="arc a2" d="M126 120 C150 220 250 220 204 258"/>
+          <path class="arc a3" d="M298 136 C260 230 240 230 204 258"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">无标签</text>
+          <text x="126" y="152" style="fill:#45d7ff">质心</text>
+          <text x="298" y="168" style="fill:#ff6fae">质心</text>
+          <text x="204" y="290" style="fill:#ffbe5c">质心</text>
+          <text x="210" y="336" style="font-size:10px">x → x₁,x₂ → 簇 / 主成分</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>0 个</b><span>标签：无监督学习唯一的「礼物」就是没有标签</span></div>
+      <div class="stat"><b>O(nkd)</b><span>K-means 单轮迭代复杂度（n 点 / k 簇 / d 维）</span></div>
+      <div class="stat"><b>3 类</b><span>主流聚类思路：划分 / 层次 / 密度（教学分类）</span></div>
+      <div class="stat"><b>≈1–2 维</b><span>PCA 常能把几十维压到一两维而保留大部分方差（教学示意）</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「无监督学习」总览与四个核心问题</summary>
+      <div class="abstract-body">
+        <p>无监督学习要回答的核心问题是：<b>数据自己长什么样</b>。聚类（clustering）在<b>特征空间</b>里找结构——把彼此靠近的点归成一堆；降维（dimensionality reduction）在<b>维度</b>里找冗余——把没信息的方向压掉。两者可以配合：先 PCA 降维去噪，再 K-means 聚类，实践中很常见。</p>
+        <p>四个核心问题：<b>① 分几堆？</b>（k 怎么定：肘部法 / 轮廓系数） <b>② 堆长什么样？</b>（K-means 只认「圆球」，DBSCAN 认任意形状） <b>③ 怎么画树状图看全局？</b>（层次聚类） <b>④ 维度能不能砍？</b>（PCA 找方差最大的方向）</p>
+        <div class="contrib">
+          <span><b>① K-means</b> 快、简单，但必须先给 k，且偏好圆形簇</span>
+          <span><b>② DBSCAN</b> 不要 k，能挑出任意形状并识别噪声</span>
+          <span><b>③ 层次聚类</b> 一次算出所有层级的合并关系</span>
+          <span><b>④ PCA</b> 线性降维，保留最大方差方向</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把十个词认清</span></h2>
+      <p class="sub">聚类这一块最容易混的就是「标签 / 簇 / 质心 / 降维」这几个词。每个概念只记一个类比就够，读不懂随时回来查。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>无监督学习：没有标准答案的学习</h3>
+        <p>训练时<b>不给你标签</b>，模型只能自己在数据里找规律。<span class="say">像是把一箱混在一起的珠子倒在桌上，没人告诉你哪颗是哪种，只能靠「长得像的一堆一堆自己靠近」</span>。典型任务：聚类、降维、密度估计、关联规则挖掘。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>标签（label）：那个「标准答案」</h3>
+        <p>每个样本上人工标注的结果，比如「这张图是猫」。<span class="say">标签就是老师批在卷子上的对号</span>。有标签 → 监督学习（分类 / 回归）；没标签 → 无监督学习。<b>聚类的输出（簇编号）不是标签</b>，它只是算法自己编的号，编号本身没有语义。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>簇（cluster）：一伙彼此靠近的样本</h3>
+        <p>一组内部互相靠近、跟别组距离更远的样本。<span class="say">就像桌上的「同类硬币堆」</span>。簇是<b>算法划出来的</b>，不是客观存在的——同一份数据换套算法可能划出完全不同的簇，所以聚类结果<b>必须结合业务解释</b>才能用。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>质心（centroid）：一簇人的「平均位置」</h3>
+        <p>簇内所有点坐标的<b>平均值</b>（K-means 里就是算术平均，所以叫均值中心）。<span class="say">像一桌人站成一个圈，圈里那个大家平均站的位置就是质心</span>。K-means 的每一步都在「指派给最近的质心」和「把质心移到新簇的中心」之间来回。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>簇内距：自己人有多团结</h3>
+        <p>簇内点到<b>自己质心</b>的距离（或点与点之间距离的平均）。<span class="say">队伍里队员离旗手（质心）越近，队伍越整齐</span>。它越小越好——K-means 的目标函数就是<b>所有点的簇内距离平方和</b>（SSE）最小。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>簇间距：两堆离得有多远</h3>
+        <p>两个簇<b>彼此</b>的距离，比如两簇质心之间的距离，或两簇最近点的距离。<span class="say">两堆人之间的空隙</span>。簇内距小 + 簇间距大 = 分得好；簇内距和簇间距差不多 = 其实没分开，是硬切的。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>肘部法（elbow method）：画一条拐弯的曲线</h3>
+        <p>把不同 k 的 SSE 画成曲线，通常会呈<b>手肘状</b>：前几段下降很猛，再加簇收益骤减。<span class="say">像弯手臂，肘关节就是最佳 k</span>。缺点是「肘部」靠肉眼判断，曲线平缓时很难说准。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>轮廓系数（silhouette）：这个点「合群」吗</h3>
+        <p>对每个点算 <span class="mono">s = (b − a) / max(a, b)</span>：a 是它到同簇的平均距离，b 是它到最近那个别的簇的平均距离。<span class="say">b 明显大于 a = 这个点在自己堆里待得舒服</span>。取值 [−1, 1]，全体平均越大越好。k=1 时无法定义。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>DBSCAN：靠「密度」抱团，还能认出捣乱的</h3>
+        <p>基于密度的聚类：<b>eps</b> 是「多远算邻居」的半径，<b>minPts</b> 是「至少有几个邻居才算核心点」。<span class="say">朋友圈：跟 5 个人都熟的是自己人，只跟 1 个人熟的是边缘人，一个都不熟的是捣乱的</span>。不用事先给 k，能找出任意形状的簇，还天生带「噪声点」这一类。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>PCA：找一条「信息量最大」的方向</h3>
+        <p>主成分分析：从数据里找<b>方差最大</b>的方向，把所有点投影到这条线上，用一个数字表示位置。<span class="say">把一箱散落的珠子从侧面拍成一条线，尽量保留前后差距</span>。它<b>不需要标签</b>，因此属于无监督降维；结果是<b>线性</b>的，不擅长处理弯曲的结构。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>没有标签 → 机器自己在<b>空间里找堆</b>（聚类：K-means / 层次 / DBSCAN），或者在<b>维度里找冗余</b>（PCA）。前者的关键是「分几堆、分成什么形状」，后者的关键是「保留哪几个方向」。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 WHAT ============ -->
+<section id="what">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / WHAT IS UNSUPERVISED</div>
+      <h2>没有标签的机器，<span class="g">到底在干什么</span></h2>
+      <p class="sub">监督学习和无监督学习的差别不在「模型多聪明」，而在「你给不给答案」。给了答案，模型学的是「怎么从输入映射到那个答案」；不给答案，模型学的是「这堆数据自己有什么结构」。</p>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <tr><th>维度</th><th>有监督学习（Supervised）</th><th>无监督学习（Unsupervised）</th></tr>
+        <tr><td><b>训练数据</b></td><td>样本 + 人工标注的标签 <span class="mono">(x, y)</span></td><td>只有样本 <span class="mono">x</span>，没有 y</td></tr>
+        <tr><td><b>学习目标</b></td><td>最小化「预测 vs 答案」的差距</td><td>最大化某种「结构感」：分得开 / 方差大 / 密度高</td></tr>
+        <tr><td><b>典型任务</b></td><td>分类（cat/dog）、回归（房价）、排序</td><td>聚类、降维、密度估计、异常检测、关联规则</td></tr>
+        <tr><td><b>怎么知道做得好不好</b></td><td>有客观指标：准确率、F1、AUC、RMSE</td><td><b>没有唯一真值/准确率</b>，但有内部指标（SSE、轮廓系数、DB、CH）与外部指标（ARI、NMI、Purity），还需结合稳定性与业务解释</td></tr>
+        <tr><td><b>最大风险</b></td><td>标注成本高、标注有偏见、分布漂移</td><td><b>结果可能是「数学上正确但业务上无意义」</b></td></tr>
+        <tr><td><b>常见误解</b></td><td>以为标签越多越好</td><td>以为聚类输出 = 客观事实</td></tr>
+      </table>
+    </div>
+
+    <div class="callout pink reveal">
+      <b>聚类 ≠ 分类，也 ≠ 降维：</b>分类是<b>有标签</b>的判别（学一个决策边界）；聚类是<b>无标签</b>的分组（发现结构）；降维是<b>换表示</b>（把 d 维压成 d′ 维，信息尽量不丢）。三者能串起来：先降维去噪 → 再聚类找群体 → 最后把簇信息喂给有监督模型。<b>注意簇号是类别标签、没有大小顺序</b>：不能直接当数值特征，应做 one-hot/类别编码，或使用到各簇中心的距离（软分配）作为特征。
+    </div>
+
+    <h3 class="reveal" style="margin-top:30px">🧭 三大聚类思路，一张表看懂分工</h3>
+    <div class="table-wrap reveal" style="margin-top:12px">
+      <table>
+        <tr><th>思路</th><th>代表算法</th><th>需要指定 k 吗</th><th>簇的形状假设</th><th>能处理噪声吗</th><th>时间复杂度（粗略）</th></tr>
+        <tr><td><b>划分</b>（Partitioning）</td><td>K-means、K-means++</td><td><b>要</b></td><td>近似球形、大小相近</td><td>怕离群点</td><td><span class="mono">O(T·n·k·d)</span></td></tr>
+        <tr><td><b>层次</b>（Hierarchical）</td><td>单链接 / 完全链接 / 平均链接 / Ward</td><td>不用（在树上切一刀）</td><td>几乎没有假设</td><td>怕离群点</td><td><span class="mono">O(n³)</span> 朴素实现</td></tr>
+        <tr><td><b>密度</b>（Density-based）</td><td>DBSCAN、HDBSCAN、OPTICS</td><td>不用</td><td><b>任意形状</b></td><td><b>天生带噪声类</b></td><td><span class="mono">O(n log n)</span> 低维平均（KD 树）；最坏 <span class="mono">O(n²)</span></td></tr>
+      </table>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:18px">
+      <div class="card">
+        <div class="ic">🧭</div><h3>「簇」没有唯一答案</h3>
+        <p class="small">同一份数据，K-means 给 3 堆、DBSCAN 给 4 堆、层次聚类在不同的切法下给 2～6 堆，<b>都可能自洽</b>。所以聚类报告里必须写清楚：用了什么算法、什么参数、结果怎么解释、换参数稳不稳。</p>
+      </div>
+      <div class="card v">
+        <div class="ic">📉</div><h3>降维不等于「丢信息」</h3>
+        <p class="small">PCA 丢的是<b>方差小的方向</b>——那些方向上数据本来就没差别。但若你的信号恰好在方差小的方向上（比如异常值很小幅但很关键），PCA 会把它一起压掉。<b>降维前先标准化</b>，否则量纲大的特征会主导结果。</p>
+      </div>
+      <div class="card a">
+        <div class="ic">🧠</div><h3>和深度学习的关系</h3>
+        <p class="small">经典聚类是深度学习时代仍然有用：给海量无标注数据做<b>伪标签</b>、在 embedding 上做粗聚类做语义检索、分析模型内部表示。深度自编码器的 latent 层则像「学出来的 PCA」，但能拟合非线性结构。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 K-MEANS ============ -->
+<section id="kmeans">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / K-MEANS</div>
+      <h2>轮流指派与更新质心：<span class="g">K-means 全部的戏就两幕</span></h2>
+      <p class="sub">K-means 的 Lloyd 迭代最早见于 Lloyd 1957 年的技术报告（1982 年正式发表），「k-means」这个名字由 MacQueen 在 1967 年提出：目标是把 n 个点分成 k 簇，让<b>每个点到它所属簇质心的距离平方和</b>最小。它没有聪明的地方，只有两幕反复上演：<b>指派</b>与<b>更新</b>。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span class="fn">min</span><sub style="color:var(--cyan)">C₁…C_k</sub>
+      <span class="op">Σ</span><<sub style="color:var(--cyan)">i=1..k</sub>
+      <span class="op">Σ</span><sub style="color:var(--cyan)">x∈Cᵢ</sub>
+      <span style="color:var(--amber)">‖x − μᵢ‖²</span>
+      <span class="sm">　μᵢ：第 i 簇的质心（簇内点的均值）　·　这就是 SSE（簇内平方和）</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 亲手跑 K-means：看点在簇间跳、质心移动
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="clKmStep">▶ 跑一步（指派 + 更新）</button>
+          <button class="btn-sm" id="clKmAuto">⏩ 自动</button>
+          <button class="btn-sm" id="clKmReset">↺ 重置</button>
+          <button class="btn-sm" id="clKmShuffle">🎲 换个初始化</button>
+          <span class="walk-counter" id="clKmIter">迭代 0 / 收敛中</span>
+        </div>
+        <div class="range-line" style="margin-bottom:8px">
+          <span style="min-width:56px">簇数 k</span>
+          <input type="range" id="clKmK" min="2" max="6" step="1" value="3" aria-label="簇数 k">
+          <output id="clKmKOut">3</output>
+        </div>
+        <canvas id="clKmCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="clKmOut">点「跑一步」开始。</div>
+        <div class="stat-mini" id="clKmStats"></div>
+        <div class="legend-row">
+          <span><i style="background:#45d7ff"></i>簇 1</span><span><i style="background:#9b8cff"></i>簇 2</span>
+          <span><i style="background:#ff6fae"></i>簇 3</span><span><i style="background:#ffbe5c"></i>簇 4</span>
+          <span><i style="background:#4fe0a0"></i>簇 5</span><span><i style="background:#ff7a7a"></i>簇 6</span>
+          <span><i style="background:#fff"></i>☆ = 本轮换了簇的点</span><span><i style="background:#eaf6ff;border:2px solid #45d7ff"></i>◎ = 质心</span>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>质心先乱放 → 点疯狂换簇 → 慢慢稳定</span><span>每次迭代 SSE 只会变小（不会变大）</span><span>初始化不同，收敛结果可能不同</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div>
+        <h4>✔️ K-means 的优点</h4>
+        <p class="small">① <b>快</b>：单轮迭代 <span class="mono">O(n·k·d)</span>，n 百万级也跑得动（工程上常用 Mini-Batch K-means 近似）。<br>② <b>简单</b>：只要 k、初始质心、迭代次数三个东西。<br>③ <b>可解释</b>：每个簇都有一个明确的中心点，方便说「这群人平均长这样」。<br>④ <b>易扩展</b>：K-means++、Mini-Batch、Spherical K-means 都有。</p>
+        <h4 style="margin-top:18px">📐 复杂度与代价</h4>
+        <p class="small">单轮 <span class="mono">O(n·k·d)</span>（n 个点 × k 个质心 × d 维），共 T 轮就是 <span class="mono">O(T·n·k·d)</span>；空间 <span class="mono">O(n·d + k·d)</span>。用「距离矩阵」的实现会到 <span class="mono">O(n²)</span> 空间，实际实现基本都靠算两点距离，不存矩阵。</p>
+      </div>
+      <div>
+        <h4>❌ K-means 的硬伤</h4>
+        <p class="small">① <b>必须先给 k</b>，而 k 通常没人知道。<br>② <b>只认球形簇</b>：两个半月形挨在一起，它会一刀切在中间。<br>③ <b>对离群点敏感</b>：一个远离的小点会把质心拽偏（可用 K-medoids / 修剪均值缓解）。<br>④ <b>对初始化敏感</b>：随机初始化可能收敛到局部最优（K-means++ 用「按 D² 概率采样」缓解，不是确定性最远点采样）。<br>⑤ <b>要求特征同尺度</b>：量纲大的特征会主导距离，一定要先标准化。<br>⑥ <b>只会凸簇</b>：非凸结构请换 DBSCAN 或高斯混合模型（GMM）。</p>
+        <div class="callout" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>「K-means++」小知识：</b>初始化时先随机取一个点当第一个质心；之后每一步计算每个点到「最近已有质心」的距离平方 <span class="mono">D(x)²</span>，按概率 <span class="mono">P(x)=D(x)²/ΣD(x′)²</span> 采样下一个质心（距离远的更容易被选中，但并非必然选最远点），重复到取满 k 个，最后用 Lloyd 迭代。这样初始质心彼此分散，收敛结果更稳定——它是 sklearn 的 <span class="mono">init="k-means++"</span>（默认值）。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 CHOOSE K ============ -->
+<section id="kchoice">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / HOW TO CHOOSE k</div>
+      <h2>分几堆？<span class="g">肘部法与轮廓系数</span></h2>
+      <p class="sub">k 是 K-means 唯一真正重要的超参数。两个最常用的判断工具：<b>肘部法</b>看「簇内平方和 SSE 什么时候不再明显下降」，<b>轮廓系数</b>看「每个点在自己的簇里待得舒不舒服」。下面两条曲线都是现场真算出来的。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 对同一份数据算 k=1…7 的 SSE 与轮廓系数
+        <span class="tag">教学示意 · 真实计算</span>
+      </div>
+      <div class="demo-body">
+        <div class="chart-wrap"><svg id="clCurveSvg" viewBox="0 0 680 300" preserveAspectRatio="xMidYMid meet"></svg></div>
+        <div class="readout2" id="clCurveOut">正在计算…</div>
+        <p class="plot-note">每个 k 都跑了 <b>5 次随机初始化</b>，取 SSE 最小的那次（这是标准做法，否则单一初始化会让曲线抖动）。轮廓系数对 k=1 无法定义（没有「别的簇」可比），所以从 k=2 开始画。</p>
+      </div>
+      <div class="demo-foot"><b>怎么读</b><span>左图：SSE 掉得最快的地方 = 肘部</span><span>右图：平均轮廓系数的最高点 = 最佳 k</span><span>两个结论不一致时，说明数据本身模糊</span></div>
+    </div>
+
+    <div class="demo reveal" style="margin-top:18px">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 轮廓系数是逐点算的：看每个点「合不合群」
+        <span class="tag">逐点解释</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <span style="font-size:13px;color:var(--muted)">当前 k</span>
+          <input type="range" id="clSilK" min="2" max="6" step="1" value="3" style="max-width:220px" aria-label="轮廓系数演示的 k">
+          <output id="clSilKOut">3</output>
+          <span class="muted" style="font-size:12px">点越大越「合群」；灰色虚线是全体平均值</span>
+        </div>
+        <canvas id="clSilCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="clSilOut">正在计算…</div>
+      </div>
+      <div class="demo-foot"><b>怎么读</b><span>s 接近 1 = 这个点跟同类很近、跟异类很远</span><span>单点 s 接近 0 = 处在簇边界、归属模糊</span><span>s 为负 = 这个点更像是别的簇的</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>📐 肘部法：曲线最「拐」的地方</h3>
+        <p class="small">SSE 随 k 增加必然单调下降（多一个簇总能再降一点），所以不能直接取最小值。要看<b>下降速率</b>：从 k=1 到 k=2 通常断崖式下降，再往后趋于平缓。</p>
+        <p class="small">自动化版本常用「到首尾连线距离最大的点」当肘部（kneedle 类方法）。缺点是<b>主观</b>：曲线平缓时，不同人给的肘部差一两个。</p>
+      </div>
+      <div class="card v">
+        <h3>📐 轮廓系数：把「合群程度」量化</h3>
+        <p class="small">对点 i：<span class="mono">a(i)</span> = 它到<b>同簇</b>其它点的平均距离，<span class="mono">b(i)</span> = 它到<b>最近异簇</b>的平均距离，<span class="mono">s(i) = (b−a)/max(a,b)</span>，全体取平均。</p>
+        <p class="small">解释：<span class="mono">s ≈ 1</span> 完美分开的簇；<span class="mono">s ≈ 0</span> 要看对象——<b>单个点</b> s≈0 说明它处在两簇边界、归属模糊；若<b>全体平均</b> s≈0，则说明数据整体没有明显簇结构；<span class="mono">s &lt; 0</span> 说明这个点更像是分错了簇。经验阈值：<b>&gt;0.5 算分得不错</b>，<b>&lt;0.25 算没分出结构</b>（教学经验值，非硬标准）。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>还有一个免费的好处：</b>轮廓系数还能判断聚类<b>质量</b>而不只是选 k。如果所有 k 的平均轮廓系数都很低（比如 &lt; 0.2），说明这份数据里可能根本没有明显的簇结构——<b>硬聚类不如不聚</b>，这句话比任何调参技巧都值钱。
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>📏 没有唯一答案，但有「尺子」：常用评估指标</h3>
+      <p class="small">聚类没有唯一真值，也不存在通用的「准确率」，但仍可用指标衡量「分得紧不紧、与参考标签是否一致、换个样本/换次运行稳不稳」：</p>
+      <p class="small"><b>内部指标（不需要标签）</b>：SSE（越小越好，但随 k 单调下降）、轮廓系数（越大越好）、DB 指数（Davies–Bouldin，簇内散度/簇间距离，越小越好）、CH 指数（Calinski–Harabasz，簇间方差/簇内方差，越大越好）。<br>
+      <b>外部指标（有参考标签时）</b>：ARI（调整兰德指数，校正随机一致性，适合衡量划分相似度）、NMI（归一化互信息，随簇数 k 增大系统性偏高、有偏，跨簇数不可直接比较）、Purity（纯度，简单直观但对细碎簇偏乐观）。<br>
+      <b>稳定性</b>：用 bootstrap 重采样或不同随机种子重复聚类，比较结果的 ARI/簇成员一致性；稳定且业务可解释的划分比单次高分更可信。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 HIERARCHICAL ============ -->
+<section id="hier">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / HIERARCHICAL CLUSTERING</div>
+      <h2>树状图：<span class="g">先把最近的合并，层层往上长</span></h2>
+      <p class="sub">层次聚类不给你一个 k，而是给你一整棵<b>树</b>：从每个点各自成一簇开始，每次把<b>最近的两簇</b>合并，直到全成一簇。树长出来后，在某个高度横切一刀，就得到对应层级的聚类结果。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 合并过程逐步播放，树状图同步生长
+        <span class="tag">平均链接 · 真实计算</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn-sm primary" id="clHierNext">▶ 合并一步</button>
+          <button class="btn-sm" id="clHierPrev">← 回退</button>
+          <button class="btn-sm" id="clHierAuto">⏩ 自动</button>
+          <button class="btn-sm" id="clHierReset">↺ 重置</button>
+          <span class="walk-counter" id="clHierCounter">0 / 12 次合并</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" id="clHierGrid">
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">散点图：颜色 = 当前层级的簇</div>
+            <canvas id="clHierScatter" style="width:100%;display:block"></canvas>
+          </div>
+          <div>
+            <div class="plot-note" style="margin:0 0 6px">树状图：越高 = 合并得越晚 = 距离越大</div>
+            <canvas id="clHierTree" style="width:100%;display:block"></canvas>
+          </div>
+        </div>
+        <div class="readout2" id="clHierOut">点「合并一步」开始。</div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>合并高度跳变的地方，就是「自然的一刀」</span><span>左边的簇和右边的簇合并高度很高 → 说明它们本该分开</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>🔗 四种 linkage 怎么选</h3>
+        <div class="table-wrap" style="margin-top:8px">
+        <table>
+          <tr><th>连接方式</th><th>两簇距离定义</th><th>特点</th></tr>
+          <tr><td><b>单链接</b> Single</td><td>两簇间<b>最近</b>的一对距离</td><td>容易「链式串起来」，倾向给出细长簇</td></tr>
+          <tr><td><b>完全链接</b> Complete</td><td>两簇间<b>最远</b>的一对距离</td><td>倾向给出紧凑的球形簇，簇直径接近</td></tr>
+          <tr><td><b>平均链接</b> Average</td><td>所有跨簇点对的<b>平均</b>距离</td><td>折中，本页演示用的就是它</td></tr>
+          <tr><td><b>Ward</b></td><td>合并后<b>簇内 SSE 的增加量</b>最小</td><td>贪心合并最小 SSE 增量；与 K-means 同目标，但<b>不做每步全局重分配</b>，偏好球形簇</td></tr>
+        </table>
+        </div>
+        <p class="small muted" style="font-size:12.3px;margin-top:8px">Ward 常被单独归为一类：它优化的目标和 K-means 一致（簇内平方和），是每次贪心合并「SSE 增量最小」的两簇，而不是每步重跑一次 K-means；所以 Ward 树在视觉上很像 K-means 的层次版。</p>
+      </div>
+      <div>
+        <h4>📐 复杂度</h4>
+        <p class="small">朴素实现：每步要在所有簇对里找最小距离并更新距离矩阵，<b>时间 O(n³)</b>、<b>空间 O(n²)</b>（距离矩阵）。用 <span class="mono">scipy.cluster.hierarchy</span> 等库时，同样的 O(n²) 空间基本不可避免。<b>所以层次聚类通常只对几千个以内的点做</b>；上百万条数据请用 Mini-Batch K-means。</p>
+        <h4>❌ 局限</h4>
+        <p class="small">① <b>不能增量</b>：新来一个点，整棵树可能都要重算（在线层次聚类是另一套算法）。<br>② <b>合并不可撤销</b>：早期一步错，后面全错（所以有「合并准则」的选择问题）。<br>③ <b>怕离群点</b>：一个远点会像胶水一样把两簇连起来（单链接尤其明显）。<br>④ <b>无法处理噪声</b>：不像 DBSCAN 那样有专门的「噪声」类。</p>
+        <div class="callout violet" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>树状图怎么读：</b>横轴是样本，纵轴（高度）是合并时的距离。<b>在同一高度横切一刀</b>，线下方的每个连通块就是一个簇。切得越低簇越多、越细；切得越高簇越少、越粗。<b>合并高度突然跳高的位置</b>就是最自然的切法。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 DBSCAN ============ -->
+<section id="dbscan">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / DBSCAN</div>
+      <h2>任意形状与噪声点：<span class="g">密度抱团</span></h2>
+      <p class="sub">K-means 只会用直线切球形簇。DBSCAN（Ester et al., 1996）换了个思路：<b>密度足够高的地方就是一群</b>。它不要 k，能找出任意弯曲的簇，还能自动把「谁都不像」的点挑出来当噪声。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-05 · 调 eps 与 minPts，看簇被分出 / 被连成一片
+        <span class="tag">教学示意 · 真实算法</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:6px">
+          <div class="range-line">
+            <span style="min-width:78px">eps（邻域半径）</span>
+            <input type="range" id="clDbEps" min="0.05" max="0.60" step="0.01" value="0.16" aria-label="eps">
+            <output id="clDbEpsOut">0.16</output>
+          </div>
+          <div class="range-line">
+            <span style="min-width:78px">minPts（邻居数）</span>
+            <input type="range" id="clDbMin" min="2" max="12" step="1" value="4" aria-label="minPts">
+            <output id="clDbMinOut">4</output>
+          </div>
+        </div>
+        <canvas id="clDbCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="clDbOut">正在计算…</div>
+        <div class="legend-row">
+          <span><i style="background:#45d7ff"></i>簇 1</span><span><i style="background:#ff6fae"></i>簇 2</span>
+          <span><i style="background:#ffbe5c"></i>簇 3</span><span><i style="background:#9b8cff"></i>簇 4</span>
+          <span><i style="background:#fff;border:2px solid #8899bb"></i>◎ 核心点（邻居 ≥ minPts）</span>
+          <span><i style="background:transparent;border:2px solid #8899bb"></i>○ 边缘点</span>
+          <span><i style="background:#8899bb"></i>✕ 噪声点</span>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>eps 调大：两个簇会被「桥」连成一片</span><span>minPts 调大：小簇消失、边缘变噪声</span><span>eps 调小：整片碎成噪声</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div>
+        <h4>🧠 算法是怎么跑的</h4>
+        <p class="small">① 对每个点，数它 <b>eps</b> 半径内有几个点（<b>包括它自己</b>）。<br>
+        ② 邻居数 ≥ <b>minPts</b> → 它是<b>核心点</b>，周围形成一个小团体。<br>
+        ③ 核心点 eps 内的其它点，能连上的都算<b>边缘点</b>（border point）。<br>
+        ④ 剩下的、谁都不沾的 → <b>噪声点</b>（noise）。<br>
+        ⑤ 核心点之间若存在密度可达关系，就属于<b>同一个簇</b>。</p>
+        <div class="mini-formula" style="font-size:13.5px">
+          N<sub>eps</sub>(p) = { q : dist(p, q) ≤ eps }，　p 是核心点 ⟺ |N<sub>eps</sub>(p)| ≥ minPts
+        </div>
+      </div>
+      <div>
+        <h4>❌ 局限（很重要）</h4>
+        <p class="small">① <b>密度不均时会翻车</b>：稀疏区和稠密区用同一个 eps，结果必然一边碎掉一边连成一片（HDBSCAN 就是来解决这个的）。<br>
+        ② <b>高维会退化</b>：维度一高，所有点之间的距离都差不多，「密度」这个概念就失效了（维度灾难）。<br>
+        ③ <b>minPts 与 eps 强耦合</b>：两个参数一起调，凭直觉很难。<br>
+        ④ <b>密度可达是传递的</b>：A 连 B、B 连 C，即使 A 和 C 离得远也会同簇，可能把两片区域「串」起来。</p>
+        <div class="callout" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>参数直觉：</b><span class="mono">eps</span> 大 ≈ 画更大的圈，<span class="mono">minPts</span> 大 ≈ 要求更热闹才算核心点。经验上 <span class="mono">minPts ≥ 维度 d + 1</span>（二维常取 4），再用 <b>k-distance plot</b>（取 k=minPts−1，画每个点到第 k 近邻距离并排序）找曲线的<b>拐点</b>作为 eps 起点，最后结合业务与可视化微调。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>📐 复杂度：</b>朴素实现每轮扫描所有点是 <span class="mono">O(n²)</span>；用 KD-Tree / Ball-Tree 做邻域查询在<b>低维数据上平均</b>约 <span class="mono">O(n log n)</span>，高维或最坏情况下仍退化到 <span class="mono">O(n²)</span>。空间 <span class="mono">O(n)</span>。真实项目里常用 <span class="mono">sklearn.cluster.DBSCAN</span>（支持 <span class="mono">metric="precomputed"</span> 走外部距离矩阵）。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 PCA ============ -->
+<section id="pca">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / PCA</div>
+      <h2>主成分与降维：<span class="g">找一条信息量最大的方向</span></h2>
+      <p class="sub">PCA（Pearson, 1901）是线性降维的祖师爷。它的想法极其朴素：<b>找一条直线，让所有点投影上去之后，彼此的差别最大</b>。这条线就是第一主成分（PC1）；垂直于它的方向是第二主成分（PC2）。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span class="fn">PC₁</span> <span class="op">=</span> <span style="color:var(--amber)">argmax</span><sub style="color:var(--cyan)">‖u‖=1</sub>
+      <span style="color:var(--amber)">Var</span>(u<sup style="color:var(--cyan)">T</sup>X)
+      <span class="sm">　X 已按均值中心化　·　等价于对协方差矩阵做特征分解，取最大特征值对应的特征向量</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-06 · 拖动投影方向，看方差解释率怎么变；再跳到 PCA 最优方向
+        <span class="tag">教学示意 · 真实计算</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:10px">
+          <div class="range-line">
+            <span style="min-width:96px">投影方向 θ</span>
+            <input type="range" id="clPcaAng" min="-90" max="90" step="1" value="0" aria-label="投影方向角度">
+            <output id="clPcaAngOut">0°</output>
+          </div>
+          <button class="btn-sm primary" id="clPcaBest">🎯 跳到 PCA 最优方向</button>
+          <button class="btn-sm" id="clPcaPca2">↔ 看 PC2（次方向）</button>
+        </div>
+        <canvas id="clPcaCanvas" style="width:100%;display:block"></canvas>
+        <div class="readout2" id="clPcaOut">正在计算…</div>
+        <p class="plot-note">下半部分是所有点沿当前方向投影后的<b>一维直方图</b>：直方图<b>越分散</b>，说明这个方向上的信息保留得越多。PCA 选的方向正是让这个直方图最「宽」的那个。</p>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>PCA 方向 = 直方图最分散的方向</span><span>解释率 = 该方向方差 ÷ 总方差</span><span>第一主成分解释率通常远大于第二</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px;align-items:start">
+      <div class="card">
+        <h3>🧮 PCA 到底算了什么</h3>
+        <p class="small">① <b>中心化</b>：减去均值，把数据中心挪到原点（不中心化的话第一主成分会被「位置」而不是「形状」主导）。<br>
+        ② <b>求协方差矩阵</b> <span class="mono">C = XᵀX / (n−1)</span>，它描述各维度之间怎么一起变。<br>
+        ③ <b>特征分解</b>：解 <span class="mono">Cv = λv</span>，特征值 λ = 该方向上的方差，特征向量 v = 该方向。<br>
+        ④ <b>排序取前几项</b>：λ 最大的那个就是 PC1。<br>
+        ⑤ <b>投影</b>：<span class="mono">Z = X·V_k</span>，d 维压成 k 维。</p>
+        <p class="small"><b>复杂度：</b>协方差 <span class="mono">O(n·d²)</span>，特征分解 <span class="mono">O(d³)</span>。d 上千时通常不直接算协方差矩阵，而用随机 SVD（<span class="mono">sklearn.decomposition.PCA(svd_solver="randomized")</span>），复杂度约 <span class="mono">O(n·d·k)</span>。</p>
+      </div>
+      <div>
+        <h4>📐 怎么用、怎么选几维</h4>
+        <p class="small">① <b>先标准化</b>（或至少按量纲缩放），否则数值大的特征会主导结果。<br>
+        ② 看<b>累积解释方差</b>曲线（scree plot）：通常选「累积解释率刚过 85%~95%」的维度个数。<br>
+        ③ 高维数据（d 大）不必显式算协方差矩阵，可用随机 SVD（<span class="mono">PCA(svd_solver="randomized")</span>），更省时省内存。<b>PCA 仍然必须先中心化</b>（sklearn 的 PCA 会先减去均值再做 SVD）；<span class="mono">TruncatedSVD</span> 是另一种降维工具，<b>不中心化</b>，常用于稀疏 TF-IDF 等场景，结果<b>不等价于 PCA</b>。</p>
+        <h4>❌ 局限</h4>
+        <p class="small">① <b>只能线性</b>：弯曲的结构（Swiss roll）压不好；可视化场景常用 t-SNE / UMAP，但它们<b>不保留全局距离</b>，簇间距别当真。<br>
+        ② <b>无监督，不保证对任务有用</b>：主成分方向未必是分类最有用的方向。<br>
+        ③ <b>无标签就没有「答案」</b>：解释率再高，也要看下游任务/业务是否说得通。<br>
+        ④ <b>新数据要沿用同一套均值与主成分</b>，否则对不上。</p>
+        <div class="callout violet" style="margin-top:12px;font-size:13px;padding:14px 16px 14px 46px">
+          <b>PCA vs 自编码器：</b>PCA 是「最优线性重建」的另一种说法——它找的正交方向能最小化重构误差。自编码器把这件事推广到非线性，且可以逐层堆叠（深度自编码器），代价是训练更贵、结果不再能用「特征值」解释。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 CHOOSE ============ -->
+<section id="choose">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / PICK ONE</div>
+      <h2>方法选择对照表 <span class="g">+ 速查</span></h2>
+      <p class="sub">选型顺序建议：先看<b>数据长什么样</b>（球形？弯曲的？有没有离群点？），再看<b>要不要 k</b>，最后看<b>数据量</b>。</p>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <tr><th>算法</th><th>需要 k</th><th>簇形状</th><th>噪声</th><th>规模上限（实用）</th><th>什么时候选它</th></tr>
+        <tr><td><b>K-means</b></td><td>需要</td><td>球形、大小相近</td><td>怕离群点</td><td>百万级（Mini-Batch）</td><td>数据量巨大、形状规则、只要快速分组</td></tr>
+        <tr><td><b>K-means++</b></td><td>需要</td><td>同上</td><td>同上</td><td>同上</td><td>想要比随机初始化更稳的结果（默认选它）</td></tr>
+        <tr><td><b>K-medoids</b></td><td>需要</td><td>更灵活</td><td><b>较耐</b></td><td>几万</td><td>有离群点、需要任意相异度（仍属划分式，不擅长非凸）</td></tr>
+        <tr><td><b>层次聚类</b></td><td>不用（树上切）</td><td>基本无假设</td><td>怕</td><td>几千</td><td>想同时看多层级结构、要画树状图给人解释</td></tr>
+        <tr><td><b>DBSCAN</b></td><td>不用</td><td><b>任意形状</b></td><td><b>能识别</b></td><td>几万～十几万</td><td>弯曲簇、要剔除离群点、二维可视化</td></tr>
+        <tr><td><b>HDBSCAN</b></td><td>不用</td><td>任意形状</td><td>能识别</td><td>中等</td><td>密度不均匀，eps 调不出来时</td></tr>
+        <tr><td><b>高斯混合 GMM</b></td><td>需要</td><td>椭球形</td><td>不专门处理</td><td>中等</td><td>需要<b>软分配</b>（一个点有归属概率）</td></tr>
+        <tr><td><b>谱聚类</b></td><td>需要</td><td>任意形状</td><td>不处理</td><td>几千</td><td>相似度图上的社区发现</td></tr>
+        <tr><td><b>PCA</b></td><td>—</td><td>—</td><td>—</td><td>—</td><td>降维、去噪、可视化、压缩</td></tr>
+      </table>
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>🧩 GMM 与 EM：给每个点一个「归属概率」</h3>
+      <p class="small"><b>高斯混合模型（GMM）</b>假设数据来自 K 个高斯分布的混合，每个成分有自己的均值 μ_k 和<b>协方差矩阵</b> Σ_k（可表示椭球、不同朝向与大小，因此比 K-means 灵活）。它用 <b>EM（期望最大化）</b>算法拟合：<b>E 步</b>按当前参数计算每个样本属于各成分的后验概率（软分配），<b>M 步</b>用这些概率加权更新各成分的均值与协方差，反复迭代直到对数似然收敛。<br>
+      与 K-means 的关系：K-means 可看作 GMM 的硬分配极限（所有成分协方差相同且趋于 0、后验概率越接近 0/1），EM 的软分配在簇重叠时更合理，也自然给出「这个点 70% 属于簇 A、30% 属于簇 B」。</p>
+    </div>
+
+    <div class="cheat-grid reveal" style="margin-top:20px">
+      <div class="cheat-card">
+        <h3>📌 一页速查</h3>
+        <dl>
+          <dt>无监督 = ?</dt><dd>训练时没有标签，模型自己找数据里的结构</dd>
+          <dt>聚类 = ?</dt><dd>把样本分成 k 组，组内近、组间远</dd>
+          <dt>降维 = ?</dt><dd>把 d 维换表示成 k 维，信息尽量不丢</dd>
+          <dt>质心 = ?</dt><dd>簇内点的算术平均（K-means）</dd>
+          <dt>SSE = ?</dt><dd>所有点到所属质心距离的平方和，K-means 要最小化它</dd>
+          <dt>肘部法</dt><dd>看 SSE 曲线拐弯的地方</dd>
+          <dt>轮廓系数</dt><dd><code>s=(b−a)/max(a,b)</code>，逐点算，取平均，越大越好</dd>
+          <dt>DBSCAN 参数</dt><dd><code>eps</code> 邻域半径 · <code>minPts</code> 邻居数阈值</dd>
+          <dt>DBSCAN 优势</dt><dd>不要 k、任意形状、自带噪声类</dd>
+          <dt>PCA 主成分</dt><dd>方差最大的方向；解释率 = 该方向方差 / 总方差</dd>
+          <dt>K-means 复杂度</dt><dd><code>O(T·n·k·d)</code></dd>
+          <dt>DBSCAN 复杂度</dt><dd>朴素 <code>O(n²)</code>，低维用 KD 树平均约 <code>O(n log n)</code>，最坏仍 <code>O(n²)</code></dd>
+          <dt>层次聚类复杂度</dt><dd><code>O(n³)</code> 时间 / <code>O(n²)</code> 空间</dd>
+          <dt>PCA 复杂度</dt><dd>协方差 <code>O(n d²)</code> + 分解 <code>O(d³)</code></dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>⚠️ 常见坑（记住能省很多天）</h3>
+        <dl>
+          <dt>忘记标准化</dt><dd>量纲大的特征直接决定距离，聚类全歪</dd>
+          <dt>簇编号当结论</dt><dd>「簇 2」没有语义，解读必须靠业务</dd>
+          <dt>聚类当特征用</dt><dd>簇号是类别变量，别直接当数值；用 one-hot 编码或到簇中心距离</dd>
+          <dt>用训练集评估</dt><dd>聚类可留出验证集/新样本（固定质心分配），或用 bootstrap 稳定性 ARI 验证，不能只看训练集</dd>
+          <dt>高维上跑 DBSCAN</dt><dd>维度灾难，距离全都差不多，等于瞎分</dd>
+          <dt>PCA 后直接分类</dt><dd>PCA 无监督，保留的是方差不是判别信息</dd>
+          <dt>k 靠猜</dt><dd>至少给两条依据：肘部法 + 轮廓系数 + 业务约束</dd>
+          <dt>不写参数</dt><dd>报告里必须写清算法、参数、随机种子、稳定性检查</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>最后一句实话：</b>聚类的「对错」不由算法决定，而由<b>你能不能解释</b>决定。跑出一堆簇却说不清每一簇代表什么，那这次聚类就没有产生价值——哪怕画出来的图很漂亮。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">6 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">聚类与降维 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过机器学习」的读者制作。页面中的数据集均为教学构造的二维玩具数据，所有指标（SSE、轮廓系数、解释方差比等）为真实算法在这些玩具数据上的计算结果，不代表任何真实业务的性能。</div>
+      <div class="srcs">
+        <span>📖 <a href="https://en.wikipedia.org/wiki/K-means_clustering" target="_blank" rel="noopener">Wikipedia · K-means clustering</a> · <a href="https://en.wikipedia.org/wiki/DBSCAN" target="_blank" rel="noopener">Wikipedia · DBSCAN</a></span>
+        <span>📄 Ester et al. <a href="https://dl.acm.org/doi/10.1145/160669.160679" target="_blank" rel="noopener">A Density-Based Algorithm for Discovering Clusters (KDD 1996)</a> · Lloyd <a href="https://epubs.siam.org/doi/10.1137/0216022" target="_blank" rel="noopener">Least Square Quantization in PCM (1982)</a></span>
+        <span>📄 Pearson <a href="https://www.jstor.org/stable/2342227" target="_blank" rel="noopener">On Lines and Planes of Closest Approach to Systems of Points in Euclidean Space (1901)</a> · Jaccard <a href="https://link.springer.com/article/10.1007/BF01900711" target="_blank" rel="noopener">PCAR: A New Method for Data Reduction (1980)</a></span>
+        <span>🧰 <a href="https://scikit-learn.org/stable/modules/clustering.html" target="_blank" rel="noopener">scikit-learn · Clustering 文档</a> · <a href="https://scikit-learn.org/stable/modules/decomposition.html#pca" target="_blank" rel="noopener">scikit-learn · PCA 文档</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://www.cs.cmu.edu/~hmmp/courses/20615/lectures/Clustering-1.pdf" target="_blank" rel="noopener">CMU 15-451 · Clustering 讲义</a></div>
+      <div><a href="https://web.stanford.edu/class/10601/notes/2005-08/Clustering.pdf" target="_blank" rel="noopener">Stanford CS229 · Clustering 笔记</a></div>
+      <div><a href="https://www.rousseeuw.com/handbook/clustering.html" target="_blank" rel="noopener">Rousseeuw 的 Handbook of Clustering</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* ---------- shared helpers ---------- */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dist2(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; }
+function dist(a, b) { return Math.sqrt(dist2(a, b)); }
+function setupCanvas(id, height) {
+  const cv = document.getElementById(id);
+  if (!cv) return null;
+  const ctx = cv.getContext("2d");
+  const o = { cv, ctx, w: 600, h: height };
+  o.resize = function () {
+    const r = cv.getBoundingClientRect();
+    o.w = Math.max(300, Math.round(r.width || 600));
+    o.h = height;
+    cv.style.height = height + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(o.w * dpr);
+    cv.height = Math.round(o.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (o.draw) o.draw();
+  };
+  o.resize();
+  window.addEventListener("resize", () => o.resize());
+  return o;
+}
+/* one Lloyd iteration split into the two classic acts */
+function kmeansAssign(data, centroids) {
+  const assign = new Array(data.length).fill(0);
+  for (let i = 0; i < data.length; i++) {
+    let best = 0, bd = Infinity;
+    for (let j = 0; j < centroids.length; j++) {
+      const d = dist2(data[i], centroids[j]);
+      if (d < bd) { bd = d; best = j; }
+    }
+    assign[i] = best;
+  }
+  let sse = 0;
+  for (let i = 0; i < data.length; i++) sse += dist2(data[i], centroids[assign[i]]);
+  return { assign, sse };
+}
+function kmeansUpdate(data, assign, k) {
+  const sums = Array.from({ length: k }, () => ({ x: 0, y: 0, n: 0 }));
+  for (let i = 0; i < data.length; i++) {
+    const s = sums[assign[i]]; s.x += data[i].x; s.y += data[i].y; s.n++;
+  }
+  return sums.map((s, j) => s.n ? { x: s.x / s.n, y: s.y / s.n } : null).filter(Boolean);
+}
+function kmeansRun(data, k, seed, iters) {
+  const rng = mulberry32(seed);
+  const idx = data.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+  let cents = idx.slice(0, k).map(i => ({ x: data[i].x, y: data[i].y }));
+  let res = kmeansAssign(data, cents);
+  for (let it = 0; it < (iters || 40); it++) {
+    cents = kmeansUpdate(data, res.assign, k);
+    if (!cents.length) break;
+    res = kmeansAssign(data, cents);
+  }
+  return { assign: res.assign, centroids: cents, sse: res.sse };
+}
+function silhouetteAll(data, assign, k) {
+  const n = data.length, s = new Array(n).fill(0);
+  if (k < 2) return s;
+  for (let i = 0; i < n; i++) {
+    const own = assign[i];
+    let a = 0, an = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      if (assign[j] === own) { a += dist(data[i], data[j]); an++; }
+    }
+    // b = average distance to the *nearest other cluster*
+    const byCluster = {};
+    for (let j = 0; j < n; j++) {
+      if (j === i || assign[j] === own) continue;
+      const c = assign[j];
+      byCluster[c] = byCluster[c] || { sum: 0, n: 0 };
+      byCluster[c].sum += dist(data[i], data[j]); byCluster[c].n++;
+    }
+    let b = Infinity;
+    Object.keys(byCluster).forEach(c => { b = Math.min(b, byCluster[c].sum / byCluster[c].n); });
+    if (!isFinite(b)) { s[i] = 0; continue; }
+    const av = an ? a / an : 0;
+    s[i] = (b - av) / Math.max(a, b);
+  }
+  return s;
+}
+
+/* =========================================================
+   1. K-means step-by-step
+   ========================================================= */
+(function kmeansDemo() {
+  const cv = document.getElementById("clKmCanvas"); if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const COLORS = ["#45d7ff", "#9b8cff", "#ff6fae", "#ffbe5c", "#4fe0a0", "#ff7a7a"];
+  const PAD = { l: 30, r: 16, t: 16, b: 26 };
+
+  // toy dataset: three blobs + a few stray points
+  const rng0 = mulberry32(20240611);
+  const DATA = [];
+  function blob(cx, cy, r, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rng0() * Math.PI * 2, d = Math.pow(rng0(), 0.65) * r;
+      DATA.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d });
+    }
+  }
+  blob(0.22, 0.26, 0.10, 20);
+  blob(0.74, 0.24, 0.085, 18);
+  blob(0.55, 0.76, 0.11, 21);
+  for (let i = 0; i < 6; i++) DATA.push({ x: rng0(), y: rng0() });
+
+  let k = 3, seed = 11, centroids = [], disp = [], assign = [], prevAssign = [], iter = 0, sse = 0;
+  let moved = 0, changedSet = new Set(), timer = null, running = false;
+
+  function initCentroids() {
+    const rng = mulberry32(seed);
+    const pts = DATA.map((_, i) => i);
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = pts[i]; pts[i] = pts[j]; pts[j] = t; }
+    centroids = pts.slice(0, k).map(i => ({ x: DATA[i].x, y: DATA[i].y }));
+    disp = centroids.map(c => ({ x: c.x, y: c.y }));
+    assign = new Array(DATA.length).fill(-1);
+    prevAssign = [];
+    iter = 0; sse = 0; moved = 0; changedSet = new Set();
+  }
+  function px(x) { return PAD.l + x * (W - PAD.l - PAD.r); }
+  function py(y) { return PAD.t + (1 - y) * (H - PAD.t - PAD.b); }
+  let W = 600, H = 380;
+
+  function fit() {
+    const r = cv.getBoundingClientRect();
+    W = Math.max(320, Math.round(r.width || 600));
+    H = 380;
+    cv.style.height = H + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function step() {
+    // act 1: assignment
+    const res = kmeansAssign(DATA, centroids);
+    changedSet = new Set();
+    for (let i = 0; i < DATA.length; i++) {
+      if (assign[i] !== -1 && assign[i] !== res.assign[i]) changedSet.add(i);
+    }
+    prevAssign = assign.slice();
+    assign = res.assign;
+    // act 2: centroid update
+    const nc = kmeansUpdate(DATA, assign, k);
+    if (nc.length) centroids = nc;
+    sse = kmeansAssign(DATA, centroids).sse;
+    iter++;
+    moved = changedSet.size;
+    draw();
+    updateReadout();
+    if (moved === 0) { stopAuto(); $("#clKmIter").textContent = "迭代 " + iter + " · 已收敛"; }
+  }
+  function updateReadout() {
+    const counts = new Array(k).fill(0);
+    assign.forEach(a => { if (a >= 0) counts[a]++; });
+    const sizes = counts.map((c, i) => "簇" + (i + 1) + ":" + c).join("　");
+    $("#clKmOut").innerHTML =
+      "第 <b>" + iter + "</b> 轮 · 指派完成（<b>" + moved + "</b> 个点换了簇）→ 质心已移到新簇的均值。<br>" +
+      "SSE（簇内平方和）= <b>" + sse.toFixed(4) + "</b>（教学示意，数值越小越好，且逐轮不增）　·　" + sizes;
+    $("#clKmStats").innerHTML =
+      "<div><span>迭代轮数</span><b>" + iter + "</b></div>" +
+      "<div><span>SSE</span><b>" + sse.toFixed(3) + "</b></div>" +
+      "<div><span>本轮换簇点</span><b>" + moved + "</b></div>" +
+      "<div><span>簇数 k</span><b>" + k + "</b></div>";
+    $("#clKmIter").textContent = "迭代 " + iter + " / " + (moved === 0 ? "已收敛" : "继续");
+  }
+  function draw() {
+    // animate centroids toward their targets
+    let moving = false;
+    centroids.forEach((c, i) => {
+      if (!disp[i]) { disp[i] = { x: c.x, y: c.y }; return; }
+      const dx = c.x - disp[i].x, dy = c.y - disp[i].y;
+      if (Math.abs(dx) + Math.abs(dy) > 1e-4) { disp[i].x += dx * 0.16; disp[i].y += dy * 0.16; moving = true; }
+      else { disp[i].x = c.x; disp[i].y = c.y; }
+    });
+    ctx.clearRect(0, 0, W, H);
+    // frame
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PAD.l, PAD.t, W - PAD.l - PAD.r, H - PAD.t - PAD.b);
+    // assignment links
+    ctx.lineWidth = 1;
+    for (let i = 0; i < DATA.length; i++) {
+      const a = assign[i];
+      if (a < 0 || !disp[a]) continue;
+      ctx.strokeStyle = COLORS[a % COLORS.length] + "22";
+      ctx.beginPath(); ctx.moveTo(px(DATA[i].x), py(DATA[i].y)); ctx.lineTo(px(disp[a].x), py(disp[a].y)); ctx.stroke();
+    }
+    // points
+    DATA.forEach((p, i) => {
+      const a = assign[i];
+      ctx.beginPath();
+      ctx.arc(px(p.x), py(p.y), changedSet.has(i) ? 6.5 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = a >= 0 ? COLORS[a % COLORS.length] : "#5a6b8a";
+      ctx.fill();
+      if (changedSet.has(i)) {
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 10, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+    // centroids
+    disp.forEach((c, i) => {
+      ctx.beginPath(); ctx.arc(px(c.x), py(c.y), 9, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(6,10,20,.75)"; ctx.fill();
+      ctx.strokeStyle = COLORS[i % COLORS.length]; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px(c.x) - 5, py(c.y)); ctx.lineTo(px(c.x) + 5, py(c.y));
+      ctx.moveTo(px(c.x), py(c.y) - 5); ctx.lineTo(px(c.x), py(c.y) + 5);
+      ctx.strokeStyle = COLORS[i % COLORS.length]; ctx.lineWidth = 1.4; ctx.stroke();
+    });
+    if (moving) requestAnimationFrame(draw);
+  }
+
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; } $("#clKmAuto").textContent = "⏩ 自动"; }
+  $("#clKmStep").addEventListener("click", () => { stopAuto(); step(); });
+  $("#clKmAuto").addEventListener("click", () => {
+    if (timer) { stopAuto(); return; }
+    $("#clKmAuto").textContent = "⏸ 暂停";
+    timer = setInterval(() => { if (moved === 0 && iter > 0) { stopAuto(); return; } step(); }, 850);
+  });
+  $("#clKmReset").addEventListener("click", () => { stopAuto(); initCentroids(); draw(); updateReadout(); });
+  $("#clKmShuffle").addEventListener("click", () => { stopAuto(); seed = (seed * 7 + 13) % 9973; initCentroids(); draw(); updateReadout(); });
+  $("#clKmK").addEventListener("input", e => {
+    k = +e.target.value;
+    $("#clKmKOut").textContent = k;
+    stopAuto(); initCentroids(); draw(); updateReadout();
+  });
+  initCentroids(); fit(); draw(); updateReadout();
+  window.addEventListener("resize", () => { fit(); draw(); });
+})();
+
+
+/* =========================================================
+   2. Elbow + silhouette curves
+   ========================================================= */
+(function kChoice() {
+  const svg = document.getElementById("clCurveSvg"); if (!svg) return;
+  const rng = mulberry32(777);
+  const DATA = [];
+  function blob(cx, cy, r, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, d = Math.pow(rng(), 0.65) * r;
+      DATA.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d });
+    }
+  }
+  blob(0.22, 0.26, 0.10, 20);
+  blob(0.74, 0.24, 0.085, 18);
+  blob(0.55, 0.76, 0.11, 21);
+  for (let i = 0; i < 6; i++) DATA.push({ x: rng(), y: rng() });
+
+  const KS = [1, 2, 3, 4, 5, 6, 7];
+  const sses = [], sils = [];
+  KS.forEach(k => {
+    let best = null;
+    for (let s = 1; s <= 5; s++) {
+      const r = kmeansRun(DATA, k, s * 131 + 7, 60);
+      if (!best || r.sse < best.sse) best = r;
+    }
+    sses.push(best.sse);
+    if (k >= 2) {
+      const sil = silhouetteAll(DATA, best.assign, k);
+      sils.push({ k, v: sil.reduce((a, b) => a + b, 0) / sil.length });
+    } else sils.push({ k, v: null });
+  });
+  // elbow heuristic: point farthest from the chord joining first and last SSE
+  let elbowK = 2, elbowD = -1;
+  for (let i = 1; i < KS.length - 1; i++) {
+    const x1 = KS[0], y1 = sses[0], x2 = KS[KS.length - 1], y2 = sses[KS.length - 1];
+    const num = Math.abs((y2 - y1) * KS[i] - (x2 - x1) * sses[i] + x2 * y1 - y2 * x1);
+    const den = Math.hypot(y2 - y1, x2 - x1);
+    const d = num / den;
+    if (d > elbowD) { elbowD = d; elbowK = KS[i]; }
+  }
+  let bestSil = sils.filter(s => s.v !== null).reduce((a, b) => (b.v > a.v ? b : a), { k: 2, v: -2 });
+
+  const W = 680, H = 300;
+  const panels = [
+    { x: 46, w: 268, title: "SSE（簇内平方和）", color: "#45d7ff", vals: KS.map((k, i) => ({ k, v: sses[i] })), fmt: v => v.toFixed(2), bestK: elbowK, bestLabel: "肘部 k=" + elbowK },
+    { x: 386, w: 268, title: "平均轮廓系数", color: "#ffbe5c", vals: sils.filter(s => s.v !== null).map(s => ({ k: s.k, v: s.v })), fmt: v => v.toFixed(3), bestK: bestSil.k, bestLabel: "最佳 k=" + bestSil.k }
+  ];
+  let out = "";
+  panels.forEach(p => {
+    const top = 46, bot = 232, left = p.x, right = p.x + p.w;
+    const vs = p.vals.map(v => v.v);
+    const vmin = Math.min(...vs), vmax = Math.max(...vs);
+    const span = (vmax - vmin) || 1;
+    const yOf = v => bot - ((v - vmin) / span) * (bot - top - 14);
+    const xOf = k => left + ((k - KS[0]) / (KS[KS.length - 1] - KS[0])) * (right - left);
+    out += `<text x="${left}" y="28" fill="#cdd9ee" font-size="12.5" font-family="Inter,sans-serif">${p.title}</text>`;
+    out += `<rect x="${left}" y="${top}" width="${right - left}" height="${bot - top}" fill="rgba(6,10,20,.35)" stroke="rgba(126,160,255,.2)"/>`;
+    // y grid
+    for (let i = 0; i <= 4; i++) {
+      const y = top + (bot - top) * i / 4;
+      const val = vmax - span * i / 4;
+      out += `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="rgba(126,160,255,.12)"/>`;
+      out += `<text x="${left - 6}" y="${y + 4}" fill="#7d8bab" font-size="9.5" text-anchor="end" font-family="monospace">${p.fmt(val)}</text>`;
+    }
+    // x labels
+    KS.forEach(k => {
+      const x = xOf(k);
+      const has = p.vals.some(v => v.k === k);
+      if (has) out += `<text x="${x}" y="${bot + 16}" fill="#7d8bab" font-size="10" text-anchor="middle" font-family="monospace">${k}</text>`;
+    });
+    out += `<text x="${(left + right) / 2}" y="${bot + 32}" fill="#7d8bab" font-size="10" text-anchor="middle">簇数 k</text>`;
+    // path
+    const pts = p.vals.map(v => [xOf(v.k), yOf(v.v)]);
+    out += `<polyline points="${pts.map(q => q.join(",")).join(" ")}" fill="none" stroke="${p.color}" stroke-width="2"/>`;
+    pts.forEach((q, i) => {
+      const v = p.vals[i];
+      const isBest = v.k === p.bestK;
+      out += `<circle cx="${q[0]}" cy="${q[1]}" r="${isBest ? 6 : 4}" fill="${isBest ? p.color : "#0a0e1a"}" stroke="${p.color}" stroke-width="${isBest ? 2.4 : 1.6}"/>`;
+      out += `<text x="${q[0]}" y="${q[1] - 10}" fill="${isBest ? p.color : "#93a3c0"}" font-size="10" text-anchor="middle" font-family="monospace">${p.fmt(v.v)}</text>`;
+    });
+    // best marker
+    const bp = pts.find(q => p.vals[pts.indexOf(q)].k === p.bestK);
+    if (bp) out += `<text x="${bp[0]}" y="${bot - 8}" fill="${p.color}" font-size="11" text-anchor="middle" font-family="monospace">${p.bestLabel}</text>`;
+  });
+  svg.innerHTML = out;
+
+  $("#clCurveOut").innerHTML =
+    "左图：SSE 从 k=1 的 <b>" + sses[0].toFixed(2) + "</b> 降到 k=" + elbowK + " 的 <b>" + sses[elbowK - 1].toFixed(2) + "</b>，之后每加一簇收益骤减 → 肘部在 <b>k=" + elbowK + "</b>。<br>" +
+    "右图：平均轮廓系数最高点在 <b>k=" + bestSil.k + "</b>（值 <b>" + bestSil.v.toFixed(3) + "</b>）。两法一致说明结构清晰；不一致说明数据边界模糊。<br>" +
+    "<span class=\"muted\" style=\"font-size:12px\">（教学示意：数值来自这份玩具数据上的真实计算。）</span>";
+})();
+
+/* =========================================================
+   3. Per-point silhouette
+   ========================================================= */
+(function silhouetteDemo() {
+  const box = setupCanvas("clSilCanvas", 360); if (!box) return;
+  const ctx = box.ctx;
+  const rng = mulberry32(4242);
+  const DATA = [];
+  function blob(cx, cy, r, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, d = Math.pow(rng(), 0.65) * r;
+      DATA.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d });
+    }
+  }
+  blob(0.22, 0.26, 0.10, 20);
+  blob(0.74, 0.24, 0.085, 18);
+  blob(0.55, 0.76, 0.11, 21);
+  for (let i = 0; i < 6; i++) DATA.push({ x: rng(), y: rng() });
+
+  const COLORS = ["#45d7ff", "#9b8cff", "#ff6fae", "#ffbe5c", "#4fe0a0", "#ff7a7a"];
+  const PAD = { l: 30, r: 16, t: 16, b: 26 };
+  let k = 3;
+  function px(x) { return PAD.l + x * (box.w - PAD.l - PAD.r); }
+  function py(y) { return PAD.t + (1 - y) * (box.h - PAD.t - PAD.b); }
+
+  function render() {
+    const best = (() => { let b = null; for (let s = 1; s <= 5; s++) { const r = kmeansRun(DATA, k, s * 97 + 3, 60); if (!b || r.sse < b.sse) b = r; } return b; })();
+    const sil = silhouetteAll(DATA, best.assign, k);
+    const avg = sil.reduce((a, b) => a + b, 0) / sil.length;
+    ctx.clearRect(0, 0, box.w, box.h);
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PAD.l, PAD.t, box.w - PAD.l - PAD.r, box.h - PAD.t - PAD.b);
+    DATA.forEach((p, i) => {
+      const s = sil[i], a = best.assign[i];
+      const rr = 4 + Math.max(0, Math.min(1, (s + 1) / 2)) * 6;
+      ctx.beginPath(); ctx.arc(px(p.x), py(p.y), rr, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS[a % COLORS.length] + (s < 0 ? "55" : "e0");
+      ctx.fill();
+      if (s < 0) { ctx.strokeStyle = "#ff7a7a"; ctx.lineWidth = 1.6; ctx.stroke(); }
+      ctx.font = "10px monospace"; ctx.fillStyle = s < 0 ? "#ffb3b3" : "#dce8fb";
+      ctx.textAlign = "center";
+      ctx.fillText(s.toFixed(2), px(p.x), py(p.y) - rr - 4);
+    });
+    ctx.textAlign = "left";
+    // legend note
+    ctx.font = "11px Inter,sans-serif"; ctx.fillStyle = "#8fa0c0";
+    ctx.fillText("点越大越「合群」；红圈 = s 为负（这个点更像是别的簇的）", PAD.l, box.h - 6);
+    const worst = sil.map((s, i) => ({ s, i })).sort((a, b) => a.s - b.s)[0];
+    const bestP = sil.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s)[0];
+    $("#clSilOut").innerHTML =
+      "k = <b>" + k + "</b> 时，全体平均轮廓系数 <b>" + avg.toFixed(3) + "</b>（教学示意，数值来自真实计算）。<br>" +
+      "最「合群」的点：#" + bestP.i + "（s = <b>" + bestP.s.toFixed(3) + "</b>）；最「格格不入」的点：#" + worst.i + "（s = <b>" + worst.s.toFixed(3) + "</b>，为负说明它其实更靠近别的簇）。<br>" +
+      "把 s 低于 0 的点单独拎出来复查，往往就是「分错的那几个」——实际项目里可以先跑一遍 K-means，再把 s&lt;0 的样本送去人工看。";
+  }
+  box.draw = render;
+  $("#clSilK").addEventListener("input", e => { k = +e.target.value; $("#clSilKOut").textContent = k; render(); });
+  render();
+})();
+
+
+/* =========================================================
+   4. Hierarchical clustering + dendrogram
+   ========================================================= */
+(function hierDemo() {
+  const sc = document.getElementById("clHierScatter"); if (!sc) return;
+  const tc = document.getElementById("clHierTree"); if (!tc) return;
+  const sctx = sc.getContext("2d"), tctx = tc.getContext("2d");
+  const COLORS = ["#45d7ff", "#9b8cff", "#ff6fae", "#ffbe5c", "#4fe0a0", "#ff7a7a"];
+  const PAD = { l: 24, r: 14, t: 16, b: 24 };
+
+  // toy data: two tight groups plus one lonely middle point
+  const DATA = [];
+  const rng = mulberry32(99);
+  function blob(cx, cy, r, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, d = Math.pow(rng(), 0.6) * r;
+      DATA.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d });
+    }
+  }
+  blob(0.26, 0.28, 0.085, 6);
+  blob(0.76, 0.70, 0.085, 6);
+  DATA.push({ x: 0.52, y: 0.52 });
+
+  // average-linkage agglomerative clustering (binary tree rebuilt from scratch)
+  const N = DATA.length;
+  function buildTree() {
+    let g = DATA.map((_, i) => ({ leaf: i, left: null, right: null, h: 0, id: -1, items: [i] }));
+    const m = [];
+    while (g.length > 1) {
+      let bi = 0, bj = 1, bd = Infinity;
+      for (let i = 0; i < g.length; i++)
+        for (let j = i + 1; j < g.length; j++) {
+          let s = 0;
+          g[i].items.forEach(x => g[j].items.forEach(y => { s += dist(DATA[x], DATA[y]); }));
+          const d = s / (g[i].items.length * g[j].items.length);
+          if (d < bd) { bd = d; bi = i; bj = j; }
+        }
+      const node = { leaf: -1, left: g[bi], right: g[bj], h: bd, id: m.length, items: g[bi].items.concat(g[bj].items) };
+      m.push(node);
+      g.splice(bj, 1); g.splice(bi, 1); g.push(node);
+    }
+    return m;
+  }
+  const MERGES = buildTree();
+
+  // leaf x positions from the final tree (in-order)
+  const root = MERGES[MERGES.length - 1];
+  const order = [];
+  (function walk(nd) { if (nd.leaf >= 0) { order.push(nd.leaf); return; } walk(nd.left); walk(nd.right); })(root);
+  const leafX = {};
+  order.forEach((li, i) => { leafX[li] = i; });
+  function nodeX(nd) {
+    if (nd.leaf >= 0) return leafX[nd.leaf];
+    return (nodeX(nd.left) + nodeX(nd.right)) / 2;
+  }
+
+  let step = 0, timer = null;
+  function currentGroups() {
+    const groups = MERGES.slice(0, step).map(m => m.items);
+    const rest = [];
+    DATA.forEach((_, i) => { if (!groups.some(g => g.indexOf(i) >= 0)) rest.push([i]); });
+    return groups.concat(rest);
+  }
+  function fit(cv, H) {
+    const r = cv.getBoundingClientRect();
+    const W = Math.max(260, Math.round(r.width || 400));
+    cv.style.height = H + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    return W;
+  }
+  let SW = 400, SH = 340, TW = 400, TH = 340;
+  function draw() {
+    SW = fit(sc, SH); TW = fit(tc, TH);
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, SW, SH);
+    tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, TW, TH);
+    const groups = currentGroups();
+    const colorOf = {};
+    groups.forEach((g, gi) => g.forEach(i => { colorOf[i] = gi; }));
+    // scatter
+    sctx.strokeStyle = "rgba(126,160,255,.22)"; sctx.lineWidth = 1;
+    sctx.strokeRect(PAD.l, PAD.t, SW - PAD.l - PAD.r, SH - PAD.t - PAD.b);
+    DATA.forEach((p, i) => {
+      const x = PAD.l + p.x * (SW - PAD.l - PAD.r), y = PAD.t + (1 - p.y) * (SH - PAD.t - PAD.b);
+      sctx.beginPath(); sctx.arc(x, y, 5, 0, Math.PI * 2);
+      sctx.fillStyle = COLORS[colorOf[i] % COLORS.length]; sctx.fill();
+    });
+    // dendrogram
+    const maxH = MERGES[MERGES.length - 1].h * 1.08;
+    const yOf = h => TH - PAD.t - 8 - (h / maxH) * (TH - PAD.t - 34);
+    const xOf = nd => PAD.l + 18 + nodeX(nd) * (TW - PAD.l - PAD.r - 36);
+    function drawNode(nd, dim) {
+      if (nd.leaf >= 0) {
+        tctx.beginPath(); tctx.arc(xOf(nd), TH - PAD.t - 8, 3, 0, Math.PI * 2);
+        tctx.fillStyle = dim ? "rgba(150,165,195,.45)" : "#cfdcf5"; tctx.fill();
+        return;
+      }
+      const done = nd.id <= step - 1;
+      const x = xOf(nd), y = yOf(nd.h);
+      tctx.strokeStyle = done ? "rgba(69,215,255,.85)" : "rgba(126,160,255,.22)";
+      tctx.lineWidth = done ? 1.8 : 1.1;
+      [[nd.left, 1], [nd.right, -1]].forEach(([ch]) => {
+        const cx = xOf(ch), cy = ch.leaf >= 0 ? TH - PAD.t - 8 : yOf(ch.h);
+        tctx.beginPath(); tctx.moveTo(cx, cy); tctx.lineTo(cx, y); tctx.lineTo(x, y); tctx.stroke();
+      });
+      if (done) {
+        tctx.beginPath(); tctx.arc(x, y, 3.4, 0, Math.PI * 2);
+        tctx.fillStyle = "#45d7ff"; tctx.fill();
+      }
+      drawNode(nd.left, dim); drawNode(nd.right, dim);
+    }
+    drawNode(root, false);
+    tctx.font = "10px monospace"; tctx.fillStyle = "#8fa0c0"; tctx.textAlign = "left";
+    tctx.fillText("高", 6, PAD.t + 4);
+    tctx.fillText("低", 6, TH - PAD.t - 4);
+    tctx.fillText("距离 →", TW - 70, TH - 4);
+    // readout
+    const m = MERGES[step - 1];
+    if (m) {
+      $("#clHierOut").innerHTML =
+        "第 <b>" + step + "</b> 次合并：两簇的平均链接距离 = <b>" + m.h.toFixed(3) + "</b>（教学示意，真实计算），合并后这一支的簇包含 <b>" + m.items.length + "</b> 个点。<br>" +
+        "当前共有 <b>" + currentGroups().length + "</b> 个簇。树高 = 合并距离：<b>高度突然跳大的位置</b>就是最自然的切割位置。";
+    } else {
+      $("#clHierOut").innerHTML = "还没有合并。此时每个点自成一簇（<b>" + N + "</b> 个簇）。点「合并一步」看它怎么长起来。";
+    }
+    $("#clHierCounter").textContent = step + " / " + MERGES.length + " 次合并";
+  }
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; } $("#clHierAuto").textContent = "⏩ 自动"; }
+  $("#clHierNext").addEventListener("click", () => { stopAuto(); if (step < MERGES.length) step++; draw(); });
+  $("#clHierPrev").addEventListener("click", () => { stopAuto(); if (step > 0) step--; draw(); });
+  $("#clHierAuto").addEventListener("click", () => {
+    if (timer) { stopAuto(); return; }
+    $("#clHierAuto").textContent = "⏸ 暂停";
+    timer = setInterval(() => { if (step >= MERGES.length) { stopAuto(); return; } step++; draw(); }, 750);
+  });
+  $("#clHierReset").addEventListener("click", () => { stopAuto(); step = 0; draw(); });
+  window.addEventListener("resize", draw);
+  draw();
+})();
+
+/* =========================================================
+   5. DBSCAN
+   ========================================================= */
+(function dbscanDemo() {
+  const box = setupCanvas("clDbCanvas", 380); if (!box) return;
+  const ctx = box.ctx;
+  const COLORS = ["#45d7ff", "#ff6fae", "#ffbe5c", "#9b8cff", "#4fe0a0"];
+  const PAD = { l: 30, r: 16, t: 16, b: 26 };
+  const rng = mulberry32(31337);
+  const DATA = [];
+  // two crescents + a dense blob + noise
+  function crescent(cx, cy, r, a0, a1, n, flip) {
+    for (let i = 0; i < n; i++) {
+      const t = a0 + (a1 - a0) * (i / (n - 1));
+      const rr = r + (flip ? -0.035 : 0.035) * Math.sin(t * 3);
+      DATA.push({ x: cx + Math.cos(t) * rr, y: cy + Math.sin(t) * rr });
+    }
+  }
+  crescent(0.28, 0.30, 0.13, 0.35, 3.6, 22, false);
+  crescent(0.72, 0.68, 0.13, 0.35, 3.6, 22, true);
+  for (let i = 0; i < 14; i++) {
+    const a = rng() * Math.PI * 2, d = Math.pow(rng(), 0.6) * 0.055;
+    DATA.push({ x: 0.24 + Math.cos(a) * d, y: 0.72 + Math.sin(a) * d });
+  }
+  for (let i = 0; i < 10; i++) DATA.push({ x: rng(), y: rng() });
+
+  function neighbors(i, eps) {
+    const out = [];
+    for (let j = 0; j < DATA.length; j++) if (dist(DATA[i], DATA[j]) <= eps) out.push(j);
+    return out;
+  }
+  function run(eps, minPts) {
+    const n = DATA.length;
+    const labels = new Array(n).fill(-2);
+    const core = new Array(n).fill(false);
+    const nb = DATA.map((_, i) => neighbors(i, eps));
+    nb.forEach((l, i) => { core[i] = l.length >= minPts; });
+    let cid = 0;
+    for (let i = 0; i < n; i++) {
+      if (labels[i] !== -2) continue;
+      if (!core[i]) { labels[i] = -1; continue; }
+      labels[i] = cid;
+      const q = [i];
+      while (q.length) {
+        const j = q.shift();
+        nb[j].forEach(t => {
+          if (labels[t] === -2) { labels[t] = cid; q.push(t); }
+          else if (labels[t] === -1) labels[t] = cid;
+        });
+      }
+      cid++;
+    }
+    return { labels, core, nb };
+  }
+  let eps = 0.16, minPts = 4;
+  function px(x) { return PAD.l + x * (box.w - PAD.l - PAD.r); }
+  function py(y) { return PAD.t + (1 - y) * (box.h - PAD.t - PAD.b); }
+  function render() {
+    const r = run(eps, minPts);
+    const clusters = {};
+    r.labels.forEach(l => { if (l >= 0) clusters[l] = (clusters[l] || 0) + 1; });
+    const cids = Object.keys(clusters).map(Number).sort((a, b) => clusters[b] - clusters[a]);
+    const cmap = {};
+    cids.forEach((c, i) => { cmap[c] = i % COLORS.length; });
+    const noise = r.labels.filter(l => l === -1).length;
+    const border = r.labels.filter((l, i) => l >= 0 && !r.core[i]).length;
+    const corePts = r.labels.filter((l, i) => l >= 0 && r.core[i]).length;
+
+    ctx.clearRect(0, 0, box.w, box.h);
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PAD.l, PAD.t, box.w - PAD.l - PAD.r, box.h - PAD.t - PAD.b);
+    // eps circle around the first point of each detected cluster, to visualise the radius
+    DATA.forEach((p, i) => {
+      if (r.labels[i] < 0 || !r.core[i]) return;
+      ctx.beginPath();
+      ctx.arc(px(p.x), py(p.y), eps * (box.w - PAD.l - PAD.r), 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(126,160,255,.12)"; ctx.lineWidth = 1; ctx.stroke();
+    });
+    DATA.forEach((p, i) => {
+      const x = px(p.x), y = py(p.y);
+      const l = r.labels[i];
+      if (l === -1) {
+        ctx.strokeStyle = "#8899bb"; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4);
+        ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(x, y, r.core[i] ? 5 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS[cmap[l]]; ctx.fill();
+        ctx.strokeStyle = r.core[i] ? "#ffffff" : "#0a0e1a";
+        ctx.lineWidth = r.core[i] ? 1.6 : 1;
+        ctx.stroke();
+      }
+    });
+    $("#clDbOut").innerHTML =
+      "eps = <b>" + eps.toFixed(2) + "</b>，minPts = <b>" + minPts + "</b> → 找出 <b>" + cids.length + "</b> 个簇，" +
+      "核心点 <b>" + corePts + "</b> 个、边缘点 <b>" + border + "</b> 个、噪声点 <b>" + noise + "</b> 个（教学示意，数值为真实计算）。<br>" +
+      (cids.length === 0 ? "现在<b>一个簇都没有</b>：eps 太小或 minPts 太大，每个点都不够格当核心点，整片数据变成了噪声。<br>"
+        : noise === 0 ? "噪声点为 0，说明 eps 偏大——离群点被错误地拉进了某个簇。<br>"
+          : "噪声点被自动挑了出来，这正是 DBSCAN 比 K-means 强的地方：<b>它天生有「不属于任何簇」这一类</b>。");
+  }
+  box.draw = render;
+  $("#clDbEps").addEventListener("input", e => { eps = +e.target.value; $("#clDbEpsOut").textContent = eps.toFixed(2); render(); });
+  $("#clDbMin").addEventListener("input", e => { minPts = +e.target.value; $("#clDbMinOut").textContent = minPts; render(); });
+  render();
+})();
+
+
+/* =========================================================
+   6. PCA direction
+   ========================================================= */
+(function pcaDemo() {
+  const box = setupCanvas("clPcaCanvas", 440); if (!box) return;
+  const ctx = box.ctx;
+  const rng = mulberry32(2027);
+  const DATA = [];
+  for (let i = 0; i < 90; i++) {
+    const x = rng() * 2 - 1;
+    const y = 0.85 * x + (rng() * 2 - 1) * 0.42 + 0.15;
+    DATA.push({ x: x * 0.38 + 0.5, y: y * 0.38 + 0.5 });
+  }
+  const n = DATA.length;
+  const mx = DATA.reduce((a, p) => a + p.x, 0) / n;
+  const my = DATA.reduce((a, p) => a + p.y, 0) / n;
+  const C = [[0, 0], [0, 0]];
+  DATA.forEach(p => {
+    const dx = p.x - mx, dy = p.y - my;
+    C[0][0] += dx * dx; C[0][1] += dx * dy; C[1][0] += dx * dy; C[1][1] += dy * dy;
+  });
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) C[i][j] /= (n - 1);
+  const tr = C[0][0] + C[1][1], det = C[0][0] * C[1][1] - C[0][1] * C[1][0];
+  const disc = Math.sqrt(Math.max(0, tr * tr - 4 * det));
+  const l1 = (tr + disc) / 2, l2 = (tr - disc) / 2;
+  let v1 = [C[0][1], l1 - C[0][0]];
+  if (Math.hypot(v1[0], v1[1]) < 1e-9) v1 = [l1 - C[1][1], C[0][1]];
+  if (Math.hypot(v1[0], v1[1]) < 1e-9) v1 = [1, 0];
+  const nv = Math.hypot(v1[0], v1[1]);
+  v1 = [v1[0] / nv, v1[1] / nv];
+  if (v1[0] < 0) { v1 = [-v1[0], -v1[1]]; }
+  const bestAng = Math.atan2(v1[1], v1[0]) * 180 / Math.PI;
+  const totalVar = tr;
+
+  let ang = 0;
+  const PAD = { l: 30, r: 18, t: 16, b: 18 };
+  const HIST_TOP = 300, HIST_H = 110;
+  function px(x) { return PAD.l + x * (box.w - PAD.l - PAD.r); }
+  function py(y) { return PAD.t + (1 - y) * (HIST_TOP - PAD.t - PAD.b); }
+  function varianceAlong(theta) {
+    const t = theta * Math.PI / 180, u = [Math.cos(t), Math.sin(t)];
+    let s = 0;
+    DATA.forEach(p => { const z = u[0] * (p.x - mx) + u[1] * (p.y - my); s += z * z; });
+    return s / (n - 1);
+  }
+  function render() {
+    const varU = varianceAlong(ang);
+    const ratio = varU / totalVar;
+    ctx.clearRect(0, 0, box.w, box.h);
+    // scatter frame
+    ctx.strokeStyle = "rgba(126,160,255,.22)"; ctx.lineWidth = 1;
+    ctx.strokeRect(PAD.l, PAD.t, box.w - PAD.l - PAD.r, HIST_TOP - PAD.t - PAD.b);
+    DATA.forEach(p => {
+      ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(190,208,240,.72)"; ctx.fill();
+    });
+    // centroid
+    ctx.beginPath(); ctx.arc(px(mx), py(my), 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    // optimal PCA direction (dashed)
+    function dirLine(theta, color, dash, wide) {
+      const t = theta * Math.PI / 180, dx = Math.cos(t), dy = Math.sin(t);
+      const L = 1.15;
+      ctx.save();
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = color; ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.moveTo(px(mx - dx * L * 0.5), py(my - dy * L * 0.5));
+      ctx.lineTo(px(mx + dx * L * 0.5), py(my + dy * L * 0.5));
+      ctx.stroke();
+      ctx.restore();
+    }
+    dirLine(bestAng, "rgba(79,224,160,.75)", [6, 5], 2);
+    dirLine(ang, "#ffbe5c", [], 2.4);
+    // arrow head on the current direction
+    const t = ang * Math.PI / 180, dx = Math.cos(t), dy = Math.sin(t);
+    const ex = px(mx + dx * 0.52), ey = py(my + dy * 0.52);
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - dx * 12 - dy * 6, ey + dy * 12 - dx * 6);
+    ctx.lineTo(ex - dx * 12 + dy * 6, ey + dy * 12 + dx * 6);
+    ctx.closePath(); ctx.fillStyle = "#ffbe5c"; ctx.fill();
+    // histogram of projections
+    const t0 = ang * Math.PI / 180, u = [Math.cos(t0), Math.sin(t0)];
+    const zs = DATA.map(p => u[0] * (p.x - mx) + u[1] * (p.y - my));
+    const zmin = Math.min(...zs), zmax = Math.max(...zs);
+    const BINS = 30;
+    const counts = new Array(BINS).fill(0);
+    zs.forEach(z => {
+      const b = Math.min(BINS - 1, Math.floor((z - zmin) / ((zmax - zmin) || 1) * BINS));
+      counts[b]++;
+    });
+    const maxc = Math.max(...counts) || 1;
+    ctx.font = "10px monospace"; ctx.fillStyle = "#7d8bab"; ctx.textAlign = "left";
+    ctx.fillText("投影直方图（1 维）", PAD.l, HIST_TOP + 14);
+    const bw = (box.w - PAD.l - PAD.r) / BINS;
+    counts.forEach((c, i) => {
+      const h = c / maxc * (HIST_H - 34);
+      ctx.fillStyle = "rgba(255,190,92,.55)";
+      ctx.fillRect(PAD.l + i * bw + 1, HIST_TOP + 24 + (HIST_H - 34) - h, bw - 2, h);
+    });
+    ctx.strokeStyle = "rgba(126,160,255,.25)";
+    ctx.strokeRect(PAD.l, HIST_TOP + 24, box.w - PAD.l - PAD.r, HIST_H - 34);
+    ctx.fillText("−" + Math.abs(zmin).toFixed(2), PAD.l, box.h - 6);
+    ctx.textAlign = "right";
+    ctx.fillText("+" + zmax.toFixed(2), box.w - PAD.r, box.h - 6);
+    ctx.textAlign = "left";
+
+    const bestVar = varianceAlong(bestAng);
+    $("#clPcaOut").innerHTML =
+      "当前方向 <b>θ = " + ang + "°</b>：该方向方差 = <b>" + varU.toFixed(4) + "</b>，解释方差比 = <b>" + (ratio * 100).toFixed(1) + "%</b>。<br>" +
+      "PCA 最优方向是 <b>θ = " + bestAng.toFixed(1) + "°</b>，此时解释方差比 <b>" + (bestVar / totalVar * 100).toFixed(1) + "%</b>（第二主成分只剩 " + (l2 / totalVar * 100).toFixed(1) + "%）。<br>" +
+      "总方差 <b>" + totalVar.toFixed(4) + "</b> = λ₁ <b>" + l1.toFixed(4) + "</b> + λ₂ <b>" + l2.toFixed(4) + "</b>（教学示意，数值来自真实计算）。<br>" +
+      "把方向转到垂直位置（约 " + ((((bestAng + 90) % 180) > 90 ? ((bestAng + 90) % 180) - 180 : ((bestAng + 90) % 180))).toFixed(1) + "° 附近，与 " + ((bestAng + 90) % 180).toFixed(1) + "° 等价），直方图会明显变窄、解释率掉下来——这就是「主成分 = 方差最大方向」最直观的证据。";
+  }
+  box.draw = render;
+  $("#clPcaAng").addEventListener("input", e => { ang = +e.target.value; $("#clPcaAngOut").textContent = ang + "°"; render(); });
+  $("#clPcaBest").addEventListener("click", () => {
+    ang = Math.round(bestAng);
+    $("#clPcaAng").value = ang; $("#clPcaAngOut").textContent = ang + "°"; render();
+  });
+  $("#clPcaPca2").addEventListener("click", () => {
+    let a2 = bestAng + 90; if (a2 > 90) a2 -= 180;
+    ang = Math.round(a2);
+    $("#clPcaAng").value = ang; $("#clPcaAngOut").textContent = ang + "°"; render();
+  });
+  render();
+})();
+
+/* =========================================================
+   7. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "无监督学习与有监督学习最本质的区别是什么？",
+      opts: ["无监督模型的参数一定更多", "训练时有没有人工标注的标签", "无监督一定基于神经网络", "无监督学习不需要数据"],
+      a: 1,
+      exp: "有监督学习用 (x, y) 学习「输入 → 答案」的映射，评价有客观指标（准确率、AUC）；无监督学习只有 x，模型自己找结构（聚类、降维），没有唯一真值与准确率，但有内部指标（SSE、轮廓系数、DB/CH）和外部指标（ARI/NMI/Purity），还需结合稳定性与业务解释。" },
+    { q: "K-means 的一轮迭代包含哪两步？",
+      opts: ["先更新质心，再随机删掉几个点", "先扩大簇的搜索半径，再收缩", "先把每个点指派给最近的质心，再把质心移动到新簇的均值", "先按标签切分，再计算质心"],
+      a: 2,
+      exp: "这就是 Lloyd 算法：E 步（指派）＋ M 步（更新质心）交替进行，SSE 单调不增直到不再有点换簇。注意前提是 <b>k 必须事先给定</b>，而且初始化会影响收敛到哪个局部最优（所以常用 k-means++）。" },
+    { q: "想确定该分成几簇（k）时，下面哪种做法最不靠谱？",
+      opts: ["画 SSE 曲线找「肘部」", "计算平均轮廓系数", "结合业务约束并做多次随机初始化的稳定性检查", "随便试一个 k，看着图顺眼就用"],
+      a: 3,
+      exp: "肘部法（SSE 曲线拐弯处）与轮廓系数（逐点算 s=(b−a)/max(a,b)，取平均）是两条常用依据。如果所有 k 的平均轮廓系数都很低，说明数据里可能本来就没有簇结构——硬聚类不如不聚。" },
+    { q: "DBSCAN 中一个点被判为「噪声」通常意味着什么？",
+      opts: ["它在 eps 邻域内的邻居数不足 minPts，又无法密度可达地连到任何核心点", "它是某个簇的质心", "它一定属于最大的那个簇", "这说明 eps 选得太大了"],
+      a: 0,
+      exp: "噪声点 = 自己不够格当核心点（邻居数 < minPts），也搭不上别人的密度可达链。DBSCAN 不用预设 k，能找出任意弯曲形状的簇，并且<b>天生带「不属于任何簇」这一类</b>，这是它比 K-means 强的地方。" },
+    { q: "PCA 的第一主成分（PC1）对应哪个方向？",
+      opts: ["离数据均值最远的方向", "把所有点投影上去之后，方差最大的方向", "与所有特征相关性都最强的方向", "随机挑选的方向"],
+      a: 1,
+      exp: "PCA 先把数据中心化，再对协方差矩阵做特征分解，取最大特征值对应的特征向量。解释方差比 = 该方向方差 ÷ 总方差。PC1 常常解释掉大部分方差，但那是<b>无监督</b>的结论，不保证它对分类任务最有用。" },
+    { q: "层次聚类画出来的树状图（dendrogram）该怎么读？",
+      opts: ["在某个高度横切一刀，线下每个连通块就是一个簇", "树画得越矮说明分得越准", "每个叶子代表一个特征", "树的高度就是样本数量"],
+      a: 0,
+      exp: "纵轴是合并距离，横轴是样本；合并高度突然跳大的位置就是最自然的切割位置。它不用预设 k，但朴素实现时间 O(n³)、空间 O(n²)，所以通常只对几千个点使用。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QCLS = "q", OCLS = "opt";
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QCLS}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OCLS}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！聚类这关你过了 🎉" : score >= 4 ? "不错！再回扫盲那一节补补漏。" : "别急，回到前面章节再读一遍。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

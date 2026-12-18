@@ -1,0 +1,9 @@
+# 本地视频化试点产物（体积大，仅保留在本地）
+mp4/
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的经典 AI 搜索与优化图解：用大白话讲清问题建模、贪心与动态规划、回溯剪枝、模拟退火、遗传算法，并与匈牙利算法、A*、束搜索、贝叶斯优化对照。">
+<title>在巨大的可能里找最优解 · 大白话图解搜索与优化</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+/* ================= search.html extras ================= */
+/* model editor */
+.md-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.md-panel{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.4)}
+.md-panel label.lb{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+.md-area{width:100%;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:9px 11px;
+  font-family:var(--mono);font-size:12px;line-height:1.7;outline:none;resize:vertical;min-height:132px}
+.md-area:focus{border-color:rgba(69,215,255,.6)}
+.md-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.obj-line{font-family:var(--mono);font-size:12.5px;color:var(--amber);background:rgba(255,190,92,.07);
+  border:1px solid rgba(255,190,92,.22);border-radius:9px;padding:8px 11px;margin-bottom:10px;overflow-x:auto;white-space:nowrap}
+.md-out{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.4px;color:var(--muted);min-height:190px}
+.md-out .big{font-size:20px;color:#eaf3ff;font-weight:600;font-family:var(--mono)}
+.md-out .sel{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.md-out .sel span{font-family:var(--mono);font-size:11px;border:1px solid rgba(79,224,160,.35);background:rgba(79,224,160,.08);
+  color:#c9ffe7;border-radius:6px;padding:3px 7px}
+.md-out .sel span.no{border-color:rgba(255,122,122,.3);background:rgba(255,122,122,.06);color:#ffd0d0;text-decoration:line-through}
+.md-out hr{border:none;border-top:1px dashed var(--line);margin:11px 0}
+/* dp table */
+.dp-wrap{overflow-x:auto;margin-top:10px}
+.dptable{display:grid;gap:2px;min-width:max-content;font-family:var(--mono);font-size:10.5px}
+.dptable span{padding:4px 6px;border-radius:4px;text-align:center;background:rgba(255,255,255,.03);color:#c6d3e8}
+.dptable span.h{background:rgba(126,160,255,.1);color:var(--dim)}
+.dptable span.rowh{background:rgba(126,160,255,.08);color:var(--dim);text-align:right}
+.dptable span.on{background:rgba(69,215,255,.22);color:#eaf9ff;font-weight:700}
+.dptable span.chosen{background:rgba(79,224,160,.2);color:#d6ffe9;font-weight:700}
+/* backtrack tree */
+.bt-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:10px}
+.bt-scroll svg{display:block}
+.bt-node{stroke-width:1.2}
+.bt-edge{stroke-width:1.1;fill:none}
+.bt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:9px}
+.bt-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+/* SA canvas */
+.sa-wrap{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;align-items:start}
+.sa-box{border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 50% 40%,#101a33 0%,#070b15 65%,#04060c 100%);padding:6px;position:relative}
+.sa-box canvas{display:block;width:100%;height:auto;cursor:crosshair}
+.sa-side{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45)}
+.sa-side .row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);padding:4px 0;border-bottom:1px dashed rgba(126,160,255,.13)}
+.sa-side .row:last-child{border-bottom:none}
+.sa-side .row b{font-family:var(--mono);color:var(--cyan);font-weight:500}
+/* GA */
+.ga-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.ga-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:10px}
+.ga-chart svg{width:100%;height:auto;display:block}
+.ga-rows{display:grid;gap:4px;margin-top:10px;max-height:210px;overflow:auto;font-family:var(--mono);font-size:11px}
+.ga-rows .gr{display:grid;grid-template-columns:44px 1fr 1fr 1fr;gap:8px;padding:4px 6px;border-radius:5px;background:rgba(255,255,255,.025);color:var(--muted)}
+.ga-rows .gr.h{background:transparent;color:var(--dim)}
+.ga-rows .gr b{color:var(--cyan);font-weight:500}
+.dmeter{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:4px}
+.dmeter i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--pink));transition:width .4s}
+/* compare table */
+.cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cmp-card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.42)}
+.cmp-card h4{margin:0 0 8px;font-size:15px}
+.cmp-card ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted);line-height:1.8}
+.cmp-card li b{color:#dbe6fb}
+.tagline{display:inline-block;font-family:var(--mono);font-size:10.5px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--dim);margin-bottom:7px}
+.warnline{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.22);padding-top:8px;margin-top:10px}
+.warnline b{color:var(--amber)}
+@media(max-width:980px){
+  .md-grid,.sa-wrap,.ga-grid,.cmp-grid{grid-template-columns:1fr}
+}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>搜索与优化 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#model">建模</a>
+      <a href="#greedy">贪心/DP</a>
+      <a href="#backtrack">回溯</a>
+      <a href="#sa">退火</a>
+      <a href="#ga">遗传</a>
+      <a href="#apply">应用</a>
+      <a href="#compare">对比</a>
+      <a href="#cheat">速查</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 经典 AI 系列</div>
+        <h1><span class="g">Find The Best<br>Inside A Huge Space</span></h1>
+        <p class="hero-cn">在巨大的可能里找最优解 —— <em>不是训练模型，而是「想明白」</em></p>
+        <p class="lead">深度学习之前，人类解决复杂问题的办法就很朴素：<b>把问题翻译成一个函数，然后去找让函数最小的那个点</b>。这一页把这条路走一遍：先学会<b>建模</b>（什么是问题、什么是目标函数），再看<b>贪心</b>和<b>动态规划</b>为什么一个快但只在满足贪心选择性质时最优、一个靠状态表在状态数不爆炸时精确求解（但可能是伪多项式或指数状态），再看<b>回溯剪枝</b>、<b>模拟退火</b>、<b>遗传算法</b>如何在大得离谱的空间里「差不多够好」，最后对照工业界的<b>匈牙利算法 / A* / 束搜索 / 贝叶斯优化</b>。</p>
+        <div class="btn-row">
+          <a class="btn" href="#model">从「怎么建模」开始 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#sa">直接玩模拟退火</a>
+        </div>
+        <div class="hero-meta">
+          <span>🔎 <b>Objective / Constraint / State Space</b></span>
+          <span>🧩 Greedy · DP · Backtracking</span>
+          <span>🌡️ Simulated Annealing · Genetic Algorithm</span>
+          <span>⏱️ 约 30 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="178" rx="150" ry="96"/>
+          <ellipse class="ring" cx="210" cy="178" rx="104" ry="64"/>
+          <path class="arc a1" d="M210 178 C120 40 40 80 58 178"/>
+          <path class="arc a2" d="M210 178 C300 40 380 80 362 178"/>
+          <path class="arc a3" d="M58 178 C150 210 270 210 362 178"/>
+          <path class="arc a1" d="M58 178 C110 120 150 140 178 178" stroke-width="1.6"/>
+          <path class="arc a2" d="M362 178 C320 120 280 140 252 178" stroke-width="1.6"/>
+          <circle cx="58" cy="178" r="19" class="node" stroke="#45d7ff"/>
+          <circle cx="362" cy="178" r="19" class="node" stroke="#ff6fae"/>
+          <circle cx="178" cy="178" r="11" class="node" stroke="#3a4460"/>
+          <circle cx="252" cy="178" r="11" class="node" stroke="#3a4460"/>
+          <circle cx="210" cy="178" r="32" class="node glow" stroke="#9b8cff"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">opt</text>
+          <text x="58" y="208">候选解</text>
+          <text x="362" y="208">候选解</text>
+          <text x="210" y="66">目标函数</text>
+          <text x="210" y="258" style="font-size:10px">建模 → 搜索 → 优化 → 验收</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>(n−1)!</b><span>固定起点的 TSP 路线数（8 城 5040 条；无向正反同路再 ÷2）</span></div>
+      <div class="stat"><b>O(n²2ⁿ)</b><span>Held–Karp 动态规划的时间复杂度</span></div>
+      <div class="stat"><b>T → 0</b><span>模拟退火的温度调度：先敢乱走，后要稳定</span></div>
+      <div class="stat"><b>6</b><span>本页可玩的互动演示（建模/贪心/回溯/退火/遗传/TSP 对比）</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「搜索与优化」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>经典 AI（也常叫「符号 AI」）处理问题的通用套路只有三步：<b>① 建模</b>——把现实翻译成「决策变量 + 目标函数 + 约束」；<b>② 搜索</b>——在解空间里系统性地找；<b>③ 优化</b>——在时间预算内尽量逼近最优解。贪心、动态规划、回溯、分支限界、A* 是<b>在各自条件下（如贪心选择性质、状态数可控、可采纳启发式）能给出精确或最优性保证</b>的一族；模拟退火、遗传算法、贝叶斯优化是<b>不保证最优但通常够用</b>的一族。</p>
+        <p>要回答三个问题：<b>① 怎么建模？</b>（同一个业务问题，建模不同，最优解和算力天差地别） <b>② 什么时候能保证最优？</b>（贪心要有「贪心选择性质」，DP 要有最优子结构，回溯要能剪枝） <b>③ 什么时候只能接受「差不多」？</b>（空间爆炸时，用随机/启发式方法换时间）。</p>
+        <div class="contrib">
+          <span><b>① 建模</b> 目标函数 + 约束决定了问题的全部难度</span>
+          <span><b>② 精确</b> 有最优解保证的算法，代价是复杂度爆炸</span>
+          <span><b>③ 近似</b> 没有最优解保证，但能在预算内给出好解</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ 00 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这 10 个词认清</span></h2>
+      <p class="sub">搜索与优化这一块，术语比算法还难。下面每个概念只记一个类比就够，读到后面随时回来查。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>问题定义（Problem）：到底要解决什么</h3>
+        <p>一堆已知条件（有哪些城市、每门课多少学时、预算多少）加上一个<b>要达到的目标</b>。<span class="say">先说清「要什么」，再谈用什么算法</span>——建模错了，算法再强也没用。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>目标函数（Objective）：怎么给解打分</h3>
+        <p>把一个候选解映射成一个数字。<span class="mono">总耗时、总成本、总距离、命中率</span>。要优化的东西必须能写成数字才能比较。<span class="say">它像打分器：分越低越好，还是越高越好，由你定</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>约束（Constraint）：不能违反的硬条件</h3>
+        <p>可行解必须满足的条件，比如「总重量 ≤ 容量」「每个城市恰好去一次」「不能连两班冲突的课」。<span class="say">约束是「红线」，目标函数是「偏好」；红线破了，解直接作废</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>状态空间（State Space）：所有可能解的集合</h3>
+        <p>「所有可能的排课方案」构成一个空间。<span class="say">它有多大决定了算法能跑不能跑</span>：n 个城市固定起点有 (n−1)! 种访问顺序：20 个城市就是 19!≈1.2×10¹⁷ 种（若允许任意起点是 20!≈2.4×10¹⁸，无向回路正反同路再除以 2）。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>解（Solution）：空间里的一个点</h3>
+        <p>一个具体的、能被目标函数打分的安排。<span class="say">解 = 一组决策变量的取值</span>（选哪些物品、走哪条顺序、参数取多少）。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>最优解（Optimal）：分数最好的那个解</h3>
+        <p>在可行解里目标函数最极值的那个。<span class="say">全局最优是「全体里最好」，不是「你看得见的最里最好」</span>。算法给不了最优解时只能给近似解。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>局部最优（Local Optimum）：附近最好，但整体不是</h3>
+        <p>在它的邻域里没人比它好，但它离全局最优还远。<span class="say">像顺着山坡走到山腰的小平台</span>——再往任意方向走都变差，但真山顶还在别处。爬山法困在这里。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>全局最优（Global Optimum）：全体里最好的</h3>
+        <p>所有可行解里最好的那个，可能不唯一。<span class="say">真山顶</span>。精确算法（穷举/DP/分支定界）负责证明自己找到的是它；启发式只能尽量靠近。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>启发式（Heuristic）：凭经验但没保证的办法</h3>
+        <p>用领域知识换取速度，<b>不保证</b>找到最优解。<span class="say">像老手的经验法则：大部分时候好用，偶尔翻车</span>。贪心、模拟退火、遗传算法、A*（启发式可采纳时）、束搜索都属于此类。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>邻域（Neighborhood）：「附近」到底怎么定义</h3>
+        <p>一个解的邻居集合，比如「交换相邻两站」「翻转一位 0/1」「加减一点」。<span class="say">邻域大小决定了搜索能走多细，也决定了每步要试多少</span>——模拟退火和遗传算法的效率都靠它。</p>
+      </div>
+    </div>
+
+    <div class="callout blue">
+      <b>一句话串起来：</b>把现实翻译成「目标函数 + 约束」（<b>建模</b>），在巨大的<b>状态空间</b>里找<b>解</b>，找到<b>全局最优</b>最好，找不到就退而求其次拿个不在<b>局部最优</b>上的好解。<b>启发式</b>就是那个「退而求其次」的办法，<b>邻域</b>是它移动的方式。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 MODEL ============ -->
+<section id="model">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / 问题建模</div>
+      <h2>把现实翻译成 <span class="g">「目标函数 + 约束」</span></h2>
+      <p class="sub">算法不会读你的业务文档，它只认识函数和约束。下面用三个你一定遇到过的例子：安排课程、装背包、跑送货路线。</p>
+    </div>
+
+    <div class="grid3 reveal">
+      <div class="card">
+        <div class="ic">🎓</div>
+        <h3>安排课程</h3>
+        <p><b>决策变量</b>：哪门课占哪一节课。<br>
+        <b>目标函数</b>：最大化「学生满意度」或最小化「教室空置率」。<br>
+        <b>约束</b>：同一门课不能同时上两处；教室容量够；教师不撞课。<br>
+        <span class="small">这本质上是<b>带约束的组合排列</b>，可以建成 MILP（混合整数规划）交给分支定界求解器。</span></p>
+      </div>
+      <div class="card v">
+        <div class="ic">🎒</div>
+        <h3>装背包</h3>
+        <p><b>决策变量</b>：每个物品选或不选（0/1）。<br>
+        <b>目标函数</b>：最大化总价值。<br>
+        <b>约束</b>：总重量 ≤ 容量。<br>
+        <span class="small">这是最经典的 DP 例子：状态是「前 i 件、剩余容量 w」，当 <span class="mono">w &lt; wᵢ</span> 时 <span class="mono">f[i][w]=f[i-1][w]</span>，否则 <span class="mono">f[i][w]=max(f[i-1][w], f[i-1][w-wᵢ]+vᵢ)</span>，时间 O(nC)（伪多项式）。</span></p>
+      </div>
+      <div class="card a">
+        <div class="ic">🚚</div>
+        <h3>跑送货路线</h3>
+        <p><b>决策变量</b>：城市访问顺序。<br>
+        <b>目标函数</b>：最小化总里程。<br>
+        <b>约束</b>：起点终点固定、必须访问全部城市一次。<br>
+        <span class="small">这是 TSP：精确解用 Held–Karp 的 O(n²2ⁿ) DP，n 稍大就只能用启发式（最近邻 + 2-opt、模拟退火、遗传算法、或求解器）。</span></p>
+      </div>
+    </div>
+
+    <div class="formula">
+      求 &nbsp;<span class="fr"><span>min</span><span>x</span></span>&nbsp; f(x)&nbsp;
+      <span class="op">s.t.</span>&nbsp; g<sub>i</sub>(x) ≤ 0,&nbsp; i = 1,…,m
+      <span class="sm">　可行解集 = { x | 所有约束都满足 }</span>
+    </div>
+
+    <div class="callout violet">
+      <b>建模三条经验（比选算法更值钱）：</b>
+      <b>①</b> 目标函数必须和真实业务指标一致——优化「拍脑袋的代理指标」会得到漂亮但没用的解；
+      <b>②</b> 把硬约束写死，别指望算法帮你违反约束时「顺便躲开」，隐式约束（如「不连两班冲突的课」）要显式建模；
+      <b>③</b> 建模方式直接决定难度：同一个排班问题，按「周」建模可能是 NP 难，换成「按天分块」就可能变成多项式可解。
+    </div>
+
+    <!-- DEMO 1 -->
+    <div class="demo reveal" id="modelDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 01 · 建模小编辑器：改参数 → 看目标函数与最优解
+        <span class="tag">Knapsack / TSP</span>
+      </div>
+      <div class="demo-body">
+        <div class="chip-row" id="mdTabs" style="margin-bottom:12px">
+          <button class="chip active" data-mode="knap">🎒 0/1 背包</button>
+          <button class="chip" data-mode="tsp">🚚 旅行商 TSP</button>
+          <button class="btn-sm" id="mdRand">🎲 换一题</button>
+          <span class="muted" style="font-size:12px">（左侧可直接编辑题目）</span>
+        </div>
+        <div class="md-grid">
+          <div class="md-panel">
+            <label class="lb" id="mdInputLabel">题目（每行一条：重量,价值）</label>
+            <textarea id="mdInput" class="md-area" spellcheck="false"></textarea>
+            <div id="mdCapRow" class="range-line" style="margin-top:10px">
+              <label style="font-size:12.5px;color:var(--muted)">背包容量 C</label>
+              <input type="range" id="mdCap" min="1" max="40" value="12">
+              <output id="mdCapOut">12</output>
+            </div>
+            <div class="md-actions">
+              <button class="btn-sm primary" id="mdSolve">🔍 求解</button>
+              <span class="muted" style="font-size:12px" id="mdHint"></span>
+            </div>
+          </div>
+          <div class="md-out" id="mdOut"></div>
+        </div>
+      </div>
+      <div class="demo-foot">
+        <span>① 把现实写成 <b>目标函数 + 约束</b></span>
+        <span>② 求解器给出最优解与<b>最优目标值</b></span>
+        <span>③ 同时告诉你<b>状态空间有多大</b>（教学示意）</span>
+      </div>
+    </div>
+
+    <div class="callout pink">
+      <b>别忽略「状态空间」这一栏：</b>背包 10 件物品只有 2¹⁰ = 1024 种选择，可以暴力枚举；换 30 件就是 10 亿种，必须换成 DP（O(nC)）。TSP 更夸张：固定起点时 8 个城市是 7!=5040 条路线、12 个城市是 11!≈3992 万条（若不分正反方向再 ÷2；若起点也任意则是 8!=40320 与 12!=4.79 亿）。<b>看到 n! 或 2ⁿ，就知道精确算法该让位给启发式了。</b>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 GREEDY / DP ============ -->
+<section id="greedy">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / 贪心与动态规划</div>
+      <h2>一个「快但常错」，一个<span class="g">「状态可控时保证最优」</span></h2>
+      <p class="sub">这两个是精确算法的两极：贪心每步只看眼前，动态规划把「所有可能的第一步」都记下来。它们的差距，用一个背包实例一眼就能看出来。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card">
+        <div class="ic">🪶</div>
+        <h3>贪心算法（Greedy）</h3>
+        <p><b>思想</b>：每一步都选当前看来最好的选项，绝不回头。</p>
+        <p class="mono" style="font-size:12.5px;color:#cfe0f7;background:rgba(6,10,20,.5);padding:10px 12px;border-radius:8px;line-height:1.8">
+          S ← ∅<br>
+          while 还有元素未选:<br>
+          &nbsp;&nbsp;x ← 当前最好的那个<br>
+          &nbsp;&nbsp;if S∪{x} 仍满足约束: S ← S∪{x}
+        </p>
+        <p class="small"><b>何时有效</b>：必须满足「<b>贪心选择性质</b>」——总存在一个最优解包含贪心选的那一步；再加上「最优子结构」。典型：活动选择、Huffman 编码、Prim/Kruskal 最小生成树、Dijkstra（非负权）、<b>分数背包</b>（0/1 背包用性价比贪心<b>不</b>保证最优）。</p>
+        <p class="small"><b>复杂度</b>：通常 O(n log n)（瓶颈在排序），空间 O(n)。<b>局限</b>：一步走错无法补救。</p>
+      </div>
+      <div class="card v">
+        <div class="ic">🧠</div>
+        <h3>动态规划（Dynamic Programming）</h3>
+        <p><b>思想</b>：最优子结构 + 重叠子问题 → 把「一堆子问题」的结果存下来复用。</p>
+        <p class="mono" style="font-size:12.5px;color:#cfe0f7;background:rgba(6,10,20,.5);padding:10px 12px;border-radius:8px;line-height:1.8">
+          f[0][w] ← 0<br>
+          for i = 1..n:<br>
+          &nbsp;&nbsp;for w = 0..C:<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;if w &lt; wᵢ: f[i][w] ← f[i-1][w]<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;else: f[i][w] ← max(f[i-1][w], f[i-1][w-wᵢ]+vᵢ)
+        </p>
+        <p class="small"><b>复杂度</b>：背包 O(nC) 时间 / O(C) 空间（滚动数组）；TSP 的 Held–Karp O(n²2ⁿ) 时间 / O(n2ⁿ) 空间。<b>注意 0/1 背包是伪多项式</b>：O(nC) 依赖容量 C 的数值大小，C 用二进制写进输入可能是指数级（例如 C=10⁹ 就爆了），所以背包仍是 NP-hard，只是小容量时 DP 很快。<b>局限</b>：只在状态数不爆炸时可用；n²2ⁿ 对 20 个城市就是十亿级。</p>
+      </div>
+    </div>
+
+    <!-- DEMO 2 -->
+    <div class="demo reveal" id="greedyDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 02 · 贪心 vs 穷举最优：同一道背包题，差距有多大？
+        <span class="tag">Greedy vs DP</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:14px">
+          <button class="btn-sm" id="gdRand">🎲 换一题</button>
+          <div class="range-line" style="max-width:340px">
+            <label style="font-size:12.5px;color:var(--muted)">物品数量 n</label>
+            <input type="range" id="gdN" min="6" max="16" value="10">
+            <output id="gdNOut">10</output>
+          </div>
+          <div class="range-line" style="max-width:340px">
+            <label style="font-size:12.5px;color:var(--muted)">容量 C</label>
+            <input type="range" id="gdC" min="6" max="60" value="24">
+            <output id="gdCOut">24</output>
+          </div>
+        </div>
+        <div class="grid2" style="align-items:start">
+          <div>
+            <div class="small" style="margin-bottom:6px">三种策略的目标值（越大越好）</div>
+            <div class="bars" id="gdBars"></div>
+            <div class="lab-stats" id="gdStats"></div>
+          </div>
+          <div>
+            <div class="small" style="margin-bottom:6px">动态规划表 <span class="mono">f[i][w]</span>（行=前 i 件，列=容量 w）</div>
+            <div class="dp-wrap"><div class="dptable" id="gdTable"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot">
+        <span>贪心：按<b>性价比</b>排序装</span>
+        <span>贪心：按<b>价值</b>排序装</span>
+        <span>穷举最优：<b>动态规划</b> f[i][w]</span>
+        <span>所有数值均为<b>教学示意</b></span>
+      </div>
+    </div>
+
+    <div class="callout blue">
+      <b>怎么读这张表：</b>如果贪心的柱子比「穷举最优」矮一截，说明<b>局部最优 ≠ 全局最优</b>——在背包里，你第一件装的不是性价比最高的，而是「剩下的空间刚好能放下剩下所有需要的东西」的那件。这就是「组合结构」带来的麻烦，也是动态规划存在的意义：它不贪，而是把每一步的两种选择都算一遍。
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:18px">
+      <div class="card">
+        <h3>贪心什么时候能放心用？</h3>
+        <p class="small">能用贪心的问题通常有「模块化」或「交换论证」性质：<b>最短路</b>（Dijkstra，非负权）、<b>最小生成树</b>（Prim/Kruskal）、<b>区间调度</b>（选结束最早的）、<b>Huffman 编码</b>、<b>分数背包</b>。这些领域有成熟的「贪心选择性质」证明，不是拍脑袋。</p>
+      </div>
+      <div class="card v">
+        <h3>动态规划什么时候撑不住？</h3>
+        <p class="small">状态数随规模指数增长时：TSP 的 Held–Karp 是 O(n²2ⁿ)，n≈20 时内存就吃不消；很多排班、资源分配问题是 NP 难的，精确 DP 只能解小规模。工程上要么建模得更细（拆成可解的子问题），要么改用启发式 + 局部搜索，要么交给分支定界求解器在超时时间内给「足够好」的解。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 BACKTRACK ============ -->
+<section id="backtrack">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / 回溯搜索</div>
+      <h2>回溯 + 剪枝：<span class="g">把不可能的分支提前砍掉</span></h2>
+      <p class="sub">回溯就是「深度优先地试，每步有两个选择，走不通就回来换一条路」。剪枝就是「在还没走完之前就判断这条路不可能更好，直接砍掉」。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card">
+        <h3>回溯的骨架</h3>
+        <p class="mono" style="font-size:12.5px;color:#cfe0f7;background:rgba(6,10,20,.5);padding:10px 12px;border-radius:8px;line-height:1.8">
+          search(k, 已选):<br>
+          &nbsp;&nbsp;if 违反约束: <span style="color:var(--pink)">prune</span>; return<br>
+          &nbsp;&nbsp;if k == n: 记录解; return<br>
+          &nbsp;&nbsp;for 每个候选 x:<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;search(k+1, 已选 ∪ {x})
+        </p>
+        <p class="small"><b>复杂度</b>：最坏 O(n!)（TSP）或 O(2ⁿ)（子集问题）；空间 O(n)（递归栈）。<b>穷举</b>本质上是「没有剪枝的回溯」。</p>
+      </div>
+      <div class="card a">
+        <h3>常见的三种剪枝</h3>
+        <p class="small"><b>① 可行性剪枝</b>：当前选择已经违反约束（放不下、时间冲突、对角线冲突）→ 立刻回退。</p>
+        <p class="small"><b>② 分支限界（Branch &amp; Bound）</b>：算一个<b>乐观界</b>（对最大化问题是<b>上界</b>，对最小化问题是<b>下界</b>），如果这个界还不如当前已找到的最好解，这整棵子树就没有希望 → 砍掉。注意方向：最大化时上界必须 ≥ 子树真实最优，估得太小会误砍好解；最小化时下界必须 ≤ 子树真实最优，估得太大才会误砍好解。TSP（最小化）里常用「最小生成树」做下界。</p>
+        <p class="small"><b>③ 记忆化（memoization）</b>：缓存已经算过的状态结果，同一状态再次到达时直接复用，避免重复搜索（TSP 的 Held–Karp 就是这样退化成 DP 的）。<b>④ 支配剪枝（dominance pruning）</b>：若状态 A 在所有后续决策上都至少和状态 B 一样好（如背包中剩余容量相同而价值更高），则可直接删掉被支配的 B 分支——这是按支配关系剪枝，不是简单缓存。</p>
+      </div>
+    </div>
+
+    <!-- DEMO 3 -->
+    <div class="demo reveal" id="btDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 03 · 回溯搜索树：打开/关闭「分支限界」，看被砍掉的分支
+        <span class="tag">Backtracking</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <label class="sw"><input type="checkbox" id="btPrune" checked> 启用分支限界剪枝</label>
+          <div class="range-line" style="max-width:300px">
+            <label style="font-size:12.5px;color:var(--muted)">物品件数 n</label>
+            <input type="range" id="btN" min="5" max="10" value="8">
+            <output id="btNOut">8</output>
+          </div>
+          <div class="range-line" style="max-width:300px">
+            <label style="font-size:12.5px;color:var(--muted)">容量 C</label>
+            <input type="range" id="btC" min="5" max="50" value="20">
+            <output id="btCOut">20</output>
+          </div>
+          <button class="btn-sm" id="btRand">🎲 换一题</button>
+        </div>
+        <div class="bt-scroll" id="btScroll"></div>
+        <div class="bt-legend">
+          <span><i style="background:#45d7ff"></i>已展开的节点</span>
+          <span><i style="background:#4fe0a0"></i>改进当前最优解的节点</span>
+          <span><i style="background:#ff7a7a"></i>被剪枝砍掉的分支</span>
+          <span><i style="background:#8d9ab8"></i>叶子（装满或用完物品）</span>
+        </div>
+        <div class="lab-stats" id="btStats" style="margin-top:12px"></div>
+      </div>
+      <div class="demo-foot">
+        <span>乐观界：<b>当前价值 + 剩余物品价值之和</b></span>
+        <span>若该上界 ≤ 当前最优值 → 整棵子树剪掉</span>
+        <span>计数与数值为<b>教学示意</b></span>
+      </div>
+    </div>
+
+    <div class="callout pink">
+      <b>剪枝是回溯的生死线：</b>没有剪枝时搜索树有 2ⁿ 片叶子；加上剪枝后，被砍掉的节点往往是<b>大头</b>（上例通常砍掉 80%+ 的分支）。注意剪枝的正确性前提：<b>界必须真的乐观</b>——最大化问题的上界算小了（或最小化问题的下界算大了），就会把好解一起砍掉，这叫「过度剪枝」，是精确搜索最经典的 bug。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 SIMULATED ANNEALING ============ -->
+<section id="sa">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / 模拟退火</div>
+      <h2>模拟退火：<span class="g">为什么允许走错路</span></h2>
+      <p class="sub">如果只往更好的方向走（爬山法），你会被困在局部最优。模拟退火的思路是：先当个「喝醉的人」在山上乱走（高温），越接近尾声越清醒（低温），最后停在山顶附近。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card v">
+        <h3>Metropolis 准则</h3>
+        <p>设当前状态 x、能量 E(x)，提出一个邻居 x′。令 ΔE = E(x′) − E(x)：</p>
+        <div class="mini-formula">接受 x′ 的概率 = min( 1 , e<sup>−ΔE / T</sup> )</div>
+        <p class="small">ΔE &lt; 0（更好）一定接受；ΔE &gt; 0（更差）以概率 e<sup>−ΔE/T</sup> 接受——<b>温度 T 越高，越可能接受变差的步子</b>。</p>
+        <p class="mono" style="font-size:12.5px;color:#cfe0f7;background:rgba(6,10,20,.5);padding:10px 12px;border-radius:8px;line-height:1.8">
+          T ← T₀<br>
+          while T &gt; T_end:<br>
+          &nbsp;&nbsp;x′ ← x 的某个邻居<br>
+          &nbsp;&nbsp;ΔE ← E(x′) − E(x)<br>
+          &nbsp;&nbsp;if ΔE ≤ 0 or rand() &lt; e<sup>−ΔE/T</sup>: x ← x′<br>
+          &nbsp;&nbsp;记录历史最优 x_best<br>
+          &nbsp;&nbsp;T ← α · T
+        </p>
+      </div>
+      <div class="card a">
+        <h3>三个超参数怎么影响结果</h3>
+        <p class="small"><b>初始温度 T₀</b>：应略高于典型的一步能量差 ΔE，否则一开始就困住。太大 → 前期纯属乱走、时间浪费；太小 → 退化成爬山法。</p>
+        <p class="small"><b>降温率 α</b>（0.9 ~ 0.99 常见）：越接近 1 降温越慢、搜索越充分但越慢；0.9 收敛更快，但仍需经历多步降温，并非「立刻凝固」。</p>
+        <p class="small"><b>邻域大小</b>：步子太大跳不出坑，太小挪不动。工程上常做<b>自适应</b>：前期大步、后期小步。</p>
+        <p class="small"><b>复杂度</b>：无多项式时间保证。理论上要保证收敛到全局最优，需要足够慢的降温调度（典型是对数降温 T(t)∝1/log(t) 且时间趋于无穷，以概率 1 收敛），实际几何降温只是近似，通常得到可行好解而非质量保证。典型应用：TSP 路径优化、排程、芯片布局、参数微调（离散/连续组合优化都可用，硬约束需靠修复、罚函数或只搜可行邻域处理）。</p>
+        <p class="small"><b>局限</b>：单条链本身是串行单点搜索，但可以并行跑多条独立链、并行回火（parallel tempering）或多起点重启；解的质量依赖初始解、随机数与降温调度。</p>
+      </div>
+    </div>
+
+    <!-- DEMO 4 -->
+    <div class="demo reveal" id="saDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 04 · 模拟退火动画：拖温度滑块，看小球如何跳出局部最优
+        <span class="tag">Simulated Annealing</span>
+      </div>
+      <div class="demo-body">
+        <div class="sa-wrap">
+          <div>
+            <div class="sa-box"><canvas id="saCanvas" width="900" height="380"></canvas></div>
+            <div class="controls" style="margin-top:12px">
+              <button class="btn-sm primary" id="saToggle">▶ 开始</button>
+              <button class="btn-sm" id="saStep">⏭ 单步</button>
+              <button class="btn-sm" id="saReset">↺ 重置</button>
+              <div class="range-line" style="max-width:320px">
+                <label style="font-size:12.5px;color:var(--muted)">初始温度 T₀</label>
+                <input type="range" id="saT0" min="1" max="40" value="12">
+                <output id="saT0Out">12</output>
+              </div>
+              <div class="range-line" style="max-width:320px">
+                <label style="font-size:12.5px;color:var(--muted)">降温率 α</label>
+                <input type="range" id="saAlpha" min="80" max="99" value="93">
+                <output id="saAlphaOut">0.93</output>
+              </div>
+            </div>
+          </div>
+          <div class="sa-side">
+            <div class="row"><span>当前状态 x</span><b id="saX">0.00</b></div>
+            <div class="row"><span>当前能量 E(x)</span><b id="saE">0.00</b></div>
+            <div class="row"><span>历史最优 E_best</span><b id="saBest">0.00</b></div>
+            <div class="row"><span>当前温度 T</span><b id="saT">12.0</b></div>
+            <div class="row"><span>迭代次数</span><b id="saIter">0</b></div>
+            <div class="row"><span>接受率（近 100 步）</span><b id="saAcc">—</b></div>
+            <div class="row"><span>跳出局部最优次数</span><b id="saEsc">0</b></div>
+            <p class="small" style="margin-top:12px">温度高时，向右的「上坡步」大概率被接受，小球能滚过山脊；温度低后几乎只走下坡，小球停在谷底。<b>所有数值均为教学示意。</b></p>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot">
+        <span>能量地形 E(x) 为<b>教学构造</b>：两个局部极小 + 一个全局极小</span>
+        <span>邻居：<b>x ← x + N(0, 0.55)</b></span>
+        <span>接受判据：<b>min(1, e^(−ΔE/T))</b></span>
+        <span>温度降到阈值自动停止，再点「开始」相当于<b>再加热</b></span>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>为什么要「退火」这个名字？</b>物理上把金属加热到高温再缓慢冷却，原子最终会落进能量最低的晶体结构。模拟退火把这个物理直觉搬到了解空间：<b>温度 = 接受坏解的概率</b>。所以「退火慢不慢」不是玄学，它直接决定了算法有没有机会跨过局部最优。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 GENETIC ALGORITHM ============ -->
+<section id="ga">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / 遗传算法</div>
+      <h2>遗传算法：<span class="g">让一群候选解繁殖出下一代</span></h2>
+      <p class="sub">如果模拟退火是一个人在山上乱走，遗传算法就是一支登山队：保留好的个体、让他们交配产生后代、偶尔随机变异。它把「多样性」当成宝贝——因为多样性没了，整个种群就卡死在局部最优里。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card v">
+        <h3>五个操作</h3>
+        <p class="small"><b>① 编码</b>：把解写成染色体（0/1 串、排列、实数向量）。TSP 通常用「城市编号的排列」，因为它天然满足「每个城市恰好去一次」这个约束。</p>
+        <p class="small"><b>② 适应度</b>：目标函数的归一化版本，<b>越大越好</b>（成本类问题一般取 <span class="mono">fitness = 1/(1+cost)</span> 或直接取负成本）。</p>
+        <p class="small"><b>③ 选择</b>：轮盘赌（按概率）或锦标赛（随机取 k 个挑最好的）。锦标赛更稳、更常用。</p>
+        <p class="small"><b>④ 交叉</b>：单点/两点/顺序交叉（OX），把两个父母的优良片段拼起来。</p>
+        <p class="small"><b>⑤ 变异</b>：随机翻转一位、交换两个基因、或小扰动。它是<b>唯一的「新血」来源</b>，概率太低会早熟，太高就退化成随机搜索。</p>
+      </div>
+      <div class="card a">
+        <h3>超参数与常见坑</h3>
+        <p class="small"><b>种群大小 N</b>：太小（&lt;10）容易早熟，太大则每代评估成本高、收益递减。经验值 20 ~ 100。</p>
+        <p class="small"><b>交叉率 pc</b>：0.6 ~ 0.9；<b>变异率 pm</b>：0.01 ~ 0.1（位数多时更小）。</p>
+        <p class="small"><b>精英保留</b>：每代直接保留最好的 1~2 个个体不参与繁殖，防止好解被交叉抹掉。</p>
+        <p class="small"><b>早熟收敛</b>：多样性坍缩，所有个体长得一样。常见对策： fitness sharing / crowding / speciation 等 niching 方法（按解之间的相似度或邻域维持多样性，不是按适应度分桶）、随机移民、变异率动态调整。</p>
+        <p class="small"><b>复杂度</b>：每代 O(N ×(评估 + 交叉/变异))；总评估次数 ≈ N × 代数。无最优性保证。</p>
+      </div>
+    </div>
+
+    <!-- DEMO 5 -->
+    <div class="demo reveal" id="gaDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 05 · 遗传算法演化：跑若干代，看最优适应度与种群多样性
+        <span class="tag">Genetic Algorithm</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <button class="btn-sm primary" id="gaRun">▶ 演化 1 代</button>
+          <button class="btn-sm" id="gaRun10">⏩ 演化 10 代</button>
+          <button class="btn-sm" id="gaReset">↺ 重置种群</button>
+          <label class="sw"><input type="checkbox" id="gaElite" checked> 精英保留</label>
+          <div class="range-line" style="max-width:300px">
+            <label style="font-size:12.5px;color:var(--muted)">种群规模 N</label>
+            <input type="range" id="gaPop" min="8" max="60" value="24">
+            <output id="gaPopOut">24</output>
+          </div>
+          <div class="range-line" style="max-width:300px">
+            <label style="font-size:12.5px;color:var(--muted)">变异率 pm</label>
+            <input type="range" id="gaMut" min="1" max="30" value="8">
+            <output id="gaMutOut">0.08</output>
+          </div>
+        </div>
+        <div class="ga-grid">
+          <div>
+            <div class="ga-chart"><svg id="gaChart" viewBox="0 0 520 220" preserveAspectRatio="none"></svg></div>
+            <div class="legend-inline" style="margin-top:8px">
+              <span><i style="background:var(--cyan)"></i>当代最优适应度</span>
+              <span><i style="background:var(--violet)"></i>当代平均适应度</span>
+              <span style="color:var(--dim)">纵轴：适应度（越高越好）</span>
+            </div>
+          </div>
+          <div>
+            <div class="lab-stats" id="gaStats"></div>
+            <div class="small" style="margin-top:10px">多样性（适应度离散度代理）= 当代适应度标准差归一化到 0~100；它只是代理指标，真实基因型多样性可看唯一基因型比例、平均汉明距离或基因熵</div>
+            <div class="dmeter"><i id="gaDivBar" style="width:0%"></i></div>
+            <div class="ga-rows" id="gaRows"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot">
+        <span>编码：<b>16 位二进制 → x ∈ [−6, 6]</b></span>
+        <span>适应度 = <b>−E(x)</b>（与上一节同一地形）</span>
+        <span>选择：<b>锦标赛（k=3）</b></span>
+        <span>交叉：<b>单点交叉 pc=0.85</b></span>
+        <span>数值为<b>教学示意</b></span>
+      </div>
+    </div>
+
+    <div class="callout violet">
+      <b>GA vs 模拟退火，怎么选？</b>SA 是<b>单点</b>搜索：省内存、容易加复杂约束、实现短；GA 是<b>种群</b>搜索：可并行（种群天然可分布式评估）、能利用多个局部最优区，但评估次数通常更多、调参更难。经验法则：<b>变量少、能并行、想要多次不同解</b> → GA；<b>解空间窄、约束多、要快</b> → SA。经验法则并非绝对，同样预算下 SA 也不必然输给 GA，不同问题差异很大，建议做小预算基准对比后再选。两者都能和局部搜索混合成「memetic 算法」（遗传 + 邻域搜索），这是实践里最常见也最有效的组合。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 APPLY ============ -->
+<section id="apply">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / 真实应用</div>
+      <h2>工业界实际在用什么？</h2>
+      <p class="sub">教科书里的算法和工业界的算法是一一对应的：很多「机器学习系统」里，搜索与优化承担的是<em>结构化决策</em>这一块，和神经网络是互补关系。</p>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <thead><tr><th>问题</th><th>业界算法</th><th>复杂度 / 特点</th><th>什么时候用它</th></tr></thead>
+        <tbody>
+          <tr><td><b>TSP / 路径规划</b></td><td>最近邻 + 2-opt / Or-opt、Lin–Kernighan、模拟退火、遗传算法、Concorde（精确）</td><td>2-opt 单个邻居可用 Δ 增量 O(1) 评估，全邻域扫描一轮 O(n²)；随机欧氏 TSP 上常观察到约 1.05~1.25 的经验差距，但<b>无常数理论近似比保证</b></td><td>几十到几千个点，秒级要求</td></tr>
+          <tr><td><b>排班 / 任务分配</b></td><td><b>匈牙利算法</b>（最优二分配，O(n³)）、指派问题、最小费用流</td><td>精确最优；大 n 时用拍卖算法（近似但更快）</td><td>「谁去做哪件事」的一一对应，成本可量化</td></tr>
+          <tr><td><b>机器人 / 游戏寻路</b></td><td><b>A*</b>（h 可采纳 → 最优）、Dijkstra（h=0）、D* Lite</td><td>A* 时间最坏 O(b^d)（b 分支因子、d 深度）、空间同量级；曼哈顿距离仅适用于四邻域单位代价网格；八邻域用 Chebyshev/octile；带权网格需 h ≤ 真实剩余代价（可采纳）</td><td>状态空间已知、代价可加、需要保证最优路径</td></tr>
+          <tr><td><b>序列生成（NLP 解码）</b></td><td><b>束搜索</b>（beam search，宽度 k）、贪心解码、top-k/top-p 采样</td><td>每步 O(k·V)；<b>不保证</b>全局最优（短句高分的联合概率未必最高）</td><td>翻译、摘要、对话——要快、要自然</td></tr>
+          <tr><td><b>超参数调优</b></td><td>随机搜索、<b>贝叶斯优化</b>（代理模型 + 采集函数）、Hyperband</td><td>贝叶斯优化通常几十~几百次评估就能超过上千次网格搜索</td><td>单次训练很贵（几小时）、维度 2~20</td></tr>
+          <tr><td><b>大规模组合优化</b></td><td>分支定界 / MILP 求解器（CBC、Gurobi、SCIP）</td><td>NP 难，但工业求解器用割平面 + 启发式 + 并行，分秒级出可行解并证明界</td><td>约束多、结构清晰、能接受「先给可行解再慢慢变优」</td></tr>
+          <tr><td><b>架构 / 算法设计</b></td><td>神经架构搜索（NAS）：进化、贝叶斯优化、强化学习</td><td>评估次数从数千降到数百</td><td>训练成本远大于搜索成本时</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- DEMO 6 -->
+    <div class="demo reveal" id="appDemo">
+      <div class="demo-head">
+        <div class="dots"><i></i><i></i><i></i></div>
+        DEMO 06 · 同一批城市：最近邻 vs 2-opt vs 精确最优
+        <span class="tag">Industrial heuristics</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <button class="btn-sm" id="apRand">🎲 换一批城市</button>
+          <div class="range-line" style="max-width:300px">
+            <label style="font-size:12.5px;color:var(--muted)">城市数 n</label>
+            <input type="range" id="apN" min="5" max="9" value="8">
+            <output id="apNOut">8</output>
+          </div>
+          <span class="muted" style="font-size:12px">精确最优固定起点穷举 (n−1)!（教学示意，仅限小 n；正反同路可再 ÷2）</span>
+        </div>
+        <div class="grid2" style="align-items:start">
+          <div class="sa-box"><canvas id="apCanvas" width="620" height="380"></canvas></div>
+          <div>
+            <div class="bars" id="apBars"></div>
+            <div class="lab-stats" id="apStats" style="margin-top:10px"></div>
+            <p class="small" style="margin-top:12px"><b>最近邻</b>：每次去最近的未访问城市，O(n²)，快但绕远。<b>2-opt</b>：不断尝试「剪断两条边、交叉重连」直到无法变短；单个邻居用边差 Δ 可 O(1) 评估，完整扫描所有 O(n²) 个邻居算一轮，最终只保证局部最优。<b>精确最优</b>：固定起点枚举 (n−1)! 条路线，n=9 已有 8!=40320 条（正反同路按无向再 /2）——这就是启发式存在的理由。</p>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot">
+        <span>距离：<b>欧氏距离</b>，固定起点，闭合回路</span>
+        <span>2-opt 最多迭代 <b>200 步</b></span>
+        <span>数值为<b>教学示意</b></span>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:18px;align-items:start">
+      <div class="card">
+        <h3>🧭 补全：A* 搜索与 BFS / DFS / UCS</h3>
+        <p class="small"><b>A*</b> 用优先队列维护 open 表（待扩展）与 closed 表（已扩展），按 <span class="mono">f(n)=g(n)+h(n)</span> 弹出节点。树搜索中 <b>h 可采纳</b>（不高估真实剩余代价）即可保证最优；图搜索中若要避免重复扩展并保证最优，通常要求 h <b>一致/单调</b>（三角不等式），或允许发现更优路径时重新打开 closed 节点。<b>加权 A*</b>（f=g+w·h, w&gt;1）更快但不再保证最优。h=0 时退化为 Dijkstra/UCS（按累计代价 g 扩展）；BFS 按层数/边数（单位代价）扩展，DFS 沿一条路走到底、空间省但不保证最短。<br>
+        <b>网格启发式</b>：曼哈顿距离只在四邻域、单位代价网格可采纳；八邻域移动用 Chebyshev 距离，若允许斜向且代价为 √2 用 octile 距离；带权网格必须保证 h ≤ 真实剩余代价，否则可能给出非最优路径。A* 完备性（有限图/正代价等条件下）与最坏时间/空间均为 O(b^d)。</p>
+      </div>
+      <div class="card v">
+        <h3>📉 补全：连续优化与 NP-hard / 伪多项式</h3>
+        <p class="small"><b>连续优化</b>（本页其余部分主要讲组合搜索）：对可微目标用梯度下降 <span class="mono">x←x−η∇f(x)</span>，学习率 η 太大振荡/发散、太小收敛慢；凸函数局部极小即全局极小，非凸函数有局部极小与鞍点（梯度为 0 但非极值），小批量 SGD 用噪声换速度与跳出能力。离散组合搜索的邻域/剪枝思想与连续优化是两套工具箱，但常在混合方法里一起用。<br>
+        <b>复杂度</b>：TSP、0/1 背包、排班等是 NP-hard，精确算法最坏指数时间；启发式一般不保证最优，近似算法才有近似比界。0/1 背包 DP 的 O(nC) 是<b>伪多项式</b>：C 以数值参与运行时间，容量很大时仍会爆炸，因此不是「输入长度的多项式时间」算法。硬约束在 SA/GA 中需显式处理：只生成可行邻域、越界修复（repair），或对违反约束加罚函数。</p>
+      </div>
+    </div>
+
+    <div class="callout blue">
+      <b>为什么「匈牙利算法」和「匈牙利语」没关系？</b>这里的匈牙利算法（Kuhn–Munkres）是 1955 年解决<b>指派问题</b>的组合算法：把 n 个工人和 n 个任务一一配对，使总代价最小，多项式时间 O(n³)。名字来自匈牙利数学家 Kőnig 的工作被冠以国名。别和「匈牙利语拼写检查」搞混了。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 COMPARE ============ -->
+<section id="compare">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / 与深度学习的对比</div>
+      <h2>什么时候用<b>经典搜索</b>，什么时候用<b>学习</b>？</h2>
+      <p class="sub">两者不是替代关系，而是「结构」和「数据」的关系：经典搜索擅长在<b>已知结构</b>的组合空间里做精确推理，深度学习擅长从<b>大量数据</b>里学出难以手写的映射。</p>
+    </div>
+
+    <div class="cmp-grid reveal">
+      <div class="cmp-card">
+        <span class="tagline">CLASSIC AI / SEARCH &amp; OPTIMIZATION</span>
+        <h4>经典搜索 &amp; 优化</h4>
+        <ul>
+          <li><b>输入</b>：结构（约束、图、规则）+ 少量或没有标注数据</li>
+          <li><b>输出</b>：一个<b>可解释</b>的决策方案，且通常能给出最优性保证或最优界</li>
+          <li><b>强项</b>：组合优化、精确计算、约束满足、需要保证/审计的场景</li>
+          <li><b>弱项</b>：规则要人写；状态空间一大就爆炸；对噪声/软信息处理弱</li>
+          <li><b>典型</b>：排班、路径、调度、约束布局、超参搜索</li>
+        </ul>
+      </div>
+      <div class="cmp-card">
+        <span class="tagline">DEEP LEARNING</span>
+        <h4>深度学习</h4>
+        <ul>
+          <li><b>输入</b>：大量数据 + 明确可微的损失函数</li>
+          <li><b>输出</b>：一个从数据中学到的函数/策略，通常<b>不可解释</b>、没有最优保证</li>
+          <li><b>强项</b>：感知、生成、分类、从数据中挖掘难以手写的规律</li>
+          <li><b>弱项</b>：需要数据与算力；不擅长精确满足硬约束；可能「差一点点」违反约束</li>
+          <li><b>典型</b>：视觉、语言、语音、推荐</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <thead><tr><th>维度</th><th>经典搜索 / 优化</th><th>深度学习</th><th>混合用法（工程上最常见）</th></tr></thead>
+        <tbody>
+          <tr><td><b>数据需求</b></td><td>几乎不需要数据</td><td>通常需要大量标注/自监督数据</td><td>用数据训练策略，用搜索做决策</td></tr>
+          <tr><td><b>最优性</b></td><td>精确算法有保证；部分启发式（如 2-opt 无常数界、A* 有可采纳条件）才有近似比/最优性条件，SA/GA 一般无质量界，通常给可行好解</td><td>无保证，只有训练损失</td><td>搜索给出可行解，学习给出排序/启发式</td></tr>
+          <tr><td><b>可解释性</b></td><td>高（能说出为什么这么排）</td><td>低</td><td>需要审计的场景用经典部分兜底</td></tr>
+          <tr><td><b>算力分布</b></td><td>CPU 友好，可并行（种群类）</td><td>GPU 友好</td><td>GPU 训模型、CPU 跑搜索/求解器</td></tr>
+          <tr><td><b>规模瓶颈</b></td><td>状态空间组合爆炸</td><td>数据/显存瓶颈</td><td>用学习近似难子问题，用搜索保证可行</td></tr>
+          <tr><td><b>典型落地</b></td><td>运筹排程、路由、调度、编译优化</td><td>识别、生成、翻译</td><td>神经组合优化、神经求解器、NAS、RL 里的动作搜索</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout violet">
+      <b>今天最常见的融合姿势：</b>
+      <b>①</b> <b>学习作启发式</b>：用神经网络预测下一跳的距离，喂给 A* 当 h（但若要求最优解，h 必须「可采纳」，即不高估真实代价）；
+      <b>②</b> <b>搜索作解码器</b>：beam search / MCTS / 采样，本质都是搜索；
+      <b>③</b> <b>学习作代理模型</b>：神经组合优化里用一个网络快速评估部分解，再用搜索优化；
+      <b>④</b> <b>经典算法做 baseline</b>：任何 ML 论文里，先跑一遍 Dijkstra / 贪心 / 线性回归，不许赢就别谈深度模型。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 CHEAT ============ -->
+<section id="cheat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 / 速查</div>
+      <h2>算法速查表 + <span class="g">十句话讲清楚</span></h2>
+      <p class="sub">写方案前先在这张表里对号入座：有没有最优性要求？规模多大？能不能接受近似？</p>
+    </div>
+
+    <div class="table-wrap reveal">
+      <table>
+        <thead><tr><th>算法</th><th>时间复杂度</th><th>最优性</th><th>适用条件</th><th>主要局限</th></tr></thead>
+        <tbody>
+          <tr><td><b>穷举 / 暴力</b></td><td>O(n!) / O(2ⁿ)</td><td class="good">绝对最优</td><td>n 很小（≤ 12 左右）</td><td>规模一大就爆炸</td></tr>
+          <tr><td><b>贪心</b></td><td>通常 O(n log n)</td><td>仅在满足贪心选择性质时最优</td><td>区间调度、生成树、非负权最短路、分数背包</td><td>一步走错无法补救</td></tr>
+          <tr><td><b>动态规划</b></td><td>背包 O(nC)（伪多项式）；TSP O(n²2ⁿ)</td><td class="good">状态可控时最优</td><td>最优子结构 + 重叠子问题</td><td>状态数指数增长；C 大时背包爆炸</td></tr>
+          <tr><td><b>回溯 + 剪枝</b></td><td>最坏 O(n!)，剪枝后常降数个量级</td><td class="good">最优</td><td>约束明确、需要可行性检查</td><td>上界估错会过度剪枝</td></tr>
+          <tr><td><b>分支限界 / MILP</b></td><td>最坏指数，实测常可解</td><td class="good">最优（跑到收敛时）</td><td>整数规划、组合排程</td><td>依赖 LP 松弛与界质量；界不乐观会误剪</td></tr>
+          <tr><td><b>A*</b></td><td>时间/空间最坏 O(b^d)（启发好时远小于）</td><td>树搜索 h 可采纳最优；图搜索需 h 一致/单调或允许重开</td><td>图搜索、寻路（h=0 退化为 Dijkstra/UCS）</td><td>h 不可采纳就只给近似；内存随展开节点增长</td></tr>
+          <tr><td><b>束搜索</b></td><td>O(k · 候选数 · 深度)</td><td>否</td><td>序列生成、逐步决策</td><td>宽度小易短视；无最优保证</td></tr>
+          <tr><td><b>模拟退火</b></td><td>无保证（与迭代次数成正比）</td><td>否（可带「历史最优」记录）</td><td>离散/连续组合优化；约束可用可行邻域、修复或罚函数处理</td><td>单链串行（可多链/并行回火/重启并行）、调参敏感</td></tr>
+          <tr><td><b>遗传算法</b></td><td>O(N × 代数 × 单次评估)</td><td>否</td><td>可并行、多峰、大规模黑盒</td><td>早熟收敛、评估次数多</td></tr>
+          <tr><td><b>贝叶斯优化</b></td><td>GP 全量拟合约 <span class="mono">O(N³)</span>（核矩阵构造 <span class="mono">O(N²d)</span>）；每新增一个点预测/采集约 <span class="mono">O(N²)</span>；内存 <span class="mono">O(N²)</span>（d 只影响核计算）</td><td>否</td><td>单次评估很贵、维度低（2~20）</td><td>高维不友好；需要选代理模型与采集函数；N 大时 GP 拟合与内存昂贵</td></tr>
+          <tr><td><b>匈牙利算法</b></td><td>O(n³)</td><td class="good">最优</td><td>二分配（人 ↔ 任务）</td><td>只解「一对一」结构</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cheat-grid reveal" style="margin-top:20px">
+      <div class="cheat-card">
+        <h3>📌 十句话讲清楚搜索与优化</h3>
+        <ol class="summary">
+          <li><b>建模先行</b>：没有「决策变量 + 目标函数 + 约束」，就没有算法，只有拍脑袋。</li>
+          <li><b>目标函数要可算</b>：算一次解有多贵，直接决定你能搜多少个解。</li>
+          <li><b>状态空间决定难度</b>：看到 n! 和 2ⁿ，就该考虑近似方法了。</li>
+          <li><b>贪心快但常常错</b>：只有满足「贪心选择性质」时才敢用。</li>
+          <li><b>动态规划状态可控时最优</b>：前提是「最优子结构 + 重叠子问题」且状态数不爆；0/1 背包 O(nC) 是伪多项式，C 大仍会爆炸。</li>
+          <li><b>回溯的本质是穷举 + 剪枝</b>：剪枝的收益通常比算法本身更决定性能。</li>
+          <li><b>分支限界靠「乐观界」砍树</b>：最大化上界估太小、最小化下界估太大，都会误砍好解。</li>
+          <li><b>模拟退火用温度换探索</b>：高温乱走躲局部最优，低温收敛保质量。</li>
+          <li><b>遗传算法靠多样性活着</b>：种群一单一，多样性一没就早熟。</li>
+          <li><b>工业界从不是「选一个算法」</b>：是精确解 + 启发式 + 求解器 + 时间预算一起上。</li>
+        </ol>
+      </div>
+      <div class="cheat-card">
+        <h3>🧭 决策速查：按你的约束选</h3>
+        <dl>
+          <dt>必须最优</dt><dd>小规模 → <code>DP / 分支定界</code>；路径 → <code>A*</code>；一对一分配 → <code>匈牙利算法</code></dd>
+          <dt>大规模 + 要快</dt><dd><code>贪心 + 局部搜索</code>、<code>束搜索</code>、<code>模拟退火 / 遗传算法</code></dd>
+          <dt>单次评估极贵</dt><dd><code>贝叶斯优化</code>（几十~几百次评估）</dd>
+          <dt>能并行、想多解</dt><dd><code>遗传算法 / 粒子群</code> + 局部搜索</dd>
+          <dt>要可解释</dt><dd><code>整数规划 / 约束求解</code>，别用黑盒模型</dd>
+          <dt>数据多、规律模糊</dt><dd>上深度学习，把经典算法当 baseline 或解码器</dd>
+          <dt>约束硬、要合规</dt><dd>经典求解器兜底，学习只负责打分/排序</dd>
+        </dl>
+        <div class="warnline"><b>常见误区：</b>「深度学习能做所有优化问题」——恰恰相反，<b>约束满足与精确组合优化</b>是学习方法的弱项，工业界大量使用求解器 + 学习的混合方案。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">09 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">6 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">搜索与优化 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过经典 AI」的读者制作。所有实例数据均为教学构造，不代表任何真实业务的性能；复杂度标注为教科书量级。</div>
+      <div class="srcs">
+        <span>📘 <a href="https://en.wikipedia.org/wiki/Combinatorial_optimization" target="_blank" rel="noopener">Wikipedia · Combinatorial optimization（组合优化总览）</a></span>
+        <span>🌡️ <a href="https://en.wikipedia.org/wiki/Simulated_annealing" target="_blank" rel="noopener">Wikipedia · Simulated annealing</a> · <a href="https://en.wikipedia.org/wiki/Genetic_algorithm" target="_blank" rel="noopener">Genetic algorithm</a></span>
+        <span>🔗 <a href="https://en.wikipedia.org/wiki/Hungarian_algorithm" target="_blank" rel="noopener">Hungarian algorithm</a> · <a href="https://en.wikipedia.org/wiki/A*_search_algorithm" target="_blank" rel="noopener">A* search</a> · <a href="https://en.wikipedia.org/wiki/Beam_search" target="_blank" rel="noopener">Beam search</a></span>
+        <span>📄 Pearl <a href="https://aaai.org/papers/ijcai-86-2-1210-1216/" target="_blank" rel="noopener">A Heuristic for the A* Search (1986)</a> · Snoek <a href="https://papers.nips.cc/paper/4522-practical-bayesian-optimization-of-machine-learning-algorithms" target="_blank" rel="noopener">Practical Bayesian Optimization of ML Algorithms (NeurIPS 2012)</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://www.cpsr.org/~shoosha/LS.pdf" target="_blank" rel="noopener">Algorithms by Dasgupta · Papadimitriou · Vazirani（算法导论式讲义）</a></div>
+      <div><a href="https://developers.google.com/optimization/fast" target="_blank" rel="noopener">Google OR-Tools · 求解器与元启发式</a></div>
+      <div><a href="https://pyomo.readthedocs.io/en/stable/" target="_blank" rel="noopener">Pyomo · 用 Python 建模整数规划</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* =====================================================================
+   公共：能量地形（模拟退火与遗传算法共用）
+   E(x) = 2.4 * ((x/2.8)^2 - 1)^2 - 0.30 * (x/2.8)
+   两侧各有一个局部极小（x≈-2.8 / x≈+2.8），中间 x=0 是一个高 2.4 的“山脊”，
+   全局极小在右侧的深井（教学构造）。
+   ===================================================================== */
+function energy(x) {
+  const u = x / 2.8, b = u * u - 1;
+  return 2.4 * b * b - 0.30 * u;
+}
+const X_MIN = -6, X_MAX = 6;
+function energyProfile(n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const x = X_MIN + (X_MAX - X_MIN) * i / n;
+    out.push({ x, e: energy(x) });
+  }
+  return out;
+}
+function globalMin() {
+  let bx = 0, be = Infinity;
+  for (let x = X_MIN; x <= X_MAX; x += 0.01) { const e = energy(x); if (e < be) { be = e; bx = x; } }
+  return { x: bx, e: be };
+}
+/* 高斯随机数（Box-Muller） */
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function fitCanvas(cv, lw, lh) {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = cv.clientWidth || lw;
+  const scale = cssW / lw;
+  const cssH = Math.round(lh * scale);
+  cv.style.height = cssH + "px";
+  cv.width = Math.round(cssW * dpr);
+  cv.height = Math.round(cssH * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.clearRect(0, 0, lw, lh);
+  return ctx;
+}
+function bar(container, rows, bestIdx) {
+  const max = Math.max(...rows.map(r => r.v), 1);
+  container.innerHTML = rows.map((r, i) => {
+    const h = Math.max(2, Math.round((r.v / max) * 175));
+    return `<div class="bcol ${i === bestIdx ? "max" : ""}">
+      <div class="bv">${r.v}</div>
+      <div class="bfill" style="height:${h}px"></div>
+      <div class="bl">${r.l}</div></div>`;
+  }).join("");
+}
+
+/* =====================================================================
+   DEMO 01 · 建模小编辑器（背包 / TSP）
+   ===================================================================== */
+(function modelDemo() {
+  const out = document.getElementById("mdOut");
+  const input = document.getElementById("mdInput");
+  const capRow = document.getElementById("mdCapRow");
+  const cap = document.getElementById("mdCap");
+  const capOut = document.getElementById("mdCapOut");
+  const hint = document.getElementById("mdHint");
+  if (!out || !input) return;
+
+  let mode = "knap";
+  const tabs = document.getElementById("mdTabs");
+
+  function randKnap() {
+    const lines = [];
+    for (let i = 0; i < 8; i++) {
+      const w = 1 + Math.floor(Math.random() * 9);
+      const v = 1 + Math.floor(Math.random() * 20);
+      lines.push(w + "," + v);
+    }
+    input.value = lines.join("\n");
+  }
+  function randTSP() {
+    const lines = [];
+    for (let i = 0; i < 6; i++) {
+      const x = Math.round(Math.random() * 100), y = Math.round(Math.random() * 100);
+      lines.push(x + "," + y);
+    }
+    input.value = lines.join("\n");
+  }
+
+  function parseKnap(text) {
+    const items = [];
+    text.split(/\n+/).forEach(line => {
+      const parts = line.trim().split(/[,\s]+/).filter(Boolean);
+      if (parts.length < 2) return;
+      const w = parseFloat(parts[0]), v = parseFloat(parts[1]);
+      if (!isFinite(w) || !isFinite(v) || w <= 0) return;
+      items.push({ w, v });
+    });
+    return items.slice(0, 14);
+  }
+  function parseTSP(text) {
+    const cs = [];
+    text.split(/\n+/).forEach(line => {
+      const parts = line.trim().split(/[,\s]+/).filter(Boolean);
+      if (parts.length < 2) return;
+      const x = parseFloat(parts[0]), y = parseFloat(parts[1]);
+      if (!isFinite(x) || !isFinite(y)) return;
+      cs.push({ x, y });
+    });
+    return cs.slice(0, 8);
+  }
+
+  function solveKnap(items, C) {
+    const n = items.length;
+    if (!n) return null;
+    const dp = Array.from({ length: n + 1 }, () => new Array(C + 1).fill(0));
+    const take = Array.from({ length: n + 1 }, () => new Array(C + 1).fill(false));
+    for (let i = 1; i <= n; i++) {
+      for (let c = 0; c <= C; c++) {
+        dp[i][c] = dp[i - 1][c];
+        const w = items[i - 1].w, v = items[i - 1].v;
+        if (c >= w && dp[i - 1][c - w] + v > dp[i][c]) {
+          dp[i][c] = dp[i - 1][c - w] + v;
+          take[i][c] = true;
+        }
+      }
+    }
+    const chosen = [];
+    let c = C;
+    for (let i = n; i >= 1; i--) {
+      if (take[i][c]) { chosen.push(i - 1); c -= items[i - 1].w; }
+    }
+    chosen.reverse();
+    return { best: dp[n][C], chosen };
+  }
+  function tspLen(cs, order) {
+    let s = 0;
+    for (let i = 0; i < order.length; i++) {
+      const a = cs[order[i]], b = cs[order[(i + 1) % order.length]];
+      s += Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    return s;
+  }
+  function solveTSP(cs) {
+    const n = cs.length;
+    if (n < 2) return null;
+    const rest = [];
+    for (let i = 1; i < n; i++) rest.push(i);
+    let best = Infinity, bestOrder = null, count = 0;
+    const perm = (arr, m) => {
+      if (m === arr.length) {
+        const order = [0, ...arr];
+        const len = tspLen(cs, order);
+        count++;
+        if (len < best) { best = len; bestOrder = order; }
+        return;
+      }
+      for (let i = m; i < arr.length; i++) {
+        [arr[m], arr[i]] = [arr[i], arr[m]];
+        perm(arr, m + 1);
+        [arr[m], arr[i]] = [arr[i], arr[m]];
+      }
+    };
+    perm(rest.slice(), 0);
+    return { best, bestOrder, count };
+  }
+
+  function render() {
+    capOut.textContent = cap.value;
+    if (mode === "knap") {
+      const items = parseKnap(input.value);
+      const C = +cap.value;
+      if (!items.length) { out.innerHTML = "题目为空或格式不对。<br>每行写成 <span class='mono'>重量,价值</span>，例如 <span class='mono'>3,7</span>。"; hint.textContent = ""; return; }
+      const r = solveKnap(items, C);
+      const space = Math.pow(2, items.length);
+      const obj = "max  Σ vᵢ　　s.t.　Σ wᵢ ≤ C = " + C;
+      out.innerHTML =
+        `<div class="obj-line">${obj}</div>
+         <div>最优目标值：<span class="big">${r.best}</span> <span class="muted" style="font-size:12px">（教学示意）</span></div>
+         <div class="sel">${items.map((it, i) => r.chosen.includes(i)
+            ? `<span>#${i + 1} (w=${it.w}, v=${it.v})</span>`
+            : `<span class="no">#${i + 1} (w=${it.w}, v=${it.v})</span>`).join("")}</div>
+         <hr>
+         <div>物品数 n = <b class="mono">${items.length}</b>，容量 C = <b class="mono">${C}</b></div>
+         <div>状态空间大小 = 2ⁿ = <b class="mono">${space.toLocaleString()}</b> 个候选解 <span class="muted" style="font-size:12px">（教学示意）</span></div>
+         <div>动态规划 DP 的状态数 = (n+1)×(C+1) = <b class="mono">${(items.length + 1) * (C + 1)}</b>，时间 O(nC)</div>
+         <div style="margin-top:8px;color:var(--dim)">结论：2ⁿ 爆炸时用 DP（O(nC)）替代穷举；n 再大就得靠启发式。</div>`;
+      hint.textContent = "已解析 " + items.length + " 件物品";
+    } else {
+      const cs = parseTSP(input.value);
+      if (cs.length < 3) { out.innerHTML = "至少需要 3 个城市，每行写成 <span class='mono'>x,y</span>。"; hint.textContent = ""; return; }
+      const r = solveTSP(cs);
+      const obj = "min  Σ d(πᵢ, πᵢ₊₁)　　s.t.　π 是 1.." + cs.length + " 的一个排列";
+      out.innerHTML =
+        `<div class="obj-line">${obj}</div>
+         <div>最短回路长度：<span class="big">${r.best.toFixed(2)}</span> <span class="muted" style="font-size:12px">（教学示意）</span></div>
+         <div class="sel">${r.bestOrder.map(i => `<span>城市${i + 1}</span>`).join("")}</div>
+         <hr>
+         <div>城市数 n = <b class="mono">${cs.length}</b>，状态空间大小 = (n−1)! = <b class="mono">${r.count.toLocaleString()}</b> 条路线 <span class="muted" style="font-size:12px">（教学示意）</span></div>
+         <div>Held–Karp DP 可以做到 O(n²2ⁿ) 时间 / O(n2ⁿ) 空间，但 n 大了一样扛不住。</div>
+         <div style="margin-top:8px;color:var(--dim)">结论：TSP 一旦 n 上两位数，就必须用最近邻 / 2-opt / 退火 / 遗传等启发式。</div>`;
+      hint.textContent = "已解析 " + cs.length + " 个城市";
+    }
+  }
+
+  if (tabs) tabs.addEventListener("click", e => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    mode = b.dataset.mode;
+    $$("#mdTabs .chip").forEach(c => c.classList.toggle("active", c === b));
+    capRow.style.display = mode === "knap" ? "flex" : "none";
+    document.getElementById("mdInputLabel").textContent = mode === "knap" ? "题目（每行一条：重量,价值）" : "题目（每行一个城市：x,y）";
+    render();
+  });
+  input.addEventListener("input", render);
+  cap.addEventListener("input", render);
+  const solve = document.getElementById("mdSolve");
+  if (solve) solve.addEventListener("click", render);
+  const rnd = document.getElementById("mdRand");
+  if (rnd) rnd.addEventListener("click", () => { (mode === "knap" ? randKnap : randTSP)(); render(); });
+
+  randKnap();
+  render();
+})();
+
+/* =====================================================================
+   DEMO 02 · 贪心 vs 穷举最优（背包）
+   ===================================================================== */
+(function greedyDemo() {
+  const barsEl = document.getElementById("gdBars");
+  const statsEl = document.getElementById("gdStats");
+  const tableEl = document.getElementById("gdTable");
+  const nIn = document.getElementById("gdN");
+  const cIn = document.getElementById("gdC");
+  if (!barsEl || !tableEl) return;
+
+  function genItems(n) {
+    const items = [];
+    for (let i = 0; i < n; i++) items.push({ w: 1 + Math.floor(Math.random() * 9), v: 1 + Math.floor(Math.random() * 25) });
+    return items;
+  }
+  function greedy(items, C, byRatio) {
+    const order = items.map((it, i) => i).sort((a, b) => byRatio
+      ? items[b].v / items[b].w - items[a].v / items[a].w
+      : items[b].v - items[a].v);
+    let val = 0, wt = 0; const picked = [];
+    for (const i of order) {
+      if (wt + items[i].w <= C) { wt += items[i].w; val += items[i].v; picked.push(i); }
+    }
+    return { val, wt, picked };
+  }
+  function dpSolve(items, C) {
+    const n = items.length;
+    const dp = Array.from({ length: n + 1 }, () => new Array(C + 1).fill(0));
+    for (let i = 1; i <= n; i++) {
+      for (let c = 0; c <= C; c++) {
+        dp[i][c] = dp[i - 1][c];
+        const w = items[i - 1].w, v = items[i - 1].v;
+        if (c >= w) dp[i][c] = Math.max(dp[i][c], dp[i - 1][c - w] + v);
+      }
+    }
+    return { best: dp[n][C], dp };
+  }
+  function render() {
+    const n = +nIn.value, C = +cIn.value;
+    document.getElementById("gdNOut").textContent = n;
+    document.getElementById("gdCOut").textContent = C;
+    const items = genItems(n);
+    const g1 = greedy(items, C, true);
+    const g2 = greedy(items, C, false);
+    const ex = dpSolve(items, C);
+    const rows = [
+      { l: "贪心·性价比", v: g1.val },
+      { l: "贪心·最大价值", v: g2.val },
+      { l: "穷举最优(DP)", v: ex.best }
+    ];
+    bar(barsEl, rows, 2);
+    const gap = ex.best > 0 ? ((ex.best - g1.val) / ex.best * 100) : 0;
+    statsEl.innerHTML =
+      `<div class="lab-stat">贪心(性价比) <b>${g1.val}</b></div>
+       <div class="lab-stat">贪心(最大价值) <b>${g2.val}</b></div>
+       <div class="lab-stat">穷举最优 <b>${ex.best}</b></div>
+       <div class="lab-stat">贪心差距 <b>${gap.toFixed(1)}%</b></div>
+       <div class="lab-stat">状态空间 2ⁿ <b>${Math.pow(2, n).toLocaleString()}</b></div>
+       <div class="lab-stat">DP 状态数 <b>${(n + 1) * (C + 1)}</b></div>`;
+    // DP 表
+    const dp = ex.dp;
+    let html = "";
+    html += `<span class="h">f[i][w]</span>`;
+    for (let c = 0; c <= C; c++) html += `<span class="h">${c}</span>`;
+    for (let i = 0; i <= n; i++) {
+      html += `<span class="rowh">i=${i}</span>`;
+      for (let c = 0; c <= C; c++) {
+        const cls = (i === n && c === C) ? "on" : "";
+        html += `<span class="${cls}">${dp[i][c]}</span>`;
+      }
+    }
+    tableEl.style.gridTemplateColumns = `44px repeat(${C + 1}, minmax(26px,1fr))`;
+    tableEl.innerHTML = html;
+  }
+  nIn.addEventListener("input", render);
+  cIn.addEventListener("input", render);
+  const rnd = document.getElementById("gdRand");
+  if (rnd) rnd.addEventListener("click", render);
+  render();
+})();
+
+/* =====================================================================
+   DEMO 03 · 回溯 + 分支限界（背包，搜索树可视化）
+   ===================================================================== */
+(function backtrackDemo() {
+  const scroll = document.getElementById("btScroll");
+  const statsEl = document.getElementById("btStats");
+  const nIn = document.getElementById("btN");
+  const cIn = document.getElementById("btC");
+  const pruneIn = document.getElementById("btPrune");
+  if (!scroll || !statsEl) return;
+
+  function genItems(n) {
+    const items = [];
+    for (let i = 0; i < n; i++) items.push({ w: 1 + Math.floor(Math.random() * 8), v: 1 + Math.floor(Math.random() * 18) });
+    items.sort((a, b) => b.v - a.v);
+    return items;
+  }
+
+  function build(items, C, usePrune) {
+    const n = items.length;
+    const suffix = new Array(n + 1).fill(0);
+    for (let i = n - 1; i >= 0; i--) suffix[i] = suffix[i + 1] + items[i].v;
+    let best = -1, bestSet = null, expanded = 0, pruned = 0, leaves = 0;
+    function rec(idx, val, wt, chosen) {
+      if (usePrune && val + suffix[idx] <= best) { pruned++; return { pruned: true, reason: "上界不足" }; }
+      expanded++;
+      const node = { idx, val, wt, children: [], leaf: false, best: false };
+      if (idx === n) {
+        node.leaf = true; leaves++;
+        if (val > best) { best = val; bestSet = chosen.slice(); node.best = true; }
+        return node;
+      }
+      const it = items[idx];
+      if (wt + it.w <= C) {
+        node.children.push(rec(idx + 1, val + it.v, wt + it.w, chosen.concat(idx)));
+      } else {
+        pruned++; node.children.push({ pruned: true, reason: "超重" });
+      }
+      node.children.push(rec(idx + 1, val, wt, chosen));
+      return node;
+    }
+    const root = rec(0, 0, 0, []);
+    return { root, best, bestSet, expanded, pruned, leaves, suffix };
+  }
+
+  function layout(node, depth, counter) {
+    if (!node || node.pruned) return null;
+    if (node.leaf) { const x = counter.n++; node.x = x; node.depth = depth; return x; }
+    const xs = [];
+    for (const c of node.children) {
+      const v = layout(c, depth + 1, counter);
+      if (v !== null) xs.push(v);
+    }
+    if (xs.length) node.x = (xs[0] + xs[xs.length - 1]) / 2;
+    else { node.x = counter.n++; }
+    node.depth = depth;
+    return node.x;
+  }
+
+  function render() {
+    const n = +nIn.value, C = +cIn.value;
+    document.getElementById("btNOut").textContent = n;
+    document.getElementById("btCOut").textContent = C;
+    const usePrune = pruneIn.checked;
+    const items = genItems(n);
+    const res = build(items, C, usePrune);
+    const counter = { n: 0 };
+    layout(res.root, 0, counter);
+    const LEAF = 15, LV = 30, PAD = 16;
+    const W = Math.max(360, counter.n * LEAF + PAD * 2);
+    const H = (n + 2) * LV + 24;
+    let edges = "", nodes = "";
+    (function walk(node, depth) {
+      if (!node) return;
+      if (node.pruned) return;
+      const cx = PAD + node.x * LEAF, cy = 20 + depth * LV;
+      for (const c of node.children) {
+        if (!c) continue;
+        if (c.pruned) {
+          const ex = cx, ey = cy + LV * 0.45;
+          edges += `<path class="bt-edge" d="M${cx} ${cy} L${ex} ${ey}" stroke="rgba(255,122,122,.5)" stroke-dasharray="3 3"/>`;
+          nodes += `<g><circle class="bt-node" cx="${ex}" cy="${ey}" r="4.5" fill="#ff7a7a" stroke="#ff7a7a"/>
+                    <path d="M${ex - 3} ${ey - 3} L${ex + 3} ${ey + 3} M${ex + 3} ${ey - 3} L${ex - 3} ${ey + 3}" stroke="#2a0d0d" stroke-width="1.4"/></g>`;
+          continue;
+        }
+        const dx = PAD + c.x * LEAF, dy = 20 + c.depth * LV;
+        edges += `<path class="bt-edge" d="M${cx} ${cy} L${dx} ${dy}" stroke="rgba(126,160,255,.28)"/>`;
+      }
+      nodes += `<circle class="bt-node" cx="${cx}" cy="${cy}" r="${node.leaf ? 4 : 5.5}" fill="${node.best ? "#4fe0a0" : (node.leaf ? "#8d9ab8" : "#45d7ff")}" stroke="${node.best ? "#4fe0a0" : "#0a0f1c"}"/>`;
+      for (const c of node.children) if (c && !c.pruned) walk(c, depth + 1);
+    })(res.root, 0);
+
+    scroll.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${edges}${nodes}</svg>`;
+    const rate = res.expanded + res.pruned > 0 ? (res.pruned / (res.expanded + res.pruned) * 100) : 0;
+    statsEl.innerHTML =
+      `<div class="lab-stat">展开节点 <b>${res.expanded}</b></div>
+       <div class="lab-stat">剪掉分支 <b>${res.pruned}</b></div>
+       <div class="lab-stat">剪枝率 <b>${rate.toFixed(1)}%</b></div>
+       <div class="lab-stat">叶子数 <b>${res.leaves}</b></div>
+       <div class="lab-stat">最优价值 <b>${res.best}</b></div>
+       <div class="lab-stat">价值上界 <b>${res.suffix[0]}</b></div>
+       <div class="lab-stat">选中物品 <b>${res.bestSet ? res.bestSet.map(i => "#" + (i + 1)).join(" ") : "—"}</b></div>
+       <div class="lab-stat">剪枝 <b>${usePrune ? "开" : "关"}</b></div>`;
+  }
+  nIn.addEventListener("input", render);
+  cIn.addEventListener("input", render);
+  pruneIn.addEventListener("change", render);
+  const rnd = document.getElementById("btRand");
+  if (rnd) rnd.addEventListener("click", render);
+  render();
+})();
+
+/* =====================================================================
+   DEMO 04 · 模拟退火动画
+   ===================================================================== */
+(function saDemo() {
+  const cv = document.getElementById("saCanvas");
+  const t0In = document.getElementById("saT0");
+  const alIn = document.getElementById("saAlpha");
+  if (!cv) return;
+
+  const prof = energyProfile(240);
+  const gmin = globalMin();
+  let x = -4.2, bestX = x, bestE = energy(x), T = 0, iter = 0, timer = null;
+  let acc = [], esc = 0, running = false;
+  const T_END = 0.05;
+
+  function draw() {
+    const ctx = fitCanvas(cv, 900, 380);
+    const L = 60, R = 880, TOP = 30, BOT = 330;
+    const es = prof.map(p => p.e);
+    const lo = Math.min(...es, gmin.e) - 0.4, hi = Math.max(...es) + 0.4;
+    const X = v => L + (v - X_MIN) / (X_MAX - X_MIN) * (R - L);
+    const Y = v => BOT - (v - lo) / (hi - lo) * (BOT - TOP);
+    // 网格
+    ctx.strokeStyle = "rgba(126,160,255,.12)"; ctx.lineWidth = 1;
+    for (let gx = X_MIN; gx <= X_MAX; gx += 1) {
+      ctx.beginPath(); ctx.moveTo(X(gx), TOP); ctx.lineTo(X(gx), BOT); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(126,160,255,.3)";
+    ctx.beginPath(); ctx.moveTo(L, BOT); ctx.lineTo(R, BOT); ctx.stroke();
+    // 曲线
+    ctx.beginPath();
+    prof.forEach((p, i) => { const px = X(p.x), py = Y(p.e); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.strokeStyle = "#9b8cff"; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.lineTo(X(X_MAX), BOT); ctx.lineTo(X(X_MIN), BOT); ctx.closePath();
+    ctx.fillStyle = "rgba(155,140,255,.10)"; ctx.fill();
+    // 山脊标记
+    const ridgeY = Y(energy(0));
+    ctx.strokeStyle = "rgba(255,190,92,.5)"; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(X(0), ridgeY); ctx.lineTo(X(0), BOT); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#ffbe5c"; ctx.font = "12px monospace"; ctx.fillText("山脊 E=" + energy(0).toFixed(2), X(0) + 6, ridgeY - 6);
+    // 局部极小
+    [[-2.8, "#4fe0a0"], [2.8, "#4fe0a0"]].forEach(([mx, col]) => {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(mx), Y(energy(mx)), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(201,220,240,.85)"; ctx.font = "11px monospace"; ctx.fillText("局部极小", X(mx) - 22, Y(energy(mx)) + 18);
+    });
+    // 全局极小
+    ctx.fillStyle = "#ff6fae"; ctx.beginPath(); ctx.arc(X(gmin.x), Y(gmin.e), 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ff6fae"; ctx.font = "11px monospace"; ctx.fillText("全局极小", X(gmin.x) - 24, Y(gmin.e) + 20);
+    // 当前球
+    ctx.fillStyle = "#45d7ff"; ctx.beginPath(); ctx.arc(X(x), Y(energy(x)), 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(69,215,255,.45)"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(X(x), Y(energy(x)), 8, 0, Math.PI * 2); ctx.stroke();
+    // 历史最优
+    ctx.fillStyle = "#4fe0a0"; ctx.beginPath(); ctx.arc(X(bestX), Y(bestE), 6, 0, Math.PI * 2); ctx.fill();
+    // 坐标轴文字
+    ctx.fillStyle = "rgba(200,215,240,.75)"; ctx.font = "12px monospace";
+    ctx.fillText("x = " + X_MIN, L - 14, BOT + 20);
+    ctx.fillText("x = " + X_MAX, R - 44, BOT + 20);
+    ctx.fillText("能量 E(x)（教学构造：两个局部极小 + 中间山脊）", L, TOP - 10);
+  }
+
+  function step() {
+    const T0 = +t0In.value, alpha = +alIn.value / 100;
+    if (iter === 0) T = T0;
+    const x2 = Math.max(X_MIN, Math.min(X_MAX, x + gauss() * 0.55));
+    const dE = energy(x2) - energy(x);
+    let accept = false;
+    if (dE <= 0) accept = true;
+    else accept = Math.random() < Math.exp(-dE / Math.max(T, 1e-6));
+    if (accept) {
+      const wasLeft = x < 0;
+      x = x2;
+      if (wasLeft && x >= 0) esc++;
+    }
+    acc.push(accept ? 1 : 0);
+    if (acc.length > 100) acc.shift();
+    const e = energy(x);
+    if (e < bestE) { bestE = e; bestX = x; }
+    T = Math.max(T_END, T * alpha);
+    iter++;
+    if (T <= T_END + 1e-9 && iter > 5) stop();
+    update();
+  }
+  function update() {
+    document.getElementById("saX").textContent = x.toFixed(2);
+    document.getElementById("saE").textContent = energy(x).toFixed(3);
+    document.getElementById("saBest").textContent = bestE.toFixed(3);
+    document.getElementById("saT").textContent = T.toFixed(3);
+    document.getElementById("saIter").textContent = iter;
+    document.getElementById("saAcc").textContent = acc.length ? (acc.reduce((a, b) => a + b, 0) / acc.length * 100).toFixed(0) + "%" : "—";
+    document.getElementById("saEsc").textContent = esc;
+    draw();
+  }
+  function start() {
+    if (timer) return;
+    if (T <= T_END + 1e-9) T = +t0In.value; // 再加热
+    running = true;
+    document.getElementById("saToggle").textContent = "⏸ 暂停";
+    timer = setInterval(step, 90);
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    running = false;
+    const btn = document.getElementById("saToggle");
+    if (btn) btn.textContent = "▶ 开始";
+    update();
+  }
+  function reset() {
+    stop();
+    x = -4.2; bestX = x; bestE = energy(x); iter = 0; acc = []; esc = 0;
+    T = +t0In.value;
+    update();
+  }
+  const tog = document.getElementById("saToggle");
+  if (tog) tog.addEventListener("click", () => { if (running) stop(); else start(); });
+  const sb = document.getElementById("saStep");
+  if (sb) sb.addEventListener("click", () => { stop(); step(); });
+  const rs = document.getElementById("saReset");
+  if (rs) rs.addEventListener("click", reset);
+  t0In.addEventListener("input", () => {
+    document.getElementById("saT0Out").textContent = t0In.value;
+    if (iter === 0) T = +t0In.value;
+  });
+  alIn.addEventListener("input", () => {
+    document.getElementById("saAlphaOut").textContent = (+alIn.value / 100).toFixed(2);
+  });
+  window.addEventListener("resize", draw);
+  reset();
+})();
+
+/* =====================================================================
+   DEMO 05 · 遗传算法演化
+   ===================================================================== */
+(function gaDemo() {
+  const chart = document.getElementById("gaChart");
+  const statsEl = document.getElementById("gaStats");
+  const rowsEl = document.getElementById("gaRows");
+  const popIn = document.getElementById("gaPop");
+  const mutIn = document.getElementById("gaMut");
+  const eliteIn = document.getElementById("gaElite");
+  if (!chart || !statsEl) return;
+
+  const BITS = 16;
+  const gmin = globalMin();
+  const FIT_MAX = -gmin.e;
+  let pop = [], history = [], gen = 0;
+
+  function randGenome() {
+    const g = [];
+    for (let i = 0; i < BITS; i++) g.push(Math.random() < 0.5 ? 0 : 1);
+    return g;
+  }
+  function toX(g) {
+    let v = 0;
+    for (let i = 0; i < BITS; i++) v = v * 2 + g[i];
+    return X_MIN + (v / (Math.pow(2, BITS) - 1)) * (X_MAX - X_MIN);
+  }
+  function fitness(g) { return -energy(toX(g)); }
+  function initPop(n) {
+    pop = [];
+    for (let i = 0; i < n; i++) pop.push(randGenome());
+    history = []; gen = 0;
+  }
+  function evalPop() {
+    return pop.map(g => ({ g, f: fitness(g) }));
+  }
+  function tournament(pool, k) {
+    let best = pool[Math.floor(Math.random() * pool.length)];
+    for (let i = 1; i < k; i++) {
+      const c = pool[Math.floor(Math.random() * pool.length)];
+      if (c.f > best.f) best = c;
+    }
+    return best.g;
+  }
+  function crossover(a, b) {
+    const p = 1 + Math.floor(Math.random() * (BITS - 1));
+    const child = a.slice(0, p).concat(b.slice(p));
+    return child;
+  }
+  function mutate(g, pm) {
+    const c = g.slice();
+    for (let i = 0; i < BITS; i++) if (Math.random() < pm) c[i] = c[i] ? 0 : 1;
+    return c;
+  }
+  function oneGen() {
+    const n = +popIn.value, pm = +mutIn.value / 100;
+    const pool = evalPop();
+    const sorted = pool.slice().sort((a, b) => b.f - a.f);
+    const best = sorted[0], avg = pool.reduce((s, p) => s + p.f, 0) / pool.length;
+    const mean = avg;
+    const sd = Math.sqrt(pool.reduce((s, p) => s + (p.f - mean) * (p.f - mean), 0) / pool.length);
+    const span = 31; // 适应度大致跨度
+    const div = Math.max(0, Math.min(100, sd / span * 100));
+    history.push({ gen, best: best.f, avg, div, bx: toX(best.g) });
+    gen++;
+    const next = [];
+    if (eliteIn.checked) next.push(sorted[0].g.slice());
+    while (next.length < n) {
+      const p1 = tournament(pool, 3), p2 = tournament(pool, 3);
+      let child = Math.random() < 0.85 ? crossover(p1, p2) : p1.slice();
+      child = mutate(child, pm);
+      next.push(child);
+    }
+    pop = next;
+  }
+  function drawChart() {
+    const W = 520, H = 220, L = 46, R = 508, Tp = 14, B = 190;
+    let svg = "";
+    const data = history;
+    let lo = -1, hi = 1;
+    if (data.length) {
+      lo = Math.min(...data.map(d => Math.min(d.best, d.avg)));
+      hi = Math.max(...data.map(d => Math.max(d.best, d.avg)));
+      const pad = Math.max(0.2, (hi - lo) * 0.15);
+      lo -= pad; hi += pad;
+    }
+    const X = i => data.length <= 1 ? L : L + i / (data.length - 1) * (R - L);
+    const Y = v => B - (v - lo) / (hi - lo) * (B - Tp);
+    // 网格
+    svg += `<g stroke="rgba(126,160,255,.12)">`;
+    for (let k = 0; k <= 4; k++) {
+      const y = Tp + k * (B - Tp) / 4;
+      svg += `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}"/>`;
+    }
+    svg += `</g>`;
+    svg += `<text x="6" y="${Tp + 10}" fill="rgba(200,215,240,.7)" font-size="10" font-family="monospace">${hi.toFixed(1)}</text>`;
+    svg += `<text x="6" y="${B}" fill="rgba(200,215,240,.7)" font-size="10" font-family="monospace">${lo.toFixed(1)}</text>`;
+    svg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="rgba(126,160,255,.3)"/>`;
+    // 全局最优参考线
+    const gy = Y(FIT_MAX);
+    if (gy > Tp && gy < B) {
+      svg += `<line x1="${L}" y1="${gy}" x2="${R}" y2="${gy}" stroke="rgba(255,111,174,.55)" stroke-dasharray="4 4"/>`;
+      svg += `<text x="${R - 96}" y="${gy - 5}" fill="#ff6fae" font-size="10" font-family="monospace">理论最优 ${FIT_MAX.toFixed(2)}</text>`;
+    }
+    if (data.length > 1) {
+      const bp = data.map((d, i) => `${X(i).toFixed(1)},${Y(d.best).toFixed(1)}`).join(" ");
+      const ap = data.map((d, i) => `${X(i).toFixed(1)},${Y(d.avg).toFixed(1)}`).join(" ");
+      svg += `<polyline points="${ap}" fill="none" stroke="#9b8cff" stroke-width="1.6"/>`;
+      svg += `<polyline points="${bp}" fill="none" stroke="#45d7ff" stroke-width="2"/>`;
+      data.forEach((d, i) => { svg += `<circle cx="${X(i).toFixed(1)}" cy="${Y(d.best).toFixed(1)}" r="2.4" fill="#45d7ff"/>`; });
+    }
+    svg += `<text x="${L}" y="${B + 18}" fill="rgba(200,215,240,.7)" font-size="10" font-family="monospace">第 0 代</text>`;
+    svg += `<text x="${R - 60}" y="${B + 18}" fill="rgba(200,215,240,.7)" font-size="10" font-family="monospace">第 ${Math.max(0, data.length - 1)} 代</text>`;
+    chart.innerHTML = svg;
+  }
+  function update() {
+    const pool = evalPop();
+    const best = pool.reduce((a, b) => (b.f > a.f ? b : a));
+    const avg = pool.reduce((s, p) => s + p.f, 0) / pool.length;
+    const mean = avg;
+    const sd = Math.sqrt(pool.reduce((s, p) => s + (p.f - mean) * (p.f - mean), 0) / pool.length);
+    const div = Math.max(0, Math.min(100, sd / 31 * 100));
+    document.getElementById("gaPopOut").textContent = popIn.value;
+    document.getElementById("gaMutOut").textContent = (+mutIn.value / 100).toFixed(2);
+    statsEl.innerHTML =
+      `<div class="lab-stat">代数 <b>${gen}</b></div>
+       <div class="lab-stat">种群规模 <b>${popIn.value}</b></div>
+       <div class="lab-stat">当代最优 <b>${best.f.toFixed(3)}</b></div>
+       <div class="lab-stat">当代平均 <b>${avg.toFixed(3)}</b></div>
+       <div class="lab-stat">理论最优 <b>${FIT_MAX.toFixed(3)}</b></div>
+       <div class="lab-stat">最优个体 x <b>${toX(best.g).toFixed(2)}</b></div>
+       <div class="lab-stat">评估次数 <b>${gen * popIn.value}</b></div>`;
+    document.getElementById("gaDivBar").style.width = div.toFixed(0) + "%";
+    let rows = `<div class="gr h"><span>代</span><span>最优</span><span>平均</span><span>多样性</span></div>`;
+    history.slice(-40).reverse().forEach(d => {
+      rows += `<div class="gr"><span>${d.gen}</span><b>${d.best.toFixed(3)}</b><span>${d.avg.toFixed(3)}</span><span>${d.div.toFixed(1)}</span></div>`;
+    });
+    rowsEl.innerHTML = rows;
+    drawChart();
+  }
+  popIn.addEventListener("input", () => { initPop(+popIn.value); update(); });
+  mutIn.addEventListener("input", update);
+  eliteIn.addEventListener("change", update);
+  const run = document.getElementById("gaRun");
+  if (run) run.addEventListener("click", () => { oneGen(); update(); });
+  const run10 = document.getElementById("gaRun10");
+  if (run10) run10.addEventListener("click", () => { for (let i = 0; i < 10; i++) oneGen(); update(); });
+  const rst = document.getElementById("gaReset");
+  if (rst) rst.addEventListener("click", () => { initPop(+popIn.value); update(); });
+  initPop(+popIn.value);
+  update();
+})();
+
+/* =====================================================================
+   DEMO 06 · 最近邻 vs 2-opt vs 精确最优（TSP）
+   ===================================================================== */
+(function appDemo() {
+  const cv = document.getElementById("apCanvas");
+  const barsEl = document.getElementById("apBars");
+  const statsEl = document.getElementById("apStats");
+  const nIn = document.getElementById("apN");
+  if (!cv || !barsEl) return;
+
+  let cities = [], nn = [], two = [], best = [];
+  function genCities(n) {
+    cities = [];
+    for (let i = 0; i < n; i++) cities.push({ x: Math.random(), y: Math.random() });
+  }
+  function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function len(order) {
+    let s = 0;
+    for (let i = 0; i < order.length; i++) s += d(cities[order[i]], cities[order[(i + 1) % order.length]]);
+    return s;
+  }
+  function nearestNeighbor() {
+    const n = cities.length, used = new Array(n).fill(false), order = [0];
+    used[0] = true;
+    for (let k = 1; k < n; k++) {
+      const cur = order[order.length - 1];
+      let bi = -1, bd = Infinity;
+      for (let j = 0; j < n; j++) if (!used[j] && d(cities[cur], cities[j]) < bd) { bd = d(cities[cur], cities[j]); bi = j; }
+      used[bi] = true; order.push(bi);
+    }
+    return order;
+  }
+  function twoOpt(order) {
+    const n = order.length, o = order.slice();
+    let improved = true, iters = 0;
+    while (improved && iters < 200) {
+      improved = false; iters++;
+      for (let i = 0; i < n - 1; i++) {
+        for (let k = i + 1; k < n; k++) {
+          const cand = o.slice(0, i + 1).concat(o.slice(i + 1, k + 1).reverse(), o.slice(k + 1));
+          if (len(cand) < len(o) - 1e-9) { o.splice(0, n, ...cand); improved = true; }
+        }
+      }
+    }
+    return o;
+  }
+  function exact() {
+    const n = cities.length, rest = [];
+    for (let i = 1; i < n; i++) rest.push(i);
+    let bl = Infinity, bo = null;
+    const perm = (arr, m) => {
+      if (m === arr.length) {
+        const o = [0, ...arr], l = len(o);
+        if (l < bl) { bl = l; bo = o; }
+        return;
+      }
+      for (let i = m; i < arr.length; i++) {
+        [arr[m], arr[i]] = [arr[i], arr[m]];
+        perm(arr, m + 1);
+        [arr[m], arr[i]] = [arr[i], arr[m]];
+      }
+    };
+    perm(rest, 0);
+    return { l: bl, o: bo };
+  }
+  function draw() {
+    const ctx = fitCanvas(cv, 620, 380);
+    const L = 26, R = 594, Tp = 26, B = 354;
+    const X = p => L + p.x * (R - L), Y = p => B - p.y * (B - Tp);
+    ctx.strokeStyle = "rgba(126,160,255,.12)"; ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const x = L + i * (R - L) / 5, y = B - i * (B - Tp) / 5;
+      ctx.beginPath(); ctx.moveTo(x, Tp); ctx.lineTo(x, B); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+    }
+    // 精确最优（虚线）
+    if (best.length) {
+      ctx.setLineDash([5, 5]); ctx.strokeStyle = "rgba(255,111,174,.75)"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      best.forEach((ci, i) => { const p = cities[ci]; i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)); });
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // 2-opt
+    if (two.length) {
+      ctx.strokeStyle = "rgba(69,215,255,.95)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      two.forEach((ci, i) => { const p = cities[ci]; i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)); });
+      ctx.closePath(); ctx.stroke();
+    }
+    // 最近邻（点线）
+    if (nn.length) {
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = "rgba(155,140,255,.6)"; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      nn.forEach((ci, i) => { const p = cities[ci]; i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)); });
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    }
+    cities.forEach((p, i) => {
+      ctx.fillStyle = "#ffbe5c"; ctx.beginPath(); ctx.arc(X(p), Y(p), 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e9eefb"; ctx.font = "12px monospace"; ctx.fillText(String(i + 1), X(p) + 9, Y(p) - 7);
+    });
+    ctx.fillStyle = "rgba(200,215,240,.8)"; ctx.font = "12px monospace";
+    ctx.fillText("青实线=2-opt　紫点线=最近邻　粉虚线=精确最优", L, 16);
+  }
+  function render() {
+    const n = +nIn.value;
+    document.getElementById("apNOut").textContent = n;
+    genCities(n);
+    nn = nearestNeighbor();
+    two = twoOpt(nn.slice());
+    const ex = exact();
+    best = ex.o;
+    const lnn = len(nn), l2 = len(two);
+    bar(barsEl, [
+      { l: "最近邻", v: +lnn.toFixed(2) },
+      { l: "2-opt", v: +l2.toFixed(2) },
+      { l: "精确最优", v: +ex.l.toFixed(2) }
+    ], 2);
+    statsEl.innerHTML =
+      `<div class="lab-stat">最近邻 <b>${lnn.toFixed(2)}</b></div>
+       <div class="lab-stat">2-opt <b>${l2.toFixed(2)}</b></div>
+       <div class="lab-stat">精确最优 <b>${ex.l.toFixed(2)}</b></div>
+       <div class="lab-stat">2-opt 超出 <b>${((l2 / ex.l - 1) * 100).toFixed(1)}%</b></div>
+       <div class="lab-stat">最近邻超出 <b>${((lnn / ex.l - 1) * 100).toFixed(1)}%</b></div>
+       <div class="lab-stat">枚举路线数 <b>${Math.round(fact(n - 1)).toLocaleString()}</b></div>`;
+    draw();
+  }
+  function fact(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+  nIn.addEventListener("input", render);
+  const rnd = document.getElementById("apRand");
+  if (rnd) rnd.addEventListener("click", render);
+  window.addEventListener("resize", draw);
+  render();
+})();
+
+/* =====================================================================
+   自测 quiz
+   ===================================================================== */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "关于「局部最优」和「全局最优」，下列说法正确的是？",
+      opts: ["局部最优一定是全局最优，因为它是当前最好的", "全局最优一定是唯一的解", "局部最优在自己的邻域内无法再改进，但它可能离全局最优还很远", "两者只在使用启发式算法时才有区别，精确算法里不存在局部最优"],
+      a: 2,
+      exp: "局部最优只保证「邻域内没人更好」，不保证全局最好。爬山法、纯贪心就很容易停在局部最优上；模拟退火、遗传算法存在的意义正是为了跳出去。" },
+    { q: "0/1 背包用「按性价比排序」的贪心常常得不到最优解；换成动态规划则在容量/状态可控时能得到最优解。最准确的解释是？",
+      opts: ["贪心无法处理整数解", "贪心不具备「贪心选择性质」——最优解未必包含性价比最高的物品；而 DP 枚举「取或不取」并复用子问题结果，因此能保证最优", "DP 内部也用了贪心", "两者的复杂度完全一样，只是实现不同"],
+      a: 1,
+      exp: "贪心成立需要「总存在一个最优解包含当前贪心选择」这个性质。0/1 背包不满足（分数背包才满足）。DP 的代价是状态数：背包 O(nC)，TSP 的 Held–Karp 是 O(n²2ⁿ)，规模一大就会爆。" },
+    { q: "在回溯搜索中，「分支限界剪枝」的正确做法是？",
+      opts: ["用当前最优解替换所有新解", "随机放弃一部分分支以加速", "算一个乐观界（对最大化问题取上界），若该界不超过当前最优解，就砍掉整棵子树", "把搜索树的深度固定成 n 层"],
+      a: 2,
+      exp: "分支限界靠「乐观界」提前否定子树：最大化问题上界必须 ≥ 子树真实最优（上界估太小会误砍好解）；最小化问题下界必须 ≤ 子树真实最优（下界估太大也会误砍好解）。这叫作过度剪枝，是精确搜索最经典的 bug。" },
+    { q: "模拟退火中，温度 T 的核心作用是？",
+      opts: ["决定每次移动的步长大小", "决定接受「变差解」的概率：温度高时更容易跳出局部最优，低温时趋于保守收敛", "决定初始解从哪来", "只影响画面的显示，不影响算法行为"],
+      a: 1,
+      exp: "接受变差解的概率是 exp(−ΔE/T)。T₀ 要略高于典型 ΔE，降温率 α 决定搜索充分度与时间（0.9 收敛快但仍需多步；理论收敛需对数降温且时间趋于无穷，以概率 1 收敛）；温度降到底就停止。实际中它不保证最优，通常给可行好解。" },
+    { q: "遗传算法运行中，种群多样性过早消失（所有个体长得几乎一样）会导致？",
+      opts: ["收敛更快且结果一定更好", "早熟收敛：算法被困在当前局部最优附近，很难再产生新类型的解", "交叉操作会失效", "变异率会自动升高以弥补"],
+      a: 1,
+      exp: "多样性是 GA 的生命线。常用对策：fitness sharing / crowding / speciation 等 niching 方法（基于相似度/邻域维持多样性，不是按适应度分桶）、随机移民、动态调整变异率，以及保留部分非精英个体。" },
+    { q: "下列场景中，更适合使用经典搜索/优化方法，而不是深度学习的是？",
+      opts: ["从百万张图片里做物体分类", "为 100 名护士分配 20 个班次：成本可量化、约束必须全部满足、且要求最优", "从海量对话里学习语义表示", "根据一句话生成一段视频"],
+      a: 1,
+      exp: "硬约束 + 可量化成本 + 需要最优性和可解释性的组合分配问题，正是经典算法（匈牙利算法、MILP 分支定界、指派问题）的主场；深度学习擅长从数据中学映射，不擅长保证约束与最优。工业界常见做法是两者混合：学习负责打分/排序，搜索负责决策。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QC = ["q"].join(""), OC = ["op", "t"].join("");
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QC}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OC}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！搜索与优化的骨架你已经拿下了。" : score >= 4 ? "不错！把答错的那几题回对应章节再读一遍。" : "别急，回到前面章节再读一遍。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

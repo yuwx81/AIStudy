@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的决策树图解：大白话讲清特征、标签、分裂、信息熵、基尼指数、信息增益、连续特征阈值、过拟合与剪枝，带 5 个可交互演示。">
+<title>一连串 if/else 就能做决策 · 大白话图解决策树</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+  /* ================= decision-tree.html extras ================= */
+  .dt-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  .dt-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .dt-panel{font-size:12px;font-family:var(--mono);letter-spacing:.6px;color:var(--cyan);
+    display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .dt-panel::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,rgba(69,215,255,.45),transparent)}
+  .dt-tree-wrap{border:1px solid var(--line);border-radius:14px;background:rgba(4,8,16,.55);padding:10px;overflow-x:auto}
+  .dt-tree-wrap svg{width:100%;height:auto;display:block;min-width:560px}
+  .dt-node{cursor:pointer}
+  .dt-node rect{fill:rgba(14,22,40,.95);stroke:rgba(126,160,255,.35);stroke-width:1.2}
+  .dt-node:hover rect{stroke:var(--cyan)}
+  .dt-node.sel rect{stroke:var(--amber);stroke-width:2;fill:rgba(255,190,92,.12)}
+  .dt-node.leaf rect{fill:rgba(9,15,28,.95);stroke:rgba(79,224,160,.45)}
+  .dt-node text{font-family:var(--mono);font-size:10.5px;fill:#dce8fb;text-anchor:middle}
+  .dt-node .sub{font-size:9.5px;fill:#8fa0c0}
+  .dt-edge{stroke:rgba(126,160,255,.3);stroke-width:1.1;fill:none}
+  .dt-edge-label{font-family:var(--mono);font-size:9px;fill:#8fa0c0;text-anchor:middle}
+  .dt-rules{display:grid;gap:7px;max-height:340px;overflow:auto;padding-right:4px}
+  .dt-rule{border:1px solid var(--line);border-left:2px solid var(--violet);border-radius:9px;
+    padding:8px 11px;background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);cursor:pointer;transition:.18s}
+  .dt-rule:hover{border-color:var(--line2);color:var(--text)}
+  .dt-rule.on{border-left-color:var(--cyan);background:rgba(69,215,255,.08);color:#dce8fb}
+  .dt-rule b{color:var(--amber);font-weight:600}
+  .codeblock{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.72);
+    padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--mono);font-size:12px;line-height:1.75;color:#cfe0f7}
+  .codeblock .cm{color:#6f7f9e}
+  .codeblock .kw{color:var(--violet)}
+  .codeblock .fn{color:var(--cyan)}
+  .codeblock .st{color:var(--amber)}
+  .kvlist{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:7px 14px}
+  .kvlist dt{font-size:12.5px;color:var(--cyan);font-weight:600}
+  .kvlist dd{margin:0;font-size:12.8px;color:var(--muted);line-height:1.65}
+  .purity{display:grid;gap:7px;margin-top:10px}
+  .purity-row{display:grid;grid-template-columns:74px 1fr 52px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .purity-bar{height:11px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+  .purity-bar i{display:block;height:100%;border-radius:99px;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+  .purity-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .purity-row.lo .purity-bar i{background:linear-gradient(90deg,var(--green),#a6f5d4)}
+  .purity-row.hi .purity-bar i{background:linear-gradient(90deg,var(--pink),var(--amber))}
+  .imp-row{display:grid;grid-template-columns:86px 1fr 46px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin:6px 0}
+  .imp-bar{height:12px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+  .imp-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s}
+  .imp-row .iv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .dt-note{font-size:12px;color:var(--dim);line-height:1.7;margin-top:10px}
+  .dt-note b{color:var(--amber)}
+  @media(max-width:980px){.dt-grid,.dt-grid3{grid-template-columns:1fr}}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>决策树 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#grow">怎么长</a>
+      <a href="#criteria">分裂准则</a>
+      <a href="#cont">连续特征</a>
+      <a href="#overfit">过拟合</a>
+      <a href="#treeviz">读树</a>
+      <a href="#sklearn">sklearn</a>
+      <a href="#cheat">速查</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 一串 if/else 就是全部秘密</div>
+        <h1><span class="g">A Tree of<br>Simple Questions</span></h1>
+        <p class="hero-cn">一连串 if / else 就能做决策 —— <em>问对问题，答案自己就出来了</em></p>
+        <p class="lead">决策树（Decision Tree）是最好懂的机器学习模型：它不背公式，只做一件事——<b>找出一个能把样本分得最"干净"的问题，然后递归地问下去</b>。这一页把它的每个零件拆开：树怎么长、信息增益/熵/基尼在比什么、连续特征为什么只试 n−1 个阈值、深度怎么把模型逼进过拟合，以及怎么把一棵树读成一句人话。</p>
+        <div class="btn-row">
+          <a class="btn" href="#grow">从「手动种一棵树」开始玩 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#overfit">直接看训练涨验证跌</a>
+        </div>
+        <div class="hero-meta">
+          <span>🌳 <b>决策树 / CART / if-else</b></span>
+          <span>📐 熵 · 基尼 · 信息增益</span>
+          <span>✂️ 预剪枝 · 代价复杂度后剪枝</span>
+          <span>⏱️ 约 20 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <circle class="ring" cx="210" cy="60" r="40"/>
+          <circle class="ring" cx="95" cy="200" r="40"/>
+          <circle class="ring" cx="325" cy="200" r="40"/>
+          <circle class="ring" cx="60" cy="320" r="30"/>
+          <circle class="ring" cx="150" cy="320" r="30"/>
+          <path class="arc a1" d="M210 100 C210 140 140 140 95 160"/>
+          <path class="arc a2" d="M210 100 C210 140 280 140 325 160"/>
+          <path class="arc a3" d="M95 240 C95 270 80 280 60 292"/>
+          <circle cx="210" cy="60" r="13" class="node glow" stroke="#ffbe5c"/>
+          <circle cx="95" cy="200" r="11" class="node" stroke="#45d7ff"/>
+          <circle cx="325" cy="200" r="11" class="node" stroke="#45d7ff"/>
+          <circle cx="60" cy="320" r="9" class="node" stroke="#ff6fae"/>
+          <circle cx="150" cy="320" r="9" class="node" stroke="#ff6fae"/>
+          <text x="210" y="30" text-anchor="middle">特征 ≤ 4.75?</text>
+          <text x="95" y="176" text-anchor="middle">特征 ≤ 2.0?</text>
+          <text x="325" y="176" text-anchor="middle">特征 ≤ 7.5?</text>
+          <text x="60" y="300" text-anchor="middle">类别 0</text>
+          <text x="150" y="300" text-anchor="middle">类别 1</text>
+          <text x="210" y="355" text-anchor="middle" style="font-size:10px">每问对一次，样本就更纯一点</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>O(1)</b><span>模型的全部知识：一串 if / else</span></div>
+      <div class="stat"><b>O(n²·d·log n)</b><span>CART 训练的最坏时间复杂度</span></div>
+      <div class="stat"><b>O(depth)</b><span>预测一次要走的步数</span></div>
+      <div class="stat"><b>n−1</b><span>连续特征候选阈值数 = 不同取值个数 − 1</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「决策树全景」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>决策树的完整流程是：<b>把样本按特征切成两半 → 在两半里各切两半 → 一直切到每一片足够纯 → 每个叶子用其中的多数类做预测</b>。整棵树的每个内部节点都对应一句「特征 f 是否 ≤ 阈值 t」。</p>
+        <p>这一路要回答三个问题：<b>① 每一刀切在哪？</b>（枚举所有特征 × 所有候选阈值，选纯度增益最大的） <b>② 用什么衡量"纯"？</b>（熵 / 基尼 / 错分率） <b>③ 长过头了怎么办？</b>（预剪枝限深度、后剪枝按代价复杂度合并叶子）。</p>
+        <div class="contrib">
+          <span><b>① 切点</b>决定了树的形状，连续特征只试相邻取值的中点</span>
+          <span><b>② 准则</b>熵与基尼几乎等价，错分率不稳定但最便宜</span>
+          <span><b>③ 剪枝</b>用一点点训练集准确率，换回真实的泛化能力</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这 10 个词认清</span></h2>
+      <p class="sub">决策树说白了就是「一连串 if / else」。这一节每个概念只记一个类比就够，读不懂随时回来查。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>特征 Feature：用来做判断的「问题」</h3>
+        <p>模型用来做判断的输入列，比如「身高」「年龄」「颜色」。<span class="say">特征就是你要问出口的那个问题</span>。一棵树的每个内部节点，都在问其中一个特征。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>标签 Label：你想预测的「答案」</h3>
+        <p>每个样本的正确答案，比如「猫 / 狗」「是否违约」。训练就是把一堆（特征 → 标签）对子喂给模型，让它学会从问题推到答案。<span class="say">特征是题，标签是答案</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>分裂 Split：把一群样本分成两拨</h3>
+        <p>一个节点问一句「特征 ≤ 阈值？」，样本于是被分成「是」和「否」两拨。<span class="say">分裂就是一次 if / else</span>。CART 的每个内部节点都是二叉；ID3 / C4.5 则支持按类别多路分裂。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>叶节点 Leaf：不再问了，直接给答案</h3>
+        <p>树的末端，不再分裂，直接输出一个类别（分类树）或一个数值（回归树）。<span class="say">叶节点是「结论」</span>。整个模型最终就是「走到哪个叶节点就输出什么」。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>信息熵 Entropy：一堆样本有多「乱」</h3>
+        <p>衡量一个节点里标签有多混杂。纯度最高（全一类）熵为 0；二分类最乱（一半一半）熵为 1，K 类均匀分布时最大值为 log₂K（以 log₂ 为底）。<span class="say">熵 = 混乱程度</span>，公式：H(S) = −Σ pᵢ·log₂pᵢ。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>基尼指数 Gini：另一种「乱」的度量</h3>
+        <p>CART 的默认分裂准则，比熵更「便宜」也更常用。Gini(S) = 1 − Σpᵢ²，二分类时等于 2p(1−p)，最大值 0.5；K 类均匀分布时最大值 1−1/K。<span class="say">熵和基尼是一对兄弟，衡量同一件事，公式不同</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>信息增益 IG：分裂让混乱下降了多少</h3>
+        <p>IG(S, A) = H(S) − Σ (|Sᵥ|/|S|)·H(Sᵥ)。<span class="say">父节点的熵减掉子节点加权熵 = 这一刀赚到的「纯度红利」</span>。贪心算法就挑 IG 最大的那一刀。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>过拟合 Overfitting：把训练集背下来了</h3>
+        <p>树一直长、一直长，把训练样本的噪声也当成规律记住，结果训练集往往接近/达到 100%（在没有相同特征却标签冲突等情况下）、新数据反而变差。<span class="say">死记硬背 vs 举一反三</span>。判据：训练误差降、验证误差升。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>剪枝 Pruning：把多余的枝丫剪掉</h3>
+        <p>主动限制树的大小（预剪枝：max_depth / min_samples_leaf）或事后合并叶子（后剪枝：ccp_alpha）。<span class="say">剪枝 = 主动放弃一点训练集准确率，换泛化能力</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>可解释性：最大的卖点</h3>
+        <p>整棵树可以直接翻译成人话：「如果 年龄 ≤ 30 且 收入 &gt; 5 万，则判为 A」。<span class="say">这是决策树至今仍被大量使用的原因</span>——银行、风控、医生都要问「为什么」。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话定位：</b>决策树是「<b>把特征空间切成一块块矩形区域</b>」的模型。每个叶节点覆盖训练样本的一个轴对齐矩形区域，落在同一区域的样本被赋予同一个预测值。这也解释了它的两大软肋：边界只能是台阶状的（不光滑），而且对特征轴的微小旋转极其敏感。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 GROW ============ -->
+<section id="grow">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / HOW A TREE GROWS</div>
+      <h2>一棵树怎么长：<span class="g">递归地找「最好的问法」</span></h2>
+      <p class="sub">树的生长就是一个递归函数：<b>在当前这堆样本里，枚举所有特征 × 所有候选阈值，挑一个让纯度提升最大的问法，把节点劈成两半，然后对两半各自再来一遍</b>。下面你可以手动出刀，也可以让算法自己长。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span>交互演示 · 手动生长决策树<span class="tag">教学示意</span></div>
+      <div class="demo-body">
+        <div class="dt-grid">
+          <div>
+            <div class="dt-panel-title">① 手动出刀（选一个叶节点 → 选问法 → 切）</div>
+            <div class="chip-row" style="margin:10px 0 6px">
+              <span style="font-size:12px;color:var(--dim);align-self:center">用哪个特征问：</span>
+              <button class="chip active" id="dtGrowF0">特征 A（横坐标 x）</button>
+              <button class="chip" id="dtGrowF1">特征 B（纵坐标 y）</button>
+            </div>
+            <div class="range-line">
+              <span>阈值 ≤</span>
+              <input type="range" id="dtGrowThr" min="0" max="10" step="0.1" value="5">
+              <output id="dtGrowThrOut">5.0</output>
+            </div>
+            <div class="chip-row" style="margin:10px 0 6px">
+              <button class="btn-sm" id="dtGrowManual">在选中的叶节点上切一刀</button>
+              <button class="btn-sm primary" id="dtGrowAuto">让算法自己长（贪心）</button>
+              <button class="btn-sm" id="dtGrowReset">↺ 重来</button>
+            </div>
+            <div class="readout" id="dtGrowInfo" style="margin-top:12px">点击左侧树上的某个<b style="color:var(--amber)">叶节点</b>，然后选一个特征和阈值出刀。</div>
+            <div class="dt-panel-title" style="margin-top:16px">② 这一刀值不值？</div>
+            <div class="readout" id="dtGrowBest" style="margin-top:8px">—</div>
+          </div>
+          <div>
+            <div class="dt-panel-title">树的形状</div>
+            <div class="dt-tree-wrap"><svg id="dtGrowTree" viewBox="0 0 620 400" preserveAspectRatio="xMidYMin meet"></svg></div>
+            <div class="dt-panel-title" style="margin-top:14px">样本被切成了什么样子（颜色 = 落在哪个叶节点）</div>
+            <div class="lr-chart" style="margin-top:8px"><canvas id="dtGrowScatter" width="620" height="300"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><span>数据：<b>14 个二维样本（教学构造）</b></span><span>准则：<b>基尼指数（Gini）</b></span><span id="dtGrowSteps">步数 0</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>🔁 递归到底长什么样</h3>
+        <p class="small">伪代码（这就是全部秘密）：</p>
+        <pre class="codeblock">grow(node, depth):
+  if node 全是同一类 or depth 到顶:
+      return 叶子
+  best = argmax over (特征 f, 阈值 t) of 纯度增益
+  node.left  = grow(左半边, depth+1)
+  node.right = grow(右半边, depth+1)
+  return node</pre>
+        <p class="small" style="margin-top:10px">注意 <b>argmax</b>：每一刀都是<b>贪心</b>的——只看当前这一步赚多少，不考虑「这一刀会不会挡住后面更好的刀」。这既是它快的原因，也是它可能长出奇怪树的原因。</p>
+      </div>
+      <div class="card">
+        <h3>📐 复杂度（记住量级就行）</h3>
+        <dl class="kvlist">
+          <dt>训练时间</dt><dd>CART 最坏 O(n²·d·log n)：每个节点都要在 d 个特征 × n 个候选阈值上试一遍，递归深度最坏 n。</dd>
+          <dt>预测时间</dt><dd>O(depth)，也就是「走几步 if / else」，非常快。</dd>
+          <dt>空间</dt><dd>树本身 O(节点数) ≤ 2n−1；内存占用小。</dd>
+          <dt>实践</dt><dd>通常远好于最坏界；scikit-learn 一次拟合几百毫秒到几秒。</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="callout pink reveal">
+      <b>别忘了：</b>决策树不需要标准化——对单个特征做任何<b>单调变换</b>（换单位、取对数、z-score）都不改变样本排序，也不改变候选切分对应的两组样本与分裂增益，因此理想情况下树结构不变。注意浮点精度、分箱/直方图实现或人为设定阈值时，数值处理仍可能带来细微差异。树真正需要的是特征工程（例如构造有意义的交互/类别编码），而不是量纲缩放。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 CRITERIA ============ -->
+<section id="criteria">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / SPLITTING CRITERIA</div>
+      <h2>分裂准则：<span class="g">信息增益 / 熵 / 基尼到底在比什么</span></h2>
+      <p class="sub">三种准则都在回答同一道题：「这一刀劈下去，节点变得有多纯？」——只是「纯」的定义不同。下面用同一组数据、同一个根节点，把三种算法各自的最优一刀算出来给你看。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span>交互演示 · 三种准则各挑一刀<span class="tag">教学示意</span></div>
+      <div class="demo-body">
+        <div class="dt-grid3" id="dtCritCards"></div>
+        <div class="callout blue" id="dtCritVerdict" style="margin-top:18px">—</div>
+      </div>
+      <div class="demo-foot"><span>根节点 <b>14 个样本，7 正 7 负</b></span><span>条形长度 = 不纯度（越长越乱）</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>📐 三个公式（记住形状就够）</h3>
+        <div class="mini-formula">H(S) = − Σᵢ pᵢ · log₂ pᵢ</div>
+        <div class="mini-formula">Gini(S) = 1 − Σᵢ pᵢ² &nbsp;=&nbsp; 2p(1−p)（二分类）</div>
+        <div class="mini-formula">Error(S) = 1 − maxᵢ pᵢ</div>
+        <div class="mini-formula">IG(S, A) = Imp(S) − Σᵥ (|Sᵥ|/|S|) · Imp(Sᵥ)</div>
+        <p class="small" style="margin-top:10px">最后一行是统一写法：<b>任何准则都套这个模板</b>——父节点的不纯度，减去子节点按样本比例加权后的不纯度。</p>
+      </div>
+      <div class="card">
+        <h3>🧭 谁是谁的亲戚</h3>
+        <dl class="kvlist">
+          <dt>ID3（Quinlan, 1986）</dt><dd>用熵 + 信息增益分裂，支持多路分支；缺点是偏爱「分支多」的划分，且原生处理连续特征与缺失值能力弱。后来 C4.5 改用<b>增益率</b> Gain Ratio 修正，并支持连续特征与缺失值。</dd>
+          <dt>C4.5（Quinlan, 1993）</dt><dd>信息增益率 + 多路分裂；连续特征按阈值二分；缺失值可带权分配到子节点（按已知值分支比例）或填补后继续；常用悲观剪枝。</dd>
+          <dt>CART（Breiman et al., 1984）</dt><dd>始终<b>二叉</b>分裂，默认分类用<b>基尼</b>，也支持回归（MSE/MAE 下降）；缺失值可用代理分裂（surrogate splits）或简单填补处理；用代价复杂度后剪枝。scikit-learn 的 <span class="mono">DecisionTreeClassifier/Regressor</span> 是 CART 实现，不原生支持缺失值，需先填补。</dd>
+          <dt>熵 vs 基尼</dt><dd>二分类时二者是严格的单调变换，通常选出同一刀；多分类时不一定严格单调，但结果通常很接近。基尼计算更便宜（省 log），所以是 CART 默认选择。</dd>
+          <dt>错分率准则</dt><dd>计算最省，但它对概率变化<b>不敏感、不稳定</b>——只要分布动一点点，最优阈值就可能跳到别处，实战中不推荐。</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px;align-items:start">
+      <div class="card">
+        <h3>📈 回归树：把「投票」换成「平均」</h3>
+        <p class="small">分类树用熵/基尼；回归树的目标是连续值：CART 常用<b>平方误差（MSE）下降</b>选分裂，预测用叶子内 y 的<b>均值</b>；若用 MAE（绝对误差）下降，叶子预测用<b>中位数</b>，对离群点更稳健。分裂增益 = 父节点 MSE − 左右子节点按样本比例加权的 MSE。</p>
+        <p class="small">回归树同样输出阶梯状分段常数函数，不能外推到训练数据范围之外；树的深度/叶节点最小样本数决定平滑程度。</p>
+      </div>
+      <div class="card v">
+        <h3>🕳️ 缺失值怎么处理？</h3>
+        <p class="small"><b>ID3</b> 原生支持较弱；<b>C4.5</b> 可先忽略缺失样本计算增益（乘上已知值样本比例），预测时按各子节点样本占比带权把缺失样本分到多个分支；<b>CART</b> 可用代理分裂（surrogate splits，用其他特征模仿主分裂）或直接做缺失填补/指示变量。工程中最常见的是中位数/众数、模型填补，再配合缺失指示特征；scikit-learn 的 CART 需要先处理缺失值。</p>
+      </div>
+    </div>
+
+    <div class="callout reveal">
+      <b>一个反直觉的事实：</b>「纯度提升最大」不等于「预测最准」。贪心只看当前节点的局部收益，它会切出「局部最纯」的树，而不是「全局最优」的树。想要全局最优的树是 NP 难的，决策树用贪心换来了 O(n² d log n) 的速度。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 CONTINUOUS ============ -->
+<section id="cont">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / CONTINUOUS FEATURES</div>
+      <h2>连续特征怎么切：<span class="g">在相邻不同取值的区间里试刀</span></h2>
+      <p class="sub">类别特征只有几个取值，枚举一遍就完了；连续特征有无穷多个候选阈值。诀窍是：只要阈值落在两个相邻不同取值之间，分出的左右两组样本就完全一样，因此<b>区间内任意阈值都等价</b>；取中点只是最常用的代表候选。不同取值有 m 个时只需试 m−1 个候选。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span>交互演示 · 拖动阈值看分割结果与增益曲线<span class="tag">教学示意</span></div>
+      <div class="demo-body">
+        <div class="dt-grid">
+          <div>
+            <div class="chip-row" style="margin-bottom:10px">
+              <span style="font-size:12px;color:var(--dim);align-self:center">切哪个特征：</span>
+              <button class="chip active" id="dtContF0">特征 A（x）</button>
+              <button class="chip" id="dtContF1">特征 B（y）</button>
+            </div>
+            <div class="range-line">
+              <span>阈值 t</span>
+              <input type="range" id="dtContThr" min="0" max="10" step="0.05" value="5">
+              <output id="dtContThrOut">5.00</output>
+            </div>
+            <div class="numbox" style="grid-template-columns:repeat(2,1fr)">
+              <div class="nb"><span>左半边样本</span><b id="dtContLeft">—</b></div>
+              <div class="nb"><span>右半边样本</span><b id="dtContRight">—</b></div>
+              <div class="nb hi"><span>基尼增益</span><b id="dtContGain">—</b></div>
+              <div class="nb hi"><span>信息增益(熵)</span><b id="dtContIG">—</b></div>
+            </div>
+            <div class="readout" id="dtContNote" style="margin-top:12px">拖动阈值滑块。</div>
+          </div>
+          <div>
+            <div class="dt-panel-title">切完之后的数据分布</div>
+            <div class="lr-chart" style="margin-top:8px"><canvas id="dtContScatter" width="620" height="300"></canvas></div>
+            <div class="dt-panel-title" style="margin-top:14px">阈值扫描：增益曲线（★ 是全局最优阈值）</div>
+            <div class="lr-chart" style="margin-top:8px"><canvas id="dtContCurve" width="620" height="220"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><span>候选阈值个数 = <b>不同取值个数 − 1</b></span><span id="dtContBest">最优阈值 —</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>🧮 为什么只试相邻区间就够了</h3>
+        <p class="small">设某个特征有 m 个<b>不同</b>取值，排序后为 x₁ &lt; x₂ &lt; … &lt; xₘ。任意阈值 t 落在 (xᵢ, xᵢ₊₁) 区间内时，分出来的左右两组样本<b>完全一样</b>，所以纯度增益也一样。因此区间内任意阈值都等价，取中点 (xᵢ+xᵢ₊₁)/2 只是方便的代表候选；m 个不同取值对应 m−1 个候选阈值。</p>
+        <p class="small" style="margin-top:8px">实现时通常先对特征排序，再线性扫一遍——这也是 CART 训练的主要开销所在。</p>
+      </div>
+      <div class="card">
+        <h3>⚠️ 连续特征的三个坑</h3>
+        <dl class="kvlist">
+          <dt>尺度不敏感（单调变换）</dt><dd>「收入以元」还是「以万元」只是单调缩放，样本排序不变、切分点和增益也不变，理想情况下树结构相同；浮点精度、分箱/直方图实现可能带来细微差别。</dd>
+          <dt>切点过多</dt><dd>连续特征天然比类别特征更容易过拟合：n 个样本能造出 n−1 个切点，深度一深就记住噪声。</dd>
+          <dt>分箱 vs 原值</dt><dd>把连续值分箱（如年龄 → 青年/中年/老年）能减少切点、牺牲一点信息；GBDT 类模型则常直接用原值排序切分。</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 OVERFIT ============ -->
+<section id="overfit">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / OVERFITTING &amp; PRUNING</div>
+      <h2>过拟合与剪枝：<span class="g">训练涨、验证跌的那一刻</span></h2>
+      <p class="sub">树会一直长到「每个叶节点纯得不能再纯」，在没有相同特征却标签冲突等特殊情况下，训练准确率可以冲到 100%——但那些叶子记住的可能是噪声。下面用一份<b>带噪声</b>的数据（真实圆形边界 + 20% 随机翻转的标签）现场演示这个过程。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span>交互演示 · 深度滑块 + 剪枝开关<span class="tag">教学示意</span></div>
+      <div class="demo-body">
+        <div class="dt-grid">
+          <div>
+            <div class="range-line">
+              <span>树的最大深度</span>
+              <input type="range" id="dtOvDepth" min="1" max="12" step="1" value="12">
+              <output id="dtOvDepthOut">12</output>
+            </div>
+            <div class="chip-row" style="margin:12px 0 6px">
+              <button class="btn-sm" id="dtOvPrune">✂ 打开剪枝（最弱链 / 代价复杂度）</button>
+            </div>
+            <div class="range-line" id="dtOvAlphaLine" style="display:none">
+              <span>剪枝强度 λ</span>
+              <input type="range" id="dtOvAlpha" min="0" max="0.03" step="0.0005" value="0.008">
+              <output id="dtOvAlphaOut">0.0080</output>
+            </div>
+            <div class="numbox" style="grid-template-columns:repeat(2,1fr);margin-top:12px">
+              <div class="nb hi"><span>训练准确率</span><b id="dtOvTrain">—</b></div>
+              <div class="nb hi"><span>验证准确率</span><b id="dtOvVal">—</b></div>
+              <div class="nb"><span>叶子数</span><b id="dtOvLeaves">—</b></div>
+              <div class="nb"><span>节点数</span><b id="dtOvNodes">—</b></div>
+            </div>
+            <div class="readout" id="dtOvVerdict" style="margin-top:12px">—</div>
+          </div>
+          <div>
+            <div class="dt-panel-title">深度 → 训练 / 验证准确率</div>
+            <div class="lr-chart" style="margin-top:8px"><canvas id="dtOvChart" width="620" height="330"></canvas></div>
+            <div class="legend-inline"><span><i style="background:var(--cyan)"></i>训练准确率</span><span><i style="background:var(--amber)"></i>验证准确率</span><span><i style="background:var(--pink)"></i>当前深度</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><span>训练集 <b>120 样本（含 20% 标签噪声）</b></span><span>验证集 <b>120 样本（干净标签）</b></span><span>准则 <b>Gini</b></span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>✂ 两种剪枝，两种时机</h3>
+        <dl class="kvlist">
+          <dt>预剪枝（早停）</dt><dd>长树的时候就不许长了：<span class="mono">max_depth</span>、<span class="mono">min_samples_leaf</span>、<span class="mono">min_samples_split</span>、<span class="mono">min_impurity_decrease</span>。省时间，但有时切早了。</dd>
+          <dt>后剪枝（事后收缩）</dt><dd>先长满，再用<b>代价复杂度剪枝</b>把没赚够本的枝丫剪掉：子树风险 <span class="mono">R_α(T) = R(T) + α|T|</span>，其中 R(T) 是按样本比例加权的误差/风险（不是不纯度本身），|T| 是叶子数；内部节点 t 的有效 <span class="mono">α(t) = [R(t) − R(T_t)] / (|T_t| − 1)</span>，α 小于阈值 λ 的节点被合并成叶子。scikit-learn 的参数名是 <span class="mono">ccp_alpha</span>，其内部按不纯度（而非误分类率）实现。</dd>
+          <dt>本演示的实现</dt><dd>用「最弱链」迭代：每次找出 α 最小的节点剪掉，直到所有 α 都大于 λ。演示中的 R 统一按<b>训练集样本比例加权的误分类风险</b>计算（与 sklearn 默认 ccp_alpha 按不纯度的数值口径不同，剪枝顺序可能略有差异）。</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>🚦 怎么判断「刚好」</h3>
+        <p class="small">看<b>训练与验证曲线的间距</b>：</p>
+        <ul class="small" style="color:var(--muted);line-height:1.8;padding-left:20px">
+          <li>两条线都低 → <b>欠拟合</b>：树太小 / 特征不够，再长一点。</li>
+          <li>两条线都高、贴合 → <b>刚刚好</b>：这就是你要的深度。</li>
+          <li>训练高、验证低、间距越拉越大 → <b>过拟合</b>：该剪了。</li>
+        </ul>
+        <p class="small" style="margin-top:10px">在完整数据集上，选<b>验证准确率最高</b>的那一档，然后回头用同样的超参在<b>完整数据</b>上重训一次——这是标准做法（不要拿测试集调参）。</p>
+      </div>
+    </div>
+
+    <div class="callout pink reveal">
+      <b>注意这个演示里的一个细节：</b>验证曲线不是单调的，它会先升后降。这就是「泛化误差的 U 形曲线」。选深度的标准永远是<b>验证集表现</b>，而不是「训练集 100% 就收工」。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 TREEVIZ ============ -->
+<section id="treeviz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / READING A TREE</div>
+      <h2>树的可视化与解读：<span class="g">图和规则文本是对同一棵树的两种说法</span></h2>
+      <p class="sub">左边是树图，右边是从同一棵树自动导出的 if / else 规则。点任意一个节点，两边会同步高亮，同时告诉你这个节点里有多少样本、类别怎么分布。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span>交互演示 · 树图 ⇄ 规则文本联动<span class="tag">教学示意</span></div>
+      <div class="demo-body">
+        <div class="dt-grid">
+          <div>
+            <div class="dt-panel-title">树图（点击节点查看细节）</div>
+            <div class="dt-tree-wrap"><svg id="dtTvTree" viewBox="0 0 620 420" preserveAspectRatio="xMidYMin meet"></svg></div>
+          </div>
+          <div>
+            <div class="dt-panel-title">自动导出的规则</div>
+            <div class="dt-rules" id="dtTvRules"></div>
+            <div class="readout" id="dtTvInfo" style="margin-top:14px">点击树上的任意节点。</div>
+            <div class="dt-panel-title" style="margin-top:16px">特征重要度（基尼重要度）</div>
+            <div id="dtTvImp" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><span>树来源：<b>同一份 14 样本数据，Gini，最大深度 3</b></span><span>重要度 = 该特征带来的<b>加权总不纯度下降</b></span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>🧾 怎么把树读成人话</h3>
+        <p class="small">从根节点往下走，把每条边上的条件用「且」连接，到达叶节点时的类别就是预测值。一条路径 = 一条规则。</p>
+        <p class="small" style="margin-top:8px">右边的规则文本是从<b>同一棵树结构自动生成</b>的，不是手写的——所以它永远和图一致。真实项目里 <span class="mono">sklearn.tree.export_text()</span> 和 <span class="mono">export_graphviz()</span> 干的就是这件事。</p>
+      </div>
+      <div class="card">
+        <h3>⚖️ 重要度的坑</h3>
+        <p class="small">基尼重要度 = 该特征在所有分裂中带来的<b>加权不纯度下降之和</b>。它有两个已知问题：</p>
+        <ul class="small" style="color:var(--muted);line-height:1.8;padding-left:20px">
+          <li><b>偏向高基数特征</b>：可切点多的特征天然更容易「赚」到重要度；连续特征会被系统性高估。</li>
+          <li><b>不看方向不看形状</b>：它只告诉你「这个特征被用了」，不告诉你「越大越可能买」这类关系。</li>
+        </ul>
+        <p class="small" style="margin-top:10px">补救办法：换用<b>排列重要度（permutation importance）</b>（打乱该列看准确率掉多少），或用<b>SHAP</b>看每个样本层面的贡献。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 SKLEARN ============ -->
+<section id="sklearn">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / IN ONE MINUTE</div>
+      <h2>一分钟 sklearn 用法：<span class="g">三行拟合 + 一张参数表</span></h2>
+      <p class="sub">决策树在 scikit-learn 里就是 <span class="mono">DecisionTreeClassifier</span>，接口和所有 sklearn 模型一致：<span class="mono">fit → predict → score</span>。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card">
+        <h3>🧑‍💻 三行代码</h3>
+        <pre class="codeblock">from sklearn.tree import DecisionTreeClassifier, export_text
+
+clf = DecisionTreeClassifier(
+    criterion="gini",     # 'gini' | 'entropy' | 'log_loss'
+    max_depth=4,          # 预剪枝：最大深度
+    min_samples_leaf=5,   # 预剪枝：叶子最少样本数
+    ccp_alpha=0.01,       # 后剪枝：代价复杂度
+    random_state=0
+)
+clf.fit(X_train, y_train)
+
+print(clf.score(X_test, y_test))          # 准确率
+print(export_text(clf, feature_names=cols))  # 打印成 if/else 规则
+clf.feature_importances_                  # 每个特征的重要度</pre>
+        <p class="small" style="margin-top:10px">回归树是 <span class="mono">DecisionTreeRegressor</span>：默认 <span class="mono">criterion="squared_error"</span> 按 MSE 下降分裂、叶子输出均值；也可用 <span class="mono">absolute_error</span>（MAE，叶子用中位数）、<span class="mono">friedman_mse</span>、<span class="mono">poisson</span>。预测单个样本用 <span class="mono">clf.predict([[x1, x2]])</span>。注意 sklearn 树模型不原生处理缺失值，需先填补。</p>
+      </div>
+      <div class="card">
+        <h3>🧾 超参数速查（只列最常用的）</h3>
+        <div class="table-wrap">
+        <table>
+          <thead><tr><th>参数</th><th>作用</th><th>调大的后果</th></tr></thead>
+          <tbody>
+            <tr><td><b>criterion</b></td><td>分裂准则</td><td>gini / entropy 几乎等价</td></tr>
+            <tr><td><b>max_depth</b></td><td>树最大深度</td><td>更复杂，更易过拟合</td></tr>
+            <tr><td><b>min_samples_split</b></td><td>节点再分至少要这么多样本</td><td>更保守，更平滑</td></tr>
+            <tr><td><b>min_samples_leaf</b></td><td>每个叶子最少样本数</td><td>同上，抑制碎片叶子</td></tr>
+            <tr><td><b>max_features</b></td><td>每次分裂随机看几个特征</td><td>随机森林用它引入多样性</td></tr>
+            <tr><td><b>ccp_alpha</b></td><td>后剪枝阈值 λ</td><td>剪得更狠，树更小</td></tr>
+            <tr><td><b>random_state</b></td><td>随机种子</td><td>固定它，结果可复现</td></tr>
+            <tr><td><b>class_weight</b></td><td>类别不平衡加权</td><td>给少数类更大权重</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:22px">
+      <table>
+        <thead>
+          <tr><th>维度</th><th>决策树 Decision Tree</th><th>随机森林 Random Forest</th><th>逻辑回归 Logistic Regression</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>边界形状</b></td><td>轴对齐的台阶状矩形</td><td>很多棵树求平均，仍是台阶状但更平滑</td><td>一条<b>直线</b>（每个特征线性加权）</td></tr>
+          <tr><td><b>模型形式</b></td><td>单棵树</td><td>几百棵树 + 多数投票 / 平均</td><td>sigmoid(线性组合)</td></tr>
+          <tr><td><b>可解释性</b></td><td><b>强</b>，可导出完整规则</td><td><b>弱</b>（只能看特征重要度）</td><td><b>强</b>，系数即权重</td></tr>
+          <tr><td><b>输出概率</b></td><td>只能给叶子里的类别比例，未经校准</td><td>各棵树投票比例，也未必校准</td><td>输出概率，但同样需要校准（校准曲线/Platt/isotonic）</td></tr>
+          <tr><td><b>过拟合倾向</b></td><td><b>高</b>（不加约束通常会一直长到叶节点纯净，容易记住噪声）</td><td>低（Bagging + 特征子采样）</td><td>较低（正则化约束，但训练仍可能分离/过拟合）</td></tr>
+          <tr><td><b>特征处理</b></td><td>不用标准化（单调变换不改变树）</td><td>同左</td><td>建议标准化（正则/梯度优化/尺度敏感）</td></tr>
+          <tr><td><b>处理交互/非线性</b></td><td>能自动学到（多棵 if/else）</td><td>能，且更强</td><td>不能（需手动加交叉特征）</td></tr>
+          <tr><td><b>训练代价</b></td><td>低，O(n²d log n)</td><td>中，约为森林棵数倍</td><td>极低，一次优化即可</td></tr>
+          <tr><td><b>何时选它</b></td><td>要规则、要解释、数据量小</td><td>表格数据、要准确率、不要解释</td><td>需要概率、需要线性关系、特征已标准化</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout violet reveal">
+      <b>和深度学习什么关系？</b>决策树是神经网络的「前辈」与「对照组」：树擅长<b>表格数据</b>（结构化特征、少样本、要解释），神经网络擅长<b>图像 / 文本 / 语音</b>这种原始数据。工程实践里，表格任务的 SOTA 长期由<b>梯度提升树</b>（XGBoost / LightGBM / CatBoost，本质是一堆树）占据；而树模型也常被用来做神经网络的<b>特征工程</b>或<b>可解释性对照基线</b>。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 CHEAT ============ -->
+<section id="cheat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / CHEAT SHEET</div>
+      <h2>一页速查：<span class="g">把决策树装进口袋</span></h2>
+      <p class="sub">公式、参数、复杂度、优缺点，以及「面试可复述」的十句话。</p>
+    </div>
+
+    <div class="cheat-grid reveal">
+      <div class="cheat-card">
+        <h3>🧾 必记公式</h3>
+        <dl>
+          <dt>熵</dt><dd><code>H(S) = −Σ pᵢ log₂ pᵢ</code></dd>
+          <dt>基尼</dt><dd><code>Gini(S) = 1 − Σ pᵢ²</code></dd>
+          <dt>错分率</dt><dd><code>Err(S) = 1 − max pᵢ</code></dd>
+          <dt>信息增益</dt><dd><code>IG = Imp(S) − Σ (|Sᵥ|/|S|)·Imp(Sᵥ)</code></dd>
+          <dt>候选阈值</dt><dd><code>t = (xᵢ + xᵢ₊₁) / 2</code>，共 m−1 个（m = 不同取值个数）</dd>
+          <dt>叶子预测</dt><dd>分类 = 叶子里多数类；回归 = MSE 用均值、MAE 用中位数</dd>
+          <dt>基尼重要度</dt><dd><code>imp(f) = Σ节点 (N_node/N)·ΔGini</code></dd>
+          <dt>后剪枝 α</dt><dd><code>R_α(T) = R(T) + α|T|</code>；<code>α(t) = [R(t) − R(T_t)] / (|T_t| − 1)</code>，R 为加权风险</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>⚙️ 关键参数与数字</h3>
+        <dl>
+          <dt>默认准则</dt><dd>Gini（CART）；<code>entropy</code> 亦可；回归用 MSE/MAE</dd>
+          <dt>最常用超参</dt><dd><code>max_depth</code>、<code>min_samples_leaf</code>、<code>ccp_alpha</code></dd>
+          <dt>训练复杂度</dt><dd>最坏 <code>O(n²·d·log n)</code></dd>
+          <dt>预测复杂度</dt><dd><code>O(depth)</code></dd>
+          <dt>树的节点上限</dt><dd><code>2n − 1</code>（二叉树满时）</dd>
+          <dt>需标准化？</dt><dd>不需要：单调变换不改变排序/切分/增益（浮点与分箱实现可能有细微差异）</dd>
+          <dt>连续特征切点</dt><dd>相邻不同取值区间内任意阈值等价，中点只是代表候选；候选数 = 不同取值数 − 1</dd>
+          <dt>节点变叶的条件</dt><dd>纯净（或增益为 0）/ 样本太少 / 到达深度上限 / 被剪枝合并</dd>
+          <dt>缺失值</dt><dd>C4.5 带权分支；CART 可用代理分裂；sklearn 需先填补</dd>
+          <dt>三算法对比</dt><dd>ID3：多路+熵；C4.5：多路+增益率+连续/缺失；CART：二叉+基尼/回归</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>✅ 优点</h3>
+        <dl>
+          <dt>可解释</dt><dd>直接导出 if / else 规则</dd>
+          <dt>不用标准化</dt><dd>只看排序/阈值，单调变换不改变树；但仍需做类别编码、缺失值与特征工程</dd>
+          <dt>快</dt><dd>训练与预测都便宜</dd>
+          <dt>能抓交互</dt><dd>天然学到特征之间的组合关系</dd>
+          <dt>无需数据量</dt><dd>小样本也能工作</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>❌ 缺点</h3>
+        <dl>
+          <dt>易过拟合</dt><dd>不加约束通常会一直长到叶节点纯净</dd>
+          <dt>不稳定</dt><dd>样本微调 → 树结构大变</dd>
+          <dt>边界不平滑</dt><dd>轴对齐台阶，无法拟合斜边界</dd>
+          <dt>旋转敏感</dt><dd>把坐标轴转 45° 结果就变</dd>
+          <dt>不擅长高维稀疏</dt><dd>比线性模型更差</dd>
+          <dt>无校准概率</dt><dd>要概率得靠投票比例或校准</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>🎤 用十句话讲清楚决策树</h3>
+      <ol class="summary">
+        <li><b>本质：</b>决策树就是一串 if / else，每个内部节点问一个特征，每个叶节点给出答案。</li>
+        <li><b>生长：</b>递归地找「最好的问法」——枚举特征 × 候选阈值，挑纯度增益最大的那一刀，贪心地劈下去。</li>
+        <li><b>纯度：</b>熵与基尼都是「混乱程度」，全一类时为 0；熵在二分类一半一半时最大为 1（K 类最大 log₂K），基尼二分类最大 0.5；错分率是第三种更不稳定的选择。</li>
+        <li><b>信息增益：</b>父节点不纯度减去子节点加权不纯度，就是这一刀赚到的纯度红利。</li>
+        <li><b>连续特征：</b>相邻不同取值区间内任意阈值等价，中点只是代表候选；m 个不同取值只需试 m−1 个候选。</li>
+        <li><b>过拟合：</b>树会一直长到叶节点足够纯；在没有相同特征标签冲突等情况下训练准确率可到 100%，那时它记住的往往已是噪声，验证准确率开始下滑。</li>
+        <li><b>剪枝：</b>预剪枝是长树时就设限（max_depth / min_samples_leaf），后剪枝是先长满再按代价复杂度 α 合并叶子。</li>
+        <li><b>怎么选深度：</b>看训练与验证两条曲线的间距，选验证表现最好的那一档，而不是训练最完美的那档。</li>
+        <li><b>怎么读树：</b>一条从根到叶的路径就是一条规则；导出的规则文本和图永远一致，因为都来自同一棵树。</li>
+        <li><b>什么时候用：</b>要解释、要规则、数据量小就用树；只追求表格任务精度就用随机森林或梯度提升树，要概率和线性关系就用逻辑回归。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">9 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">决策树 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过机器学习」的读者制作。图中点集、增益与准确率均为教学构造的教学示意，不是任何真实数据集的精确结果。</div>
+      <div class="srcs">
+        <span>📘 <a href="https://en.wikipedia.org/wiki/Decision_tree" target="_blank" rel="noopener">Wikipedia · Decision tree</a></span>
+        <span>📄 Breiman, Friedman, Olshen &amp; Stone <a href="https://link.springer.com/book/10.1007/978-1-4899-4547-0" target="_blank" rel="noopener">Classification and Regression Trees (1984)</a> · Quinlan <a href="https://doi.org/10.1016/S0004-3702(86)80080-9" target="_blank" rel="noopener">Induction of Decision Trees, Machine Learning, 1986</a></span>
+        <span>🔧 <a href="https://scikit-learn.org/stable/modules/tree.html" target="_blank" rel="noopener">scikit-learn · Decision Trees（max_depth / ccp_alpha / 特征重要度）</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://scikit-learn.org/stable/modules/cross_validation.html" target="_blank" rel="noopener">scikit-learn · 交叉验证（选深度用）</a></div>
+      <div><a href="https://scikit-learn.org/stable/modules/ensemble.html" target="_blank" rel="noopener">scikit-learn · 集成学习（随机森林 / 梯度提升）</a></div>
+      <div><a href="https://scikit-learn.org/stable/modules/generated/sklearn.tree.export_text.html" target="_blank" rel="noopener">sklearn.tree.export_text · 把树导出成规则</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+/* ================= decision tree core ================= */
+const DT_PTS = [
+  [1.0, 2.0, 0], [1.5, 1.2, 0], [2.0, 2.5, 0], [1.2, 3.0, 0], [2.2, 1.8, 0],
+  [7.0, 7.5, 1], [8.0, 6.5, 1], [7.5, 8.5, 1], [9.0, 7.0, 1], [8.5, 9.0, 1],
+  [4.0, 4.5, 0], [5.5, 3.5, 1], [3.5, 6.0, 1], [6.0, 6.0, 1]
+];
+const impGini = ys => { const n = ys.length; if (!n) return 0; let p = 0; for (const y of ys) p += y; p /= n; return 2 * p * (1 - p); };
+const impEnt  = ys => { const n = ys.length; if (!n) return 0; let p = 0; for (const y of ys) p += y; p /= n; if (p <= 0 || p >= 1) return 0; return -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)); };
+const impErr  = ys => { const n = ys.length; if (!n) return 0; let p = 0; for (const y of ys) p += y; p /= n; return Math.min(p, 1 - p); };
+const IMPS = { gini: impGini, entropy: impEnt, error: impErr };
+const FNAME = ["特征 A（x）", "特征 B（y）"];
+const SHORT = ["特征 A", "特征 B"];
+
+function candThrs(vals) {
+  const v = [...new Set(vals)].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < v.length - 1; i++) out.push((v[i] + v[i + 1]) / 2);
+  return out;
+}
+function splitAt(pts, fi, t) { const L = [], R = []; for (const p of pts) (p[fi] <= t ? L : R).push(p); return [L, R]; }
+function bestSplit(pts, crit) {
+  const imp = IMPS[crit];
+  const par = imp(pts.map(p => p[2]));
+  let best = null;
+  for (let fi = 0; fi < 2; fi++) {
+    for (const t of candThrs(pts.map(p => p[fi]))) {
+      const [L, R] = splitAt(pts, fi, t);
+      if (!L.length || !R.length) continue;
+      const after = L.length / pts.length * imp(L.map(p => p[2])) + R.length / pts.length * imp(R.map(p => p[2]));
+      const gain = par - after;
+      if (!best || gain > best.gain + 1e-12) best = { fi, t, gain, par, after, L, R };
+    }
+  }
+  return best;
+}
+let DT_UID = 0;
+function buildTree(pts, crit, maxDepth, minLeaf, depth) {
+  depth = depth || 0;
+  const node = { id: DT_UID++, pts, n: pts.length, dist: [0, 0], depth, crit };
+  for (const p of pts) node.dist[p[2]]++;
+  node.pred = node.dist[1] >= node.dist[0] ? 1 : 0;
+  const pure = node.dist[0] === 0 || node.dist[1] === 0;
+  if (maxDepth === 0 || pure || pts.length < 2 * (minLeaf || 1)) { node.leaf = true; return node; }
+  const b = bestSplit(pts, crit);
+  if (!b || b.gain <= 1e-9) { node.leaf = true; return node; }
+  node.leaf = false; node.fi = b.fi; node.t = b.t; node.gain = b.gain;
+  node.left = buildTree(b.L, crit, maxDepth - 1, minLeaf, depth + 1);
+  node.right = buildTree(b.R, crit, maxDepth - 1, minLeaf, depth + 1);
+  return node;
+}
+function predictTree(t, f) { return t.leaf ? t.pred : predictTree(f[t.fi] <= t.t ? t.left : t.right, f); }
+function treeAcc(t, pts) { let c = 0; for (const p of pts) if (predictTree(t, p) === p[2]) c++; return c / pts.length; }
+function nLeaves(t) { return t.leaf ? 1 : nLeaves(t.left) + nLeaves(t.right); }
+function nNodes(t) { return t.leaf ? 1 : 1 + nNodes(t.left) + nNodes(t.right); }
+function treeDepth(t) { return t.leaf ? 1 : 1 + Math.max(treeDepth(t.left), treeDepth(t.right)); }
+function dtLeaves(t, out) { out = out || []; if (t.leaf) { out.push(t); return out; } dtLeaves(t.left, out); dtLeaves(t.right, out); return out; }
+function dtFind(t, id) { if (t.id === id) return t; if (t.leaf) return null; return dtFind(t.left, id) || dtFind(t.right, id); }
+function dtPath(t, target, path) {
+  path = path || [];
+  if (t.id === target.id) return path.slice();
+  if (t.leaf) return null;
+  const l = dtPath(t.left, target, path.concat([{ node: t, side: "left" }]));
+  if (l) return l;
+  return dtPath(t.right, target, path.concat([{ node: t, side: "right" }]));
+}
+function dtLayout(t) {
+  let slot = 0;
+  const pos = new Map();
+  (function walk(n, d) {
+    if (n.leaf) { pos.set(n.id, { x: 70 + d * 150, y: 26 + slot * 56 }); slot++; return; }
+    walk(n.left, d + 1); walk(n.right, d + 1);
+    const a = pos.get(n.left.id), b = pos.get(n.right.id);
+    pos.set(n.id, { x: 70 + d * 150, y: (a.y + b.y) / 2 });
+  })(t, 0);
+  const depth = treeDepth(t);
+  const w = Math.max(560, 140 + depth * 150), h = Math.max(200, 56 + slot * 56);
+  return { pos, w, h, leaves: slot };
+}
+function dtEdgeSvg(L, parent, child, label) {
+  const a = L.pos.get(parent.id), b = L.pos.get(child.id);
+  const x1 = a.x + 48, y1 = a.y + 32, x2 = b.x - 48, y2 = b.y;
+  const mx = (x1 + x2) / 2;
+  return `<path class="dt-edge" d="M${x1} ${y1} C${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}"/>` +
+         `<text class="dt-edge-label" x="${mx}" y="${(y1 + y2) / 2 - 5}">${label}</text>`;
+}
+
+/* cost-complexity pruning (weakest link), risk weighted by training-set sample proportion */
+function errLeaf(t) { return (t.n - Math.max(t.dist[0], t.dist[1])) / DT_TRAIN.length; }
+function errSub(t) { return t.leaf ? errLeaf(t) : errSub(t.left) + errSub(t.right); }
+function alphaOf(t) {
+  if (t.leaf) return Infinity;
+  const L = nLeaves(t);
+  if (L <= 1) return Infinity;
+  return (errLeaf(t) - errSub(t)) / (L - 1);
+}
+function findWeakest(t, best) {
+  if (t.leaf) return best;
+  const a = alphaOf(t);
+  if (a < best.a) best = { a, node: t };
+  best = findWeakest(t.left, best);
+  best = findWeakest(t.right, best);
+  return best;
+}
+function weakestPrune(root, lam) {
+  for (let i = 0; i < 3000; i++) {
+    const b = findWeakest(root, { a: Infinity, node: null });
+    if (!b.node || b.a >= lam) break;
+    b.node.leaf = true; b.node.left = null; b.node.right = null;
+  }
+  return root;
+}
+function lcg(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function genPts(n, noise, rnd) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * 20 - 10, y = rnd() * 20 - 10;
+    let lab = (x * x + y * y > 50) ? 1 : 0;
+    if (rnd() < noise) lab = 1 - lab;
+    out.push([x, y, lab]);
+  }
+  return out;
+}
+const DT_RND = lcg(20240601);
+const DT_TRAIN = genPts(120, 0.20, DT_RND);
+const DT_VAL = genPts(120, 0.00, DT_RND);
+
+/* generic canvas helper */
+function setupCanvas(cv, w, h) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function drawFrame(ctx, w, h, pad) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(126,160,255,.14)"; ctx.lineWidth = 1;
+  ctx.strokeRect(pad.l, pad.t, w - pad.l - pad.r, h - pad.t - pad.b);
+}
+const DT_COL = { 0: "#45d7ff", 1: "#ff6fae" };
+function drawDot(ctx, x, y, r, fill, stroke) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.lineWidth = 1.4; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+/* ================= demo 1 : grow a tree by hand ================= */
+(function dtGrow() {
+  const svg = document.getElementById("dtGrowTree");
+  if (!svg) return;
+  const sc = document.getElementById("dtGrowScatter");
+  const info = document.getElementById("dtGrowInfo");
+  const best = document.getElementById("dtGrowBest");
+  const thrEl = document.getElementById("dtGrowThr");
+  const thrOut = document.getElementById("dtGrowThrOut");
+  const stepsEl = document.getElementById("dtGrowSteps");
+  const f0Btn = document.getElementById("dtGrowF0");
+  const f1Btn = document.getElementById("dtGrowF1");
+  if (!thrEl || !info || !best || !stepsEl || !f0Btn || !f1Btn) return;
+
+  let feature = 0;
+  let tree = null;
+  let selected = null;
+  let steps = 0;
+
+  function reset() {
+    tree = buildTree(DT_PTS, "gini", 0, 1);
+    selected = tree.id;
+    steps = 0;
+    render();
+  }
+
+  function render() {
+    if (!tree) return;
+    const L = dtLayout(tree);
+    svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
+    const parts = [];
+    (function edges(n) {
+      if (n.leaf) return;
+      parts.push(dtEdgeSvg(L, n, n.left, "是"));
+      parts.push(dtEdgeSvg(L, n, n.right, "否"));
+      edges(n.left); edges(n.right);
+    })(tree);
+    (function nodes(n) {
+      const p = L.pos.get(n.id);
+      const cls = "dt-node" + (n.leaf ? " leaf" : "") + (n.id === selected ? " sel" : "");
+      let l1, l2;
+      if (n.leaf) {
+        l1 = `预测：${n.pred === 1 ? "类别 1" : "类别 0"}`;
+        l2 = `n=${n.n}  正${n.dist[1]} / 负${n.dist[0]}`;
+      } else {
+        l1 = `${SHORT[n.fi]} ≤ ${n.t.toFixed(2)}`;
+        l2 = `n=${n.n}  增益 ${n.gain.toFixed(3)}`;
+      }
+      parts.push(`<g class="${cls}" data-id="${n.id}"><rect x="${p.x - 48}" y="${p.y}" width="96" height="34" rx="9"></rect>` +
+        `<text x="${p.x}" y="${p.y + 14}">${l1}</text><text class="sub" x="${p.x}" y="${p.y + 27}">${l2}</text></g>`);
+      if (!n.leaf) { nodes(n.left); nodes(n.right); }
+    })(tree);
+    svg.innerHTML = parts.join("");
+
+    /* scatter, colored by the leaf each point falls into */
+    if (sc) {
+      const ctx = setupCanvas(sc, 620, 300);
+      const pad = { l: 34, t: 16, r: 14, b: 26 }, w = 620, h = 300;
+      drawFrame(ctx, w, h, pad);
+      const X = v => pad.l + (v / 10) * (w - pad.l - pad.r);
+      const Y = v => h - pad.b - (v / 10) * (h - pad.t - pad.b);
+      ctx.fillStyle = "#8fa0c0"; ctx.font = "10px monospace";
+      ctx.fillText("特征 A →", w - 90, h - 8);
+      ctx.save(); ctx.translate(11, 80); ctx.rotate(-Math.PI / 2); ctx.fillText("特征 B →", 0, 0); ctx.restore();
+      const leafIdx = new Map();
+      dtLeaves(tree).forEach((lf, i) => leafIdx.set(lf.id, i));
+      const hue = ["#45d7ff", "#ff6fae", "#ffbe5c", "#4fe0a0", "#9b8cff", "#ff7a7a", "#7ad9ff", "#ffd9a0"];
+      for (const p of DT_PTS) {
+        let cur = tree;
+        while (!cur.leaf) cur = p[cur.fi] <= cur.t ? cur.left : cur.right;
+        const idx = leafIdx.get(cur.id) || 0;
+        drawDot(ctx, X(p[0]), Y(p[1]), 6, hue[idx % hue.length], "rgba(6,10,20,.85)");
+      }
+    }
+
+    /* readouts */
+    const cur = dtFind(tree, selected);
+    if (cur) {
+      const imp = impGini(cur.pts.map(p => p[2]));
+      info.innerHTML = cur.leaf
+        ? `选中的是<b>叶节点</b>：样本数 <b>${cur.n}</b>，正类 ${cur.dist[1]} / 负类 ${cur.dist[0]}，基尼 <b>${imp.toFixed(3)}</b>。<br>选好特征和阈值后，点「在选中的叶节点上切一刀」。`
+        : `选中的是<b>内部节点</b>：按 ${SHORT[cur.fi]} ≤ ${cur.t.toFixed(2)} 分裂，样本 ${cur.n} → ${cur.left.n} / ${cur.right.n}，基尼增益 ${cur.gain.toFixed(3)}。`;
+    }
+    if (cur && cur.leaf && cur.pts.length >= 2) {
+      const b = bestSplit(cur.pts, "gini");
+      const myImp = impGini(cur.pts.map(p => p[2]));
+      const t = parseFloat(thrEl.value);
+      const my = splitAt(cur.pts, feature, t);
+      let myGain = 0, myTxt = "（这个阈值切不开）";
+      if (my[0].length && my[1].length) {
+        const after = my[0].length / cur.pts.length * impGini(my[0].map(p => p[2])) + my[1].length / cur.pts.length * impGini(my[1].map(p => p[2]));
+        myGain = myImp - after;
+        myTxt = `${SHORT[feature]} ≤ ${t.toFixed(2)}，增益 <b>${myGain.toFixed(3)}</b>`;
+      }
+      let cmp = "";
+      if (myGain > 0) cmp = myGain >= b.gain - 1e-6 ? " <span style='color:var(--green)'>✓ 和贪心一样好</span>" : " <span style='color:var(--amber)'>（比贪心差）</span>";
+      best.innerHTML = `<b>贪心会怎么切？</b> ${SHORT[b.fi]} ≤ <b>${b.t.toFixed(2)}</b>，基尼增益 <b>${b.gain.toFixed(3)}</b>（父节点基尼 ${b.par.toFixed(3)} → ${b.after.toFixed(3)}）。<br><b>你当前的选择：</b> ${myTxt}。${cmp}`;
+    } else if (cur) {
+      best.innerHTML = "内部节点不能直接切，先点一个<b>叶节点</b>。";
+    }
+    stepsEl.textContent = `已分裂 ${steps} 次 · 当前树 ${nNodes(tree)} 个节点 / ${nLeaves(tree)} 个叶子`;
+  }
+
+  f0Btn.addEventListener("click", () => { feature = 0; f0Btn.classList.add("active"); f1Btn.classList.remove("active"); render(); });
+  f1Btn.addEventListener("click", () => { feature = 1; f1Btn.classList.add("active"); f0Btn.classList.remove("active"); render(); });
+  thrEl.addEventListener("input", () => { thrOut.textContent = parseFloat(thrEl.value).toFixed(1); render(); });
+  svg.addEventListener("click", ev => {
+    const g = ev.target.closest(".dt-node");
+    if (!g) return;
+    selected = parseInt(g.dataset.id, 10);
+    render();
+  });
+  const manual = document.getElementById("dtGrowManual");
+  if (manual) manual.addEventListener("click", () => {
+    const cur = dtFind(tree, selected);
+    if (!cur || !cur.leaf || cur.pts.length < 2) { info.innerHTML = "请先点选一个<b>叶节点</b>（且它还含两种类别）。"; return; }
+    const t = parseFloat(thrEl.value);
+    const [L, R] = splitAt(cur.pts, feature, t);
+    if (!L.length || !R.length) { info.innerHTML = "这个阈值把样本全分到了一边，<b>不能分裂</b>。换一个阈值试试。"; return; }
+    const before = impGini(cur.pts.map(p => p[2]));
+    const after = L.length / cur.pts.length * impGini(L.map(p => p[2])) + R.length / cur.pts.length * impGini(R.map(p => p[2]));
+    cur.leaf = false; cur.fi = feature; cur.t = t; cur.gain = before - after;
+    cur.left = buildTree(L, "gini", 0, 1, cur.depth + 1);
+    cur.right = buildTree(R, "gini", 0, 1, cur.depth + 1);
+    steps++;
+    selected = cur.left.id;
+    render();
+  });
+  const auto = document.getElementById("dtGrowAuto");
+  if (auto) auto.addEventListener("click", () => {
+    for (let it = 0; it < 12; it++) {
+      let target = null, tb = null;
+      dtLeaves(tree).forEach(lf => {
+        if (lf.pts.length < 2 || lf.dist[0] === 0 || lf.dist[1] === 0) return;
+        const b = bestSplit(lf.pts, "gini");
+        if (b && (!tb || b.gain > tb.gain)) { tb = b; target = lf; }
+      });
+      if (!target || tb.gain <= 1e-9) break;
+      target.leaf = false; target.fi = tb.fi; target.t = tb.t; target.gain = tb.gain;
+      target.left = buildTree(tb.L, "gini", 0, 1, target.depth + 1);
+      target.right = buildTree(tb.R, "gini", 0, 1, target.depth + 1);
+      steps++;
+    }
+    render();
+  });
+  const rst = document.getElementById("dtGrowReset");
+  if (rst) rst.addEventListener("click", reset);
+  window.addEventListener("resize", render);
+  thrOut.textContent = parseFloat(thrEl.value).toFixed(1);
+  reset();
+})();
+
+/* ================= demo 2 : three criteria ================= */
+(function dtCrit() {
+  const box = document.getElementById("dtCritCards");
+  if (!box) return;
+  const verdict = document.getElementById("dtCritVerdict");
+  const DEFS = [
+    { key: "entropy", name: "信息增益（熵）", en: "Entropy / Information Gain", imp: "熵 H", color: "#45d7ff" },
+    { key: "gini", name: "基尼指数", en: "Gini Index", imp: "Gini G", color: "#9b8cff" },
+    { key: "error", name: "错分率", en: "Misclassification Error", imp: "Error E", color: "#ffbe5c" }
+  ];
+  const rows = DEFS.map(d => {
+    const b = bestSplit(DT_PTS, d.key);
+    const imp = IMPS[d.key];
+    const Lb = imp(b.L.map(p => p[2])), Rb = imp(b.R.map(p => p[2]));
+    return { d, b, purityL: 1 - Lb, purityR: 1 - Rb };
+  });
+  box.innerHTML = rows.map(r => `
+    <div class="card" style="border-top:2px solid ${r.d.color}">
+      <h3 style="color:${r.d.color}">${r.d.name}</h3>
+      <p class="small" style="font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:10px">${r.d.en}</p>
+      <div class="numbox" style="grid-template-columns:1fr 1fr;margin:0 0 4px">
+        <div class="nb"><span>父节点 ${r.d.imp}</span><b>${r.b.par.toFixed(3)}</b></div>
+        <div class="nb hi"><span>分裂后加权 ${r.d.imp}</span><b>${r.b.after.toFixed(3)}</b></div>
+      </div>
+      <div class="dt-panel" style="margin-top:12px">最优一刀</div>
+      <p class="small" style="margin:4px 0 0"><b>${SHORT[r.b.fi]} ≤ ${r.b.t.toFixed(2)}</b>，增益 <b style="color:${r.d.color}">${r.b.gain.toFixed(4)}</b>，切出 ${r.b.L.length} / ${r.b.R.length} 个样本。</p>
+      <div class="dt-panel" style="margin-top:14px">纯度（1 − ${r.d.imp}）</div>
+      <div class="purity">
+        <div class="purity-row lo"><span>左子节点</span><span class="purity-bar"><i style="width:${(r.purityL * 100).toFixed(1)}%"></i></span><span class="pv">${r.purityL.toFixed(3)}</span></div>
+        <div class="purity-row lo"><span>右子节点</span><span class="purity-bar"><i style="width:${(r.purityR * 100).toFixed(1)}%"></i></span><span class="pv">${r.purityR.toFixed(3)}</span></div>
+      </div>
+      <div class="dt-note">切完后左 ${r.b.L.length} 个样本里正类 ${r.b.L.filter(p => p[2] === 1).length} 个；右 ${r.b.R.length} 个里正类 ${r.b.R.filter(p => p[2] === 1).length} 个。</div>
+    </div>`).join("");
+  if (verdict) {
+    const uniq = new Set(rows.map(r => r.b.fi + "@" + r.b.t.toFixed(2)));
+    verdict.innerHTML = uniq.size === 1
+      ? `<b>结论：</b>三种准则在这份数据上选了<b>同一刀</b>（${SHORT[rows[0].b.fi]} ≤ ${rows[0].b.t.toFixed(2)}）。这是常见情况——熵和基尼是同一件事的两种刻度，错分率在这里恰好也对齐了。<br><span class="muted">但<b>增益的数值不能互相比较</b>：熵的量纲是 bit，基尼是无量纲的，0.689 和 0.367 谁也不比谁大。</span>`
+      : `<b>结论：</b>三种准则在这份数据上选了不同的刀（${rows.map(r => SHORT[r.b.fi] + " ≤ " + r.b.t.toFixed(2)).join(" / ")}）。<b>准则的选择会改变模型本身</b>，不只是换个数字。`;
+  }
+})();
+
+/* ================= demo 3 : continuous feature threshold ================= */
+(function dtCont() {
+  const thrEl = document.getElementById("dtContThr");
+  const sc = document.getElementById("dtContScatter");
+  const cv = document.getElementById("dtContCurve");
+  if (!thrEl || !sc || !cv) return;
+  let feature = 0;
+  const f0Btn = document.getElementById("dtContF0"), f1Btn = document.getElementById("dtContF1");
+  const thrOut = document.getElementById("dtContThrOut");
+  const L = document.getElementById("dtContLeft"), R = document.getElementById("dtContRight");
+  const G = document.getElementById("dtContGain"), IG = document.getElementById("dtContIG");
+  const note = document.getElementById("dtContNote");
+  const bestOut = document.getElementById("dtContBest");
+  if (!thrOut) return;
+
+  function render() {
+    const t = parseFloat(thrEl.value);
+    const Lp = [], Rp = [];
+    for (const p of DT_PTS) (p[feature] <= t ? Lp : Rp).push(p);
+    const par = impGini(DT_PTS.map(p => p[2]));
+    const after = Lp.length / DT_PTS.length * impGini(Lp.map(p => p[2])) + Rp.length / DT_PTS.length * impGini(Rp.map(p => p[2]));
+    const parE = impEnt(DT_PTS.map(p => p[2]));
+    const afterE = Lp.length / DT_PTS.length * impEnt(Lp.map(p => p[2])) + Rp.length / DT_PTS.length * impEnt(Rp.map(p => p[2]));
+    if (L) L.textContent = Lp.length;
+    if (R) R.textContent = Rp.length;
+    if (G) G.textContent = (par - after).toFixed(4);
+    if (IG) IG.textContent = (parE - afterE).toFixed(4);
+    if (note) {
+      const same = Lp.length && Rp.length && Lp.every(p => p[2] === 0) && Rp.every(p => p[2] === 1);
+      note.innerHTML = (!Lp.length || !Rp.length)
+        ? "这个阈值把样本<b>全推到了一边</b>，切不开。"
+        : same ? "这一刀<b>正好把两类分开</b>——纯度提升是理论最大值。"
+        : `左半边正类 ${Lp.filter(p => p[2] === 1).length}/${Lp.length}，右半边正类 ${Rp.filter(p => p[2] === 1).length}/${Rp.length}。`;
+    }
+    const ctx = setupCanvas(sc, 620, 300);
+    const pad = { l: 34, t: 16, r: 14, b: 26 }, w = 620, h = 300;
+    drawFrame(ctx, w, h, pad);
+    const X = v => pad.l + (v / 10) * (w - pad.l - pad.r);
+    const Y = v => h - pad.b - (v / 10) * (h - pad.t - pad.b);
+    ctx.fillStyle = "#8fa0c0"; ctx.font = "10px monospace";
+    ctx.fillText(feature === 0 ? "特征 A →" : "特征 B →", w - 90, h - 8);
+    ctx.save(); ctx.translate(11, 80); ctx.rotate(-Math.PI / 2); ctx.fillText(feature === 0 ? "特征 B →" : "特征 A →", 0, 0); ctx.restore();
+    ctx.fillStyle = "rgba(69,215,255,.06)";
+    if (feature === 0) ctx.fillRect(pad.l, pad.t, X(t) - pad.l, h - pad.t - pad.b);
+    else ctx.fillRect(pad.l, Y(t), w - pad.l - pad.r, (h - pad.b) - Y(t));
+    ctx.strokeStyle = "rgba(69,215,255,.6)"; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    if (feature === 0) { ctx.moveTo(X(t), pad.t); ctx.lineTo(X(t), h - pad.b); }
+    else { ctx.moveTo(pad.l, Y(t)); ctx.lineTo(w - pad.r, Y(t)); }
+    ctx.stroke(); ctx.setLineDash([]);
+    for (const p of DT_PTS) {
+      const inside = feature === 0 ? p[0] <= t : p[1] <= t;
+      drawDot(ctx, X(p[0]), Y(p[1]), 6, DT_COL[p[2]], inside ? "#eaf6ff" : "rgba(6,10,20,.9)");
+    }
+    const ths = candThrs(DT_PTS.map(p => p[feature]));
+    const gains = ths.map(tt => {
+      const a = [], b = [];
+      for (const p of DT_PTS) (p[feature] <= tt ? a : b).push(p);
+      return [tt, par - (a.length / DT_PTS.length * impGini(a.map(p => p[2])) + b.length / DT_PTS.length * impGini(b.map(p => p[2])))];
+    });
+    let bestG = gains[0];
+    gains.forEach(g => { if (g[1] > bestG[1]) bestG = g; });
+    if (bestOut) bestOut.textContent = `最优阈值 ${bestG[0].toFixed(2)}（增益 ${bestG[1].toFixed(3)}）· 候选阈值共 ${ths.length} 个`;
+    const cx = setupCanvas(cv, 620, 220);
+    const cpad = { l: 40, t: 16, r: 14, b: 28 };
+    drawFrame(cx, 620, 220, cpad);
+    const gmax = Math.max(...gains.map(g => g[1]), 0.0001);
+    cx.fillStyle = "#8fa0c0"; cx.font = "10px monospace";
+    cx.fillText("阈值 →", 556, 205);
+    cx.save(); cx.translate(11, 70); cx.rotate(-Math.PI / 2); cx.fillText("基尼增益", 0, 0); cx.restore();
+    cx.beginPath();
+    gains.forEach((g, i) => {
+      const px = cpad.l + (g[0] / 10) * (620 - cpad.l - cpad.r);
+      const py = 220 - cpad.b - (g[1] / gmax) * (220 - cpad.t - cpad.b);
+      i === 0 ? cx.moveTo(px, py) : cx.lineTo(px, py);
+    });
+    cx.strokeStyle = "#45d7ff"; cx.lineWidth = 2; cx.stroke();
+    gains.forEach(g => {
+      const px = cpad.l + (g[0] / 10) * (620 - cpad.l - cpad.r);
+      const py = 220 - cpad.b - (g[1] / gmax) * (220 - cpad.t - cpad.b);
+      cx.beginPath(); cx.arc(px, py, 2.6, 0, Math.PI * 2); cx.fillStyle = "rgba(69,215,255,.75)"; cx.fill();
+    });
+    const bx = cpad.l + (bestG[0] / 10) * (620 - cpad.l - cpad.r);
+    const by = 220 - cpad.b - (bestG[1] / gmax) * (220 - cpad.t - cpad.b);
+    cx.fillStyle = "#ffbe5c"; cx.font = "13px monospace"; cx.fillText("★", bx - 6, by - 7);
+    const mx = cpad.l + (t / 10) * (620 - cpad.l - cpad.r);
+    cx.strokeStyle = "#ff6fae"; cx.lineWidth = 1.4; cx.setLineDash([4, 3]);
+    cx.beginPath(); cx.moveTo(mx, cpad.t); cx.lineTo(mx, 220 - cpad.b); cx.stroke(); cx.setLineDash([]);
+  }
+  thrEl.addEventListener("input", () => { thrOut.textContent = parseFloat(thrEl.value).toFixed(2); render(); });
+  if (f0Btn) f0Btn.addEventListener("click", () => { feature = 0; f0Btn.classList.add("active"); f1Btn.classList.remove("active"); render(); });
+  if (f1Btn) f1Btn.addEventListener("click", () => { feature = 1; f1Btn.classList.add("active"); f0Btn.classList.remove("active"); render(); });
+  window.addEventListener("resize", render);
+  thrOut.textContent = parseFloat(thrEl.value).toFixed(2);
+  render();
+})();
+
+/* ================= demo 4 : overfitting & pruning ================= */
+(function dtOverfit() {
+  const dEl = document.getElementById("dtOvDepth");
+  const chart = document.getElementById("dtOvChart");
+  if (!dEl || !chart) return;
+  const dOut = document.getElementById("dtOvDepthOut");
+  const trainEl = document.getElementById("dtOvTrain"), valEl = document.getElementById("dtOvVal");
+  const leafEl = document.getElementById("dtOvLeaves"), nodeEl = document.getElementById("dtOvNodes");
+  const verdict = document.getElementById("dtOvVerdict");
+  const pruneBtn = document.getElementById("dtOvPrune");
+  const alphaLine = document.getElementById("dtOvAlphaLine");
+  const aEl = document.getElementById("dtOvAlpha"), aOut = document.getElementById("dtOvAlphaOut");
+  if (!trainEl || !valEl) return;
+
+  const SWEEP = [];
+  for (let d = 1; d <= 12; d++) {
+    const t = buildTree(DT_TRAIN, "gini", d, 1);
+    SWEEP.push({ d, train: treeAcc(t, DT_TRAIN), val: treeAcc(t, DT_VAL), leaves: nLeaves(t), nodes: nNodes(t) });
+  }
+  let pruning = false;
+
+  function render() {
+    const d = parseInt(dEl.value, 10);
+    let t = buildTree(DT_TRAIN, "gini", d, 1);
+    if (pruning && aEl) t = weakestPrune(t, parseFloat(aEl.value));
+    const train = treeAcc(t, DT_TRAIN), val = treeAcc(t, DT_VAL);
+    if (dOut) dOut.textContent = d;
+    trainEl.textContent = (train * 100).toFixed(1) + "%";
+    valEl.textContent = (val * 100).toFixed(1) + "%";
+    if (leafEl) leafEl.textContent = nLeaves(t);
+    if (nodeEl) nodeEl.textContent = nNodes(t);
+    const gap = train - val;
+    if (verdict) {
+      verdict.innerHTML = pruning
+        ? `已开启剪枝（λ = ${parseFloat(aEl.value).toFixed(4)}，最弱链 / 代价复杂度，R 按加权误分类风险）：训练 ${(train * 100).toFixed(1)}%、验证 ${(val * 100).toFixed(1)}%，差距 <b>${(gap * 100).toFixed(1)} 个百分点</b>。` +
+          (gap < 0.10 ? " <span style='color:var(--green)'>差距收窄了 ✓</span>" : " <span style='color:var(--amber)'>λ 还可以再调大一点</span>")
+        : `训练 ${(train * 100).toFixed(1)}%、验证 ${(val * 100).toFixed(1)}%，差距 <b>${(gap * 100).toFixed(1)} 个百分点</b>。` +
+          (gap > 0.15 ? " <span style='color:var(--pink)'>差距明显 → 已经过拟合了，试试剪枝 ✂</span>" : (d >= 12 ? " <span style='color:var(--amber)'>深度已经拉满</span>" : " <span style='color:var(--green)'>还算健康</span>"));
+    }
+    const ctx = setupCanvas(chart, 620, 330);
+    const pad = { l: 42, t: 18, r: 16, b: 30 }, w = 620, h = 330;
+    drawFrame(ctx, w, h, pad);
+    const X = dd => pad.l + ((dd - 1) / 11) * (w - pad.l - pad.r);
+    const Y = v => h - pad.b - ((v - 0.4) / 0.6) * (h - pad.t - pad.b);
+    ctx.font = "10px monospace"; ctx.fillStyle = "#8fa0c0";
+    ctx.fillText("最大深度 →", w - 100, h - 10);
+    ctx.save(); ctx.translate(12, 110); ctx.rotate(-Math.PI / 2); ctx.fillText("准确率", 0, 0); ctx.restore();
+    ctx.strokeStyle = "rgba(126,160,255,.1)";
+    for (let g = 0.5; g <= 1.001; g += 0.1) {
+      ctx.beginPath(); ctx.moveTo(pad.l, Y(g)); ctx.lineTo(w - pad.r, Y(g)); ctx.stroke();
+      ctx.fillStyle = "#5f6f8d"; ctx.fillText((g * 100).toFixed(0) + "%", 8, Y(g) + 3);
+    }
+    for (let dd = 1; dd <= 12; dd++) { ctx.fillStyle = "#5f6f8d"; ctx.fillText(dd, X(dd) - 3, h - 12); }
+    ctx.beginPath();
+    SWEEP.forEach(s => { const px = X(s.d), py = Y(s.train); s.d === 1 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); });
+    ctx.strokeStyle = "#45d7ff"; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.beginPath();
+    SWEEP.forEach(s => { const px = X(s.d), py = Y(s.val); s.d === 1 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); });
+    ctx.strokeStyle = "#ffbe5c"; ctx.lineWidth = 2.2; ctx.stroke();
+    SWEEP.forEach(s => {
+      ctx.beginPath(); ctx.arc(X(s.d), Y(s.train), 2.8, 0, Math.PI * 2); ctx.fillStyle = "#45d7ff"; ctx.fill();
+      ctx.beginPath(); ctx.arc(X(s.d), Y(s.val), 2.8, 0, Math.PI * 2); ctx.fillStyle = "#ffbe5c"; ctx.fill();
+    });
+    ctx.strokeStyle = "#ff6fae"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(X(d), pad.t); ctx.lineTo(X(d), h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+    let best = SWEEP[0];
+    SWEEP.forEach(s => { if (s.val > best.val) best = s; });
+    ctx.strokeStyle = "rgba(79,224,160,.7)"; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(X(best.d), pad.t); ctx.lineTo(X(best.d), h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#4fe0a0";
+    ctx.fillText(`验证最优深度 ${best.d}`, Math.min(X(best.d) + 4, w - 108), pad.t + 10);
+  }
+  dEl.addEventListener("input", render);
+  if (aEl) aEl.addEventListener("input", () => { if (aOut) aOut.textContent = parseFloat(aEl.value).toFixed(4); render(); });
+  if (aOut) aOut.textContent = parseFloat(aEl.value).toFixed(4);
+  if (pruneBtn) pruneBtn.addEventListener("click", () => {
+    pruning = !pruning;
+    pruneBtn.classList.toggle("primary", pruning);
+    pruneBtn.textContent = pruning ? "✂ 关闭剪枝" : "✂ 打开剪枝（最弱链 / 代价复杂度）";
+    if (alphaLine) alphaLine.style.display = pruning ? "flex" : "none";
+    render();
+  });
+  window.addEventListener("resize", render);
+  render();
+})();
+
+/* ================= demo 5 : tree viz + rules ================= */
+(function dtTreeViz() {
+  const svg = document.getElementById("dtTvTree");
+  if (!svg) return;
+  const rulesEl = document.getElementById("dtTvRules");
+  const infoEl = document.getElementById("dtTvInfo");
+  const impEl = document.getElementById("dtTvImp");
+  if (!rulesEl || !infoEl) return;
+
+  const tree = buildTree(DT_PTS, "gini", 3, 1);
+  let sel = tree.id;
+
+  function renderTree() {
+    const L = dtLayout(tree);
+    svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
+    const parts = [];
+    (function edges(n) {
+      if (n.leaf) return;
+      parts.push(dtEdgeSvg(L, n, n.left, "是"));
+      parts.push(dtEdgeSvg(L, n, n.right, "否"));
+      edges(n.left); edges(n.right);
+    })(tree);
+    (function nodes(n) {
+      const p = L.pos.get(n.id);
+      const isSel = n.id === sel;
+      const path = dtPath(tree, n) || [];
+      const onPath = path.some(e => e.node.id === sel);
+      let l1, l2;
+      if (n.leaf) { l1 = `预测：${n.pred === 1 ? "类别 1" : "类别 0"}`; l2 = `n=${n.n}`; }
+      else { l1 = `${SHORT[n.fi]} ≤ ${n.t.toFixed(2)}`; l2 = `n=${n.n}  增益 ${n.gain.toFixed(3)}`; }
+      const style = onPath && !isSel ? ' style="stroke:#45d7ff;stroke-width:1.8"' : "";
+      parts.push(`<g class="dt-node${n.leaf ? " leaf" : ""}${isSel ? " sel" : ""}" data-id="${n.id}"><rect x="${p.x - 48}" y="${p.y}" width="96" height="34" rx="9"${style}></rect>` +
+        `<text x="${p.x}" y="${p.y + 14}">${l1}</text><text class="sub" x="${p.x}" y="${p.y + 27}">${l2}</text></g>`);
+      if (!n.leaf) { nodes(n.left); nodes(n.right); }
+    })(tree);
+    svg.innerHTML = parts.join("");
+  }
+  function renderRules() {
+    rulesEl.innerHTML = dtLeaves(tree).map(lf => {
+      const path = dtPath(tree, lf) || [];
+      const cond = path.map(e => `${SHORT[e.node.fi]} ${e.side === "left" ? "≤" : ">"} ${e.node.t.toFixed(2)}`).join(" 且 ");
+      return `<div class="dt-rule${lf.id === sel ? " on" : ""}" data-id="${lf.id}">若 <b>${cond || "（全部样本）"}</b>，则预测 <b>${lf.pred === 1 ? "类别 1" : "类别 0"}</b>（覆盖 ${lf.n} 个样本，正 ${lf.dist[1]} / 负 ${lf.dist[0]}）</div>`;
+    }).join("");
+    rulesEl.querySelectorAll(".dt-rule").forEach(r => r.addEventListener("click", () => { sel = parseInt(r.dataset.id, 10); renderAll(); }));
+  }
+  function renderInfo() {
+    const n = dtFind(tree, sel);
+    if (!n) return;
+    const path = dtPath(tree, n) || [];
+    const cond = path.map(e => `${SHORT[e.node.fi]} ${e.side === "left" ? "≤" : ">"} ${e.node.t.toFixed(2)}`).join(" 且 ");
+    const imp = impGini(n.pts.map(x => x[2]));
+    infoEl.innerHTML = `<b>${n.leaf ? "叶节点" : "内部节点"}</b> ｜ 路径条件：${cond || "（根节点）"}<br>样本数 <b>${n.n}</b> ｜ 正类 <b>${n.dist[1]}</b> / 负类 <b>${n.dist[0]}</b> ｜ 基尼 <b>${imp.toFixed(3)}</b>` +
+      `<div class="purity" style="margin-top:8px">
+        <div class="purity-row lo"><span>正类占比</span><span class="purity-bar"><i style="width:${(n.dist[1] / n.n * 100).toFixed(1)}%;background:linear-gradient(90deg,var(--pink),var(--amber))"></i></span><span class="pv">${(n.dist[1] / n.n * 100).toFixed(1)}%</span></div>
+        <div class="purity-row lo"><span>负类占比</span><span class="purity-bar"><i style="width:${(n.dist[0] / n.n * 100).toFixed(1)}%"></i></span><span class="pv">${(n.dist[0] / n.n * 100).toFixed(1)}%</span></div>
+      </div>`;
+  }
+  function renderImp() {
+    const imp = [0, 0];
+    (function w(n) {
+      if (n.leaf) return;
+      const before = impGini(n.pts.map(x => x[2]));
+      const after = n.left.pts.length / n.pts.length * impGini(n.left.pts.map(x => x[2])) + n.right.pts.length / n.pts.length * impGini(n.right.pts.map(x => x[2]));
+      imp[n.fi] += n.n * (before - after);
+      w(n.left); w(n.right);
+    })(tree);
+    const s = imp[0] + imp[1] || 1;
+    impEl.innerHTML = imp.map((v, i) => `<div class="imp-row"><span>${SHORT[i]}</span><span class="imp-bar"><i style="width:${(v / s * 100).toFixed(1)}%"></i></span><span class="iv">${(v / s * 100).toFixed(1)}%</span></div>`).join("") +
+      `<div class="dt-note">基尼重要度只回答「这个特征被用了多少」，不告诉你方向；连续特征因为可切点多，重要度会被系统性高估。</div>`;
+  }
+  function renderAll() { renderTree(); renderRules(); renderInfo(); renderImp(); }
+  svg.addEventListener("click", ev => {
+    const g = ev.target.closest(".dt-node");
+    if (!g) return;
+    sel = parseInt(g.dataset.id, 10);
+    renderAll();
+  });
+  renderAll();
+})();
+
+
+/* =========================================================
+   6. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "决策树的一个内部节点，本质上在做一件什么事？", opts: ["计算样本之间的距离", "问一个「特征 f 是否 ≤ 阈值 t」并把样本分成两堆", "把标签做 one-hot 编码", "随机挑一个特征"], a: 1,
+      exp: "决策树就是一串 if / else。每个内部节点问一句话（特征 ≤ 阈值），把样本分成「是」和「否」两堆；叶节点不再问了，直接输出类别。所以整棵树的预测过程 = 走几步 if / else。" },
+    { q: "某个连续特征有 10 个不同的取值，CART 只需要试多少个候选阈值？", opts: ["10 个", "9 个", "100 个", "1 个"], a: 1,
+      exp: "任意落在两个相邻不同取值之间的阈值，分出来的左右两组样本完全一样，所以只需要试这 10 个取值形成的 9 个相邻中点：(xᵢ+xᵢ₊₁)/2。n 个取值 → n−1 个候选阈值。" },
+    { q: "信息增益（Information Gain）的定义是？", opts: ["子节点的熵之和", "父节点的不纯度 − 子节点按样本比例加权后的不纯度", "样本数量的方差", "特征之间的相关系数"], a: 1,
+      exp: "任何分裂准则都套同一个模板：IG(S,A) = Imp(S) − Σ_v (|S_v|/|S|)·Imp(S_v)。它衡量的是「这一刀让父节点变得干净了多少」。熵、基尼、错分率只是 Imp 的三种不同刻度。" },
+    { q: "把树加深到训练集准确率 100% 之后，验证集准确率开始下降，这说明什么？", opts: ["模型还不够深，应该继续加深", "这是过拟合，需要剪枝或限制深度", "标签噪声应该被强行记住", "学习率设置错了"], a: 1,
+      exp: "训练误差降、验证误差升，是过拟合的典型信号。树会一直长到每个叶节点纯净，那时它记住的往往已是噪声。解法是预剪枝（max_depth / min_samples_leaf）或后剪枝（ccp_alpha）。" },
+    { q: "scikit-learn 的 ccp_alpha 参数控制的是什么？", opts: ["特征重要度怎么归一化", "后剪枝的代价复杂度阈值 λ", "随机种子", "分裂准则"], a: 1,
+      exp: "ccp_alpha 是代价复杂度剪枝（cost-complexity pruning）的强度：子树风险 R_α(T)=R(T)+α|T|；内部节点有效 α=[R(t)−R(T_t)]/(|T_t|−1)，其中 R 是按样本比例加权的误差/风险（sklearn 内部按不纯度计算）。α 小于 ccp_alpha 的节点会被合并回叶子，值越大树越小。" },
+    { q: "关于决策树的特征重要度（基尼重要度），下面哪句是对的？", opts: ["它一定不会偏向某类特征", "它只告诉你特征被用了多少，不告诉你方向", "它等于该特征的相关系数", "它和随机森林的重要度完全等价"], a: 1,
+      exp: "基尼重要度 = 该特征在所有分裂中带来的加权不纯度下降之和。它有两个已知问题：一是系统性偏向可切点多的（高基数 / 连续）特征；二是只回答「用了多少」，不回答「越大越可能买」这类方向性问题。想要更可靠的答案可用排列重要度或 SHAP。" },
+    { q: "把连续特征从「元」换成「万元」再训练 CART，理想情况下会怎样？", opts: ["树结构和切分完全变掉", "只是单调缩放，排序与分裂增益不变，树结构基本不变", "一定变成回归树", "只能处理二分类"], a: 1,
+      exp: "树只依赖特征值的排序和相对间隔比例；单调变换不改变候选切分对应的左右样本集合，也不改变不纯度增益，所以理想情况下树不变（浮点/分箱实现可能有细节差异）。因此树不需要标准化，但类别编码、缺失值与特征工程仍然重要。" },
+    { q: "逻辑回归和随机森林输出的概率，下面哪句更准确？", opts: ["两者都天然完全校准", "逻辑回归输出概率但通常仍需校准；随机森林投票比例也未必校准", "随机森林天然给出校准概率，逻辑回归不能输出概率", "概率永远等于真实频率，不需要检查"], a: 1,
+      exp: "逻辑回归输出的是 sigmoid 形式的概率，但模型设定、训练分布和类别不平衡都可能让概率偏离真实频率，需要校准曲线检验，并可用 Platt/isotonic 校准；随机森林的投票比例/平均叶纯度同样未必校准，预测概率前要检查校准。" },
+    { q: "下面哪项正确描述了 ID3、C4.5 与 CART？", opts: ["三者都只支持二叉分裂", "ID3 用熵+信息增益、多路分裂；C4.5 改用增益率并支持连续/缺失值；CART 用二叉分裂、基尼（分类）或 MSE/MAE（回归）", "CART 只能用信息增益", "C4.5 不支持缺失值"], a: 1,
+      exp: "ID3 用熵+信息增益且支持多路分支；C4.5 用增益率缓解多路偏好，支持连续特征与缺失值（带权分支）；CART 每个内部节点二叉，分类默认基尼，回归用 MSE/MAE 下降，sklearn 实现的是 CART 且需先填补缺失值。回归树叶节点分别用均值（MSE）或中位数（MAE）。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QCLS = "q", OCLS = "opt";
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QCLS}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OCLS}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll("." + OCLS).forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.${QCLS}[data-q="${qi}"]`).querySelectorAll("." + OCLS).forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经可以给别人讲决策树了 🎉" :
+        score >= 6 ? "不错！回看错题对应章节就稳了。" : "别急，回到 02～05 节再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

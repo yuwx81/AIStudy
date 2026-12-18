@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的强化学习入门图解：用大白话讲清 MDP、Bellman 方程、Q-learning、探索与利用、策略梯度与 RLHF，配多个互动演示。">
+<title>Learning From Rewards · 大白话图解强化学习</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>强化学习 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#mdp">MDP</a>
+      <a href="#qlearning">网格世界</a>
+      <a href="#explore">探索利用</a>
+      <a href="#pg">策略梯度</a>
+      <a href="#rlhf">RLHF</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 从奖励到策略</div>
+        <h1><span class="g">Learning From<br>Rewards</span></h1>
+        <p class="hero-cn">强化学习不告诉你「正确答案」，它<em>只告诉你做得好不好</em></p>
+        <p class="lead">监督学习是「老师给标准答案，你照着抄」；强化学习是「没有答案，只有打分」，智能体在环境里反复试错，靠奖励信号自己摸出一套好策略。这一页从智能体 / 环境 / 状态 / 动作 / 奖励讲起，亲手跑一个 Q-learning 网格世界，再聊透「探索 vs 利用」以及它和大模型 RLHF 的关系。</p>
+        <div class="btn-row">
+          <a class="btn" href="#qlearning">直接玩网格世界 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#explore">试试探索与利用</a>
+        </div>
+        <div class="hero-meta">
+          <span>🎮 <b>智能体 / 环境 / 奖励 / 策略</b></span>
+          <span>🧪 全部演示均为教学示意</span>
+          <span>🤖 连到 RLHF 与大模型对齐</span>
+          <span>⏱️ 约 30 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="178" rx="150" ry="96"/>
+          <ellipse class="ring" cx="210" cy="178" rx="104" ry="64"/>
+          <path class="arc a1" d="M210 178 C120 40 40 80 58 178"/>
+          <path class="arc a2" d="M210 178 C300 40 380 80 362 178"/>
+          <path class="arc a3" d="M58 178 C150 210 270 210 362 178"/>
+          <circle cx="58" cy="178" r="20" class="node" stroke="#45d7ff"/>
+          <circle cx="210" cy="82" r="16" class="node" stroke="#9b8cff"/>
+          <circle cx="362" cy="178" r="20" class="node" stroke="#ff6fae"/>
+          <circle cx="210" cy="178" r="30" class="node glow" stroke="#45d7ff"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">s</text>
+          <text x="58" y="208">动作 a</text>
+          <text x="210" y="66">状态 s′</text>
+          <text x="362" y="208">奖励 r</text>
+          <text x="210" y="258" style="font-size:10px">试错 → 打分 → 改策略 → 再试</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>⟨s,a,r,s′⟩</b><span>一次交互的四元组</span></div>
+      <div class="stat"><b>γ</b><span>折扣因子：未来的奖励打几折</span></div>
+      <div class="stat"><b>ε</b><span>探索概率：偶尔不按最优走</span></div>
+      <div class="stat"><b>Q(s,a)</b><span>在状态 s 做动作 a 有多值</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「强化学习入门地图」与四个核心问题</summary>
+      <div class="abstract-body">
+        <p>强化学习的循环永远是一个环：<b>智能体在状态 s 选动作 a → 环境给出新状态 s′ 和奖励 r → 智能体用这个反馈更新策略 → 再来一次</b>。目标不是某一步拿高分，而是让<b>长期累计折扣奖励</b>最大。</p>
+        <p>读这一页时盯住四个问题：<b>① 世界怎么建模？</b>（MDP） <b>② 价值怎么算？</b>（Bellman / Q） <b>③ 探索还是利用？</b>（ε-greedy） <b>④ 怎么直接优化策略？</b>（策略梯度 / PPO）。</p>
+        <div class="contrib">
+          <span><b>价值法</b> 先学 Q(s,a)，再按最大值选动作</span>
+          <span><b>策略法</b> 直接学 π(a|s)，适合连续动作</span>
+          <span><b>Actor-Critic</b> 两者结合，边评估边改进</span>
+          <span><b>RLHF</b> 用人类偏好当奖励，对齐大模型</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这十块砖认清</span></h2>
+      <p class="sub">强化学习的术语看着多，其实都在描述「谁在什么情况下做了什么、拿到多少分」。每块砖记一个类比就够。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>智能体 Agent</h3>
+        <p>做决定、会学习的那个「玩家」。可以是走迷宫的小人，也可以是一个神经网络。<span class="say">它就是坐在屏幕前按方向键的你</span>，只不过按得快、还会记笔记。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>环境 Environment</h3>
+        <p>智能体之外的整个世界：迷宫、棋盘、游戏、用户。<span class="say">它负责出题和打分</span>：你做个动作，它就回一个新局面和一个分数。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>状态 State（s）</h3>
+        <p>当前的局面描述：你在哪、棋盘怎么摆、屏幕上是什么。<span class="say">相当于游戏存档</span>。好状态要包含做决定所需的关键信息。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>动作 Action（a）</h3>
+        <p>智能体能做的选择：上下左右、买或卖、输出哪个 token。<span class="say">动作空间 discrete（几个按钮）或 continuous（方向盘的角度）</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>奖励 Reward（r）</h3>
+        <p>环境给的即时分数：吃到金币 +1，撞墙 −1。<span class="say">它是强化学习唯一的「老师」</span>。注意 RL 优化的是长期累计奖励，不是眼前这一分。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>策略 Policy（π）</h3>
+        <p>从状态到动作的「行为准则」：<span class="mono">π(a|s)</span> 表示在状态 s 选动作 a 的概率。<span class="say">策略就是玩家的打法风格</span>，RL 学的就是它。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>价值函数 Value V(s)</h3>
+        <p>「待在状态 s，往后平均能拿多少分」。<span class="say">它是局面评分表</span>：V 高的状态值得去。V 看「局面」，Q 看「局面 + 具体动作」。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>Q 值 Q(s,a)</h3>
+        <p>「在状态 s 执行动作 a 后，往后能拿的期望回报」。<span class="say">它是每格按钮的报价单</span>。Q-learning 就是把这张表越算越准，然后专挑贵的按。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>回合 / 回报 Episode / Return</h3>
+        <p>从开局到结束的一整局叫一个回合；<b>回报</b>是这一局奖励的折扣总和 <span class="mono">Gₜ = Σ<sub>k≥0</sub> γᵏ rₜ₊ₖ₊₁</span>。<span class="say">一局游戏的总分（未来分打折）</span>。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>折扣因子 γ（gamma）</h3>
+        <p>通常取 <b>0 ≤ γ &lt; 1</b>，决定未来奖励打几折。<span class="say">γ 小＝只顾眼前，γ 大＝愿意为长远铺路</span>。取 γ&lt;1 才能保证无限期任务的折扣回报有界、便于收敛；γ=1 在无限期情形可能发散，但在有限期/回合制任务中可以使用。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>智能体在<b>状态 s</b> 按<b>策略 π</b> 选<b>动作 a</b>，<b>环境</b>回给<b>奖励 r</b>和新状态 s′；<b>Q / V</b> 是把未来奖励折算成「当前值多少钱」的估值表，<b>γ</b> 决定给未来打几折。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 MDP ============ -->
+<section id="mdp">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / MDP &amp; BELLMAN</div>
+      <h2>MDP 与马尔可夫性：<span class="g">「未来只取决于现在」</span></h2>
+      <p class="sub">强化学习通常把世界建模成<b>马尔可夫决策过程</b>（MDP）：一个五元组 <span class="mono">(S, A, P, R, γ)</span>——状态集合、动作集合、转移概率、奖励函数、折扣因子。它假设「已知现在，未来与过去无关」，这叫<b>马尔可夫性</b>。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card"><div class="ic">🧠</div><h3>马尔可夫性：不用翻旧账</h3><p class="small"><span class="mono">P(sₜ₊₁ | sₜ) = P(sₜ₊₁ | sₜ, sₜ₋₁, …)</span>。<span class="say">只要知道当前存档，怎么走到这儿的并不重要</span>。如果状态信息不够，就把它补全（比如给游戏画面加历史帧）。</p></div>
+      <div class="card v"><div class="ic">🔁</div><h3>Bellman 思想：价值 = 即时 + 打折的未来</h3><p class="small">一个状态的价值，等于「眼前奖励」加上「下一状态价值 × γ」。这个把大问题拆成一步的递推，是所有 RL 价值算法的地基。</p></div>
+    </div>
+
+    <div class="mini-formula reveal">V<sub>π</sub>(s) = E<sub>a~π, s′~P</sub>[ r + γ · V<sub>π</sub>(s′) | s ]</div>
+    <div class="mini-formula reveal">Q*(s,a) = E<sub>s′~P</sub>[ r + γ · max<sub>a′</sub> Q*(s′, a′) | s, a ]</div>
+    <p class="small muted reveal" style="margin-top:8px">第一式是给定策略 π 的 Bellman 期望方程：对当前动作 a~π 和下一状态 s′~P 取条件期望。第二式是 Bellman <b>最优</b>方程，Q-learning 用它当目标：<b>max</b> 表示假设未来会选最优动作（贪心最优算子），而<b>自举（bootstrapping）</b>指的是用自己当前对下一状态价值的估计 <span class="mono">Q*(s′,a′)</span> 来构造当前更新目标——不是指那个 max。Q-learning 同时用了「最优目标 + 自举」。</p>
+
+    <div class="callout violet reveal" style="margin-top:20px">
+      <b>为什么 γ 很重要：</b>γ=0 时只看眼前这一分，像只顾抢糖的小孩；γ 越接近 1 越愿意绕远路拿大奖励，像会存钱的成年人。通常取 <b>0 ≤ γ &lt; 1</b>：γ&lt;1 让无限期任务的折扣回报保持有界、是很多收敛结论的条件；γ=1 在无限期情形可能发散，但有限期/回合制任务可用。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 Q-LEARNING ============ -->
+<section id="qlearning">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / Q-LEARNING</div>
+      <h2>网格世界 Q-learning：<span class="g">让一条贪心路径自己长出来</span></h2>
+      <p class="sub">4×4 小地图：🤖 从左上角出发，🎯 是终点（+10），🚧 是墙（撞上 −1 并原地不动），走一步 −1。每点一次「单步」，智能体按 ε-greedy 选动作，用 Bellman 公式更新一格 Q 值。多跑几百步，绿色边框标出的<b>贪心路径</b>就会浮现。全部为教学示意，随机数和更新都是确定性的。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 4×4 网格世界：单步更新 Q，快进看路径涌现
+        <span class="tag">教学示意 · 确定性演示</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <button class="btn-sm primary" id="qlStep">单步 →</button>
+          <button class="btn-sm" id="qlFast">快进 200 步 ⏩</button>
+          <button class="btn-sm" id="qlReset">↺ 重置 Q 表</button>
+          <span class="walk-counter" id="qlInfo">步 0 · 回合 0</span>
+        </div>
+        <div class="grid2">
+          <div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:1px;margin-bottom:8px">世界地图 · 绿框 = 当前贪心路径</div>
+            <div id="qlGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div>
+            <div class="lab-stats" style="margin-top:12px">
+              <span class="lab-stat">ε = <b>0.25</b></span>
+              <span class="lab-stat">α = <b>0.5</b></span>
+              <span class="lab-stat">γ = <b>0.9</b></span>
+              <span class="lab-stat">到达终点 <b id="qlEp">0</b> 次</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:1px;margin-bottom:8px">Q 值表 · 当前状态高亮</div>
+            <div class="table-wrap" id="qlTableWrap" style="max-height:330px;overflow:auto"></div>
+          </div>
+        </div>
+        <p class="small muted" style="font-size:12.3px;margin:14px 0 0">教学示意：Q 表初始全 0，更新式 <span class="mono">Q(s,a) ← Q(s,a) + α[r + γ·max<sub>a′</sub> Q(s′,a′) − Q(s,a)]</span>。其中 <span class="mono">r + γ·max Q(s′,·)</span> 是目标：用当前对下一状态的价值估计来更新当前估计，这就是<b>自举</b>；max 则体现 Q-learning 的 off-policy 最优动作假设。随机数用固定种子生成，因此每次重置后跑同样步数结果一致；贪心路径只取到终点或出现环为止。</p>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>初始 Q 全 0 → 乱走</span><span>撞墙/出界扣分 → Q 变负</span><span>终点奖励沿路径往回「传染」</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 EXPLORE VS EXPLOIT ============ -->
+<section id="explore">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / EXPLORE vs EXPLOIT</div>
+      <h2>探索 vs 利用：<span class="g">要不要试一把没吃过的那家店？</span></h2>
+      <p class="sub">多臂老虎机是最干净的试验场：四台机器各有固定的真实收益（教学示意：0.15 / 0.35 / 0.55 / 0.92），但你事先不知道哪台最好。<b>利用</b>＝一直拉目前看起来最好的；<b>探索</b>＝偶尔乱拉试试别的。ε-greedy 的规则很简单：以 ε 的概率随机选，否则选当前估计最高的。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 拖动 ε，对比四条累计奖励曲线（400 次拉动）
+        <span class="tag">教学示意 · 可拖动</span>
+      </div>
+      <div class="demo-body">
+        <div class="range-line"><span>探索概率 ε =</span><input type="range" id="banditEps" min="0" max="1" step="0.01" value="0.1" aria-label="探索概率 epsilon"><output id="banditEpsOut">0.10</output></div>
+        <div class="controls" style="margin-top:12px">
+          <button class="btn-sm primary" id="banditRun">▶ 重新跑一遍</button>
+          <span class="muted" style="font-size:12px">噪声与随机数固定，同一 ε 的曲线稳定可复现</span>
+        </div>
+        <div class="lr-chart" style="margin-top:12px"><canvas id="banditCanvas" width="620" height="300" aria-label="不同探索率下的累计奖励对比"></canvas></div>
+        <div class="legend-inline" id="banditLegend" style="margin-top:10px"></div>
+        <p class="small muted" style="font-size:12.5px;margin-top:10px">教学示意：奖励＝机器真实收益＋固定噪声；ε=0 时一开始就锁定 0 号臂（因为估计都是 0），再也不探索，所以累计奖励垫底——这就是「只利用不探索」的代价。</p>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>ε=0：快但可能永远错过最优臂</span><span>ε=1：纯随机，信息多但奖励低</span><span>小 ε 常是实用折中</span></div>
+    </div>
+
+    <h4 class="reveal" style="margin-top:24px">除了 ε-greedy，还有哪些探索办法？</h4>
+    <div class="grid4 reveal" style="margin-top:10px">
+      <div class="card"><h4 style="margin-top:0">🎲 ε-greedy 衰减</h4><p class="small">训练初期 ε 大、多试错；随着步数增加让 ε 逐步衰减（如 1→0.05），后期趋于利用。DQN 常用这种 schedule。</p></div>
+      <div class="card v"><h4 style="margin-top:0">🌡️ Softmax / Boltzmann</h4><p class="small">按 Q 值概率采样：<span class="mono">P(a) ∝ exp(Q(a)/τ)</span>。τ 高更随机、τ 低更接近贪心；比 ε-greedy 更平滑地偏向高价值动作。</p></div>
+      <div class="card a"><h4 style="margin-top:0">📊 UCB 置信上界</h4><p class="small">给探索不足的动作加奖励：<span class="mono">a = argmax [Q(a) + c√(ln t / N(a))]</span>。访问越少 bonus 越大，适合多臂老虎机。</p></div>
+      <div class="card"><h4 style="margin-top:0">🌀 熵正则</h4><p class="small">在策略梯度目标里加 <span class="mono">+β·H(π(·|s))</span> 鼓励策略保持随机性。连续控制与 PPO/RLHF 中常用，防止过早坍缩到确定性策略。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 POLICY GRADIENT ============ -->
+<section id="pg">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / POLICY GRADIENT</div>
+      <h2>策略梯度 / Actor-Critic / PPO / DQN：<span class="g">绕过 Q 表，直接学打法</span></h2>
+      <p class="sub">Q-learning 先给每个动作「报价」，再挑最贵的。另一条路是直接把策略 <span class="mono">π(a|s)</span> 参数化，用梯度把它往「高回报动作」推。两条路各有地盘，现代大模型对齐用的 PPO 就是策略梯度家族的一员。</p>
+    </div>
+
+    <div class="mini-formula reveal">∇J(θ) = E<sub>τ~π<sub>θ</sub></sub>[ Σ<sub>t</sub> ∇ log π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) · ( G<sub>t</sub> − b(s<sub>t</sub>) ) ]</div>
+    <p class="small muted reveal" style="margin-top:6px">直觉：如果某个动作后来拿到了高于基线的回报，就把它在对数概率上的梯度放大——「这样的动作以后多做点」。其中 <span class="mono">G_t</span> 是从 t 时刻起的折扣回报，<span class="mono">b(s_t)</span> 是<b>基线</b>（通常取状态价值 <span class="mono">V(s_t)</span>）；只要基线不依赖动作，减去它不改变期望梯度，却能显著降低方差。用 <span class="mono">A_t = Q(s_t,a_t) − V(s_t)</span>（优势）代替 <span class="mono">G_t−b</span> 表示「这个动作比状态平均水平好多少」。</p>
+    <div class="mini-formula reveal" style="font-size:14.5px">A<sub>t</sub> = Q(s<sub>t</sub>,a<sub>t</sub>) − V(s<sub>t</sub>)　；　A<sub>t</sub><sup>GAE(γ,λ)</sup> = Σ<sub>l≥0</sub> (γλ)<sup>l</sup> δ<sub>t+l</sub>，δ<sub>t</sub> = r<sub>t+1</sub> + γV(s<sub>t+1</sub>) − V(s<sub>t</sub>)</div>
+    <p class="small muted reveal" style="margin-top:4px">GAE（广义优势估计）把多步 TD 误差 δ 做指数加权：λ=0 只看一步（偏差大、方差小），λ=1 接近蒙特卡洛回报（无偏、方差大）。它把「Critic 的价值估计」和「策略梯度」连接起来，是现代 Actor-Critic / PPO 的常用配置。</p>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card"><div class="ic">🎯</div><h3>DQN：把 Q 表换成神经网络</h3><p class="small">状态太多时存不下 Q 表，就用网络近似 <span class="mono">Q(s,a;θ)</span>。<b>经验回放</b>把交互存入 buffer 随机抽样复用样本；<b>目标网络</b>用定期冻结同步的 <span class="mono">θ⁻</span> 计算目标，避免预测值与目标同时抖动。损失用 MSE 或 Huber，探索用 ε-greedy 并逐步衰减。<span class="kw">代表成就：直接靠像素玩 Atari。</span></p></div>
+      <div class="card v"><div class="ic">📈</div><h3>策略梯度：直接优化 π</h3><p class="small">不再绕道价值表，直接对策略参数求梯度。天然支持<b>连续动作</b>：用高斯、Beta 等可采样分布参数化策略并从中采样（离散则用 Softmax 类别分布）。代价是方差大、样本利用率低，需要基线/优势降方差。</p></div>
+      <div class="card a"><div class="ic">🎭</div><h3>Actor-Critic：演员 + 评论家</h3><p class="small"><b>Actor</b> 负责选动作；<b>Critic</b> 用 <span class="mono">V(s)</span> 评估<b>状态</b>的期望回报（不是评估某个动作），动作好坏用 <span class="mono">Q(s,a)</span> 或优势 <span class="mono">A=Q−V</span> 衡量。Critic 提供基线/优势，帮 Actor 降低方差。现代 RL 的主流骨架。</p></div>
+      <div class="card"><div class="ic">🛡️</div><h3>PPO：别把策略改得太猛</h3><p class="small">PPO 是一种<b>策略优化算法 / RL 算法</b>（不是像 Adam 那样的优化器）。它用重要性采样比率 <span class="mono">r_t = πθ(a_t|s_t)/π_old(a_t|s_t)</span> 和在 <span class="mono">[1−ε,1+ε]</span> 裁剪的代理目标，限制每次更新幅度，让训练更稳。它属于 on-policy，也是 RLHF 中最常用的策略优化算法之一。</p></div>
+    </div>
+
+    <div class="mini-formula reveal" style="font-size:14.5px">DQN 目标：y<sub>t</sub> = r<sub>t+1</sub> + γ · max<sub>a′</sub> Q(s<sub>t+1</sub>,a′; θ<sup>−</sup>)　；　L(θ) = E[ ( y<sub>t</sub> − Q(s<sub>t</sub>,a<sub>t</sub>; θ) )<sup>2</sup> ]（或用 Huber）</div>
+    <div class="mini-formula reveal" style="font-size:14.5px">PPO 比率与裁剪目标：L<sup>CLIP</sup>(θ) = E<sub>t</sub>[ min( r<sub>t</sub>(θ)A<sub>t</sub>, clip(r<sub>t</sub>(θ), 1−ε, 1+ε)·A<sub>t</sub> ) ]</div>
+    <p class="small muted reveal" style="margin-top:4px">PPO 的 A<sub>t</sub> 常由 GAE 估计；一批旧策略 π<sub>old</sub> 采的数据只做若干轮更新，之后就丢弃重采。逻辑链：V/Q 估值 → 优势 A_t（或 GAE）衡量动作比平均好多少 → 策略梯度用 A_t 加权 → PPO 再用 clip 限制单次更新别把策略推太远。</p>
+
+    <div class="callout blue reveal" style="margin-top:14px">
+      <b>on-policy vs off-policy：</b>看「采样数据的行为策略」和「正在优化的目标策略」是否一致。<b>on-policy</b> 一致，如 SARSA、REINFORCE、PPO，数据用完要重新采；<b>off-policy</b> 可以不同，如 <b>Q-learning / DQN</b> 用 ε-greedy 行为策略探索，却用 <span class="mono">max<sub>a′</sub>Q(s′,a′)</span> 学习贪心目标策略（配合经验回放复用旧数据）。SARSA 的更新则用实际下一步动作 a′：<span class="mono">Q(s,a) ← Q(s,a)+α[r+γQ(s′,a′)−Q(s,a)]</span>。
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:20px">
+      <table>
+        <thead><tr><th>方法</th><th>学什么</th><th>on/off-policy</th><th>动作空间</th><th>优点</th><th>短板</th></tr></thead>
+        <tbody>
+          <tr><td><b>Q-learning / DQN</b></td><td>价值 Q(s,a)，再贪心选动作</td><td>off-policy</td><td>离散为主</td><td class="good">配合经验回放可复用样本、样本效率较高、思路清晰</td><td>连续动作难处理；训练需目标网络等稳定技巧</td></tr>
+          <tr><td><b>SARSA</b></td><td>价值 Q(s,a)，用实际下一动作 a′ 更新</td><td>on-policy</td><td>离散</td><td class="good">考虑自身探索行为，更保守</td><td>必须按当前策略采样</td></tr>
+          <tr><td><b>策略梯度 / REINFORCE</b></td><td>策略 π(a|s) 本身</td><td>on-policy</td><td>离散 + 连续</td><td class="good">直接、支持随机策略</td><td>方差大、慢</td></tr>
+          <tr><td><b>Actor-Critic</b></td><td>策略 + 价值，两者协作</td><td>常见 on-policy</td><td>通用</td><td class="good">方差更低、效率高</td><td>两套网络要平衡</td></tr>
+          <tr><td><b>PPO</b></td><td>带裁剪约束的策略（A_t 常来自 GAE）</td><td>on-policy</td><td>通用</td><td class="good">稳定、易实现</td><td>仍是 on-policy，较费样本</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 RLHF ============ -->
+<section id="rlhf">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / RLHF &amp; LLM</div>
+      <h2>RLHF 与大模型的联系：<span class="g">让「打分」代替「标准答案」</span></h2>
+      <p class="sub">语言模型预训练后只会「续写」，不一定「听话」。RLHF（基于人类反馈的强化学习）把人类的偏好变成奖励信号，让模型学会更有用、更安全的回答。典型三步：</p>
+    </div>
+
+    <div class="grid3 reveal">
+      <div class="card"><div class="ic">1️⃣</div><h3>SFT 监督微调</h3><p class="small">先收集高质量的「问题—好回答」示范，做一遍监督微调，得到一个会按指令说话的起点模型。</p></div>
+      <div class="card v"><div class="ic">2️⃣</div><h3>训练奖励模型 RM</h3><p class="small">对同一个问题让模型给出多个回答，人类只做<b>排序</b>（A 比 B 好）。用这些偏好数据训练一个打分器，模仿人类偏好。</p></div>
+      <div class="card a"><div class="ic">3️⃣</div><h3>用 PPO 微调策略</h3><p class="small">把模型当策略、RM 的分数当奖励，用 <span class="kw a">PPO</span> 优化；再加一项 KL 惩罚，约束策略不要偏离<b>参考模型（reference，通常就是上一步的 SFT 模型）</b>太远，防止为了刷分而胡言乱语。</p></div>
+    </div>
+
+    <div class="callout violet reveal" style="margin-top:22px">
+      <b>为什么这里用 RL：</b>「什么是好回答」很难写成标准答案，但人类能比较哪个更好。RL 恰好擅长在<b>没有唯一正确答案、只有好坏信号</b>的场景里优化。想看大模型本体怎么工作，接着读 <a href="llm.html">大模型图解</a>；想看生成式模型的另一半版图，见 <a href="generative.html">生成模型图解</a>。
+    </div>
+    <div class="callout pink reveal" style="margin-top:12px">
+      <b>RLHF 的局限：</b>奖励模型只是人类偏好的近似，可能被「钻空子」（reward hacking）；人类的偏好本身也会变。后续的 DPO 等方法无需显式训练奖励模型和跑 PPO，直接用偏好对（chosen / rejected）优化策略，但仍需参考模型 π<sub>ref</sub> 与 β 等超参控制偏离程度。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">9 道题，覆盖 MDP、Bellman、Q-learning、探索利用、策略梯度与 RLHF。点选项立刻看解析。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">强化学习 · 大白话图解</div>
+      <div>为「懂技术、但没系统学过强化学习」的读者制作。网格世界与老虎机的数据、随机数与曲线均为教学示意，不是任何真实实验结果；数值为帮助理解而设。</div>
+      <div class="srcs">
+        <span>📄 Bellman <a href="https://en.wikipedia.org/wiki/Bellman_equation" target="_blank" rel="noopener">Bellman Equation</a> · Watkins &amp; Dayan <a href="https://link.springer.com/article/10.1007/BF00992698" target="_blank" rel="noopener">Q-learning (1992)</a></span>
+        <span>🎯 Mnih et al. <a href="https://www.nature.com/articles/nature14236" target="_blank" rel="noopener">Human-level control through deep RL (DQN, 2015)</a> · Schulman et al. <a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">PPO (2017)</a></span>
+        <span>🤖 Ouyang et al. <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions (RLHF, 2022)</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://spinningup.openai.com/en/latest/" target="_blank" rel="noopener">OpenAI Spinning Up · RL 入门</a></div>
+      <div><a href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank" rel="noopener">Sutton &amp; Barto · RL: An Introduction</a></div>
+      <div><a href="llm.html">大模型图解（本系列）</a> · <a href="generative.html">生成模型图解</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll （复用 token.html chrome） */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const allLinks = [...document.querySelectorAll(".nav nav a")];
+  const links = allLinks.filter(a => { const h = a.getAttribute("href"); return h && h[0] === "#" && document.querySelector(h); });
+  const sections = links.map(a => document.querySelector(a.getAttribute("href")));
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (bar) bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* ---------- 02 网格世界 Q-learning ---------- */
+(function qlearnDemo() {
+  const grid = $("#qlGrid"), tableWrap = $("#qlTableWrap"), info = $("#qlInfo"), epOut = $("#qlEp");
+  if (!grid || !tableWrap || !info) return;
+  const WALLS = new Set([5, 10]), GOAL = 15, START = 0;
+  const ALPHA = .5, GAMMA = .9, EPS = .25;
+  const DIRS = ["上", "下", "左", "右"];
+  let Q, cur, steps, episodes, seed;
+  function reset() {
+    Q = Array.from({ length: 16 }, () => [0, 0, 0, 0]);
+    cur = START; steps = 0; episodes = 0; seed = 987654321;
+  }
+  function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+  function trans(s, a) {
+    let row = Math.floor(s / 4), col = s % 4, r = -1, ns = s;
+    if (a === 0) row--; else if (a === 1) row++; else if (a === 2) col--; else col++;
+    if (row < 0 || row > 3 || col < 0 || col > 3) return { ns: s, r };
+    const t = row * 4 + col;
+    if (WALLS.has(t)) return { ns: s, r };
+    ns = t;
+    if (ns === GOAL) r = 10;
+    return { ns, r };
+  }
+  function choose(s) {
+    if (rnd() < EPS) return Math.floor(rnd() * 4);
+    let b = 0;
+    for (let k = 1; k < 4; k++) if (Q[s][k] > Q[s][b] + 1e-9) b = k;
+    return b;
+  }
+  function doStep() {
+    const s = cur, a = choose(s), out = trans(s, a);
+    const maxNext = out.ns === GOAL ? 0 : Math.max(Q[out.ns][0], Q[out.ns][1], Q[out.ns][2], Q[out.ns][3]);
+    Q[s][a] = Q[s][a] + ALPHA * (out.r + GAMMA * maxNext - Q[s][a]);
+    cur = out.ns; steps++;
+    if (cur === GOAL) { episodes++; cur = START; }
+  }
+  function greedyPath() {
+    const path = [START], seen = new Set([START]);
+    let s = START;
+    for (let i = 0; i < 16; i++) {
+      let b = 0;
+      for (let k = 1; k < 4; k++) if (Q[s][k] > Q[s][b] + 1e-9) b = k;
+      if (Q[s][b] <= .01) break;
+      const ns = trans(s, b).ns;
+      if (ns === s || seen.has(ns)) break;
+      seen.add(ns); path.push(ns); s = ns;
+      if (s === GOAL) break;
+    }
+    return path;
+  }
+  function render() {
+    const path = new Set(greedyPath());
+    grid.innerHTML = "";
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement("div");
+      cell.style.cssText = "aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(126,160,255,.16);background:rgba(255,255,255,.03);min-width:0;padding:2px";
+      if (path.has(i)) cell.style.boxShadow = "inset 0 0 0 2px rgba(79,224,160,.6)";
+      if (i === cur) cell.style.background = "rgba(69,215,255,.18)";
+      let icon = "", label = "";
+      if (i === GOAL) { icon = "🎯"; label = "终点 +10"; }
+      else if (WALLS.has(i)) { icon = "🚧"; label = "墙 −1"; }
+      else if (i === cur) { icon = "🤖"; label = "当前"; }
+      const maxq = Math.max(Q[i][0], Q[i][1], Q[i][2], Q[i][3]);
+      cell.innerHTML = '<div style="font-size:20px;line-height:1.1">' + icon + '</div>' +
+        '<div style="font-size:9px;color:#9fb4d4;line-height:1.2">' + (label || "Q " + maxq.toFixed(1)) + '</div>';
+      grid.appendChild(cell);
+    }
+    let html = '<table><thead><tr><th>状态</th><th>上</th><th>下</th><th>左</th><th>右</th></tr></thead><tbody>';
+    for (let s = 0; s < 16; s++) {
+      const hi = s === cur ? ' style="background:rgba(69,215,255,.1)"' : '';
+      html += '<tr' + hi + '><td>' + String(s).padStart(2, "0") + (s === GOAL ? " 🎯" : WALLS.has(s) ? " 🚧" : "") + '</td>' +
+        Q[s].map(v => '<td class="mono">' + v.toFixed(2) + '</td>').join("") + '</tr>';
+    }
+    html += '</tbody></table>';
+    tableWrap.innerHTML = html;
+    info.textContent = "步 " + steps + " · 回合 " + episodes;
+    if (epOut) epOut.textContent = episodes;
+  }
+  const bStep = $("#qlStep"), bFast = $("#qlFast"), bReset = $("#qlReset");
+  if (bStep) bStep.addEventListener("click", () => { doStep(); render(); });
+  if (bFast) bFast.addEventListener("click", () => { for (let i = 0; i < 200; i++) doStep(); render(); });
+  if (bReset) bReset.addEventListener("click", () => { reset(); render(); });
+  reset(); render();
+})();
+
+/* ---------- 03 探索 vs 利用：多臂老虎机 ---------- */
+(function banditDemo() {
+  const cv = $("#banditCanvas"); if (!cv) return;
+  const cx = cv.getContext("2d"); if (!cx) return;
+  const slider = $("#banditEps"); if (!slider) return;
+  const out = $("#banditEpsOut"), legend = $("#banditLegend"), runBtn = $("#banditRun");
+  const W = cv.width, H = cv.height, N = 400, ARMS = [.15, .35, .55, .92];
+  function run(eps, seed) {
+    const est = [0, 0, 0, 0], cnt = [0, 0, 0, 0], series = [];
+    let cum = 0, s = seed >>> 0;
+    function rnd() { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }
+    for (let i = 0; i < N; i++) {
+      let a;
+      if (rnd() < eps) a = Math.floor(rnd() * 4);
+      else { let b = 0; for (let k = 1; k < 4; k++) if (est[k] > est[b]) b = k; a = b; }
+      const r = ARMS[a] + (rnd() + rnd() + rnd() - 1.5) * .4;
+      cnt[a]++; est[a] += (r - est[a]) / cnt[a];
+      cum += r; series.push(cum);
+    }
+    return series;
+  }
+  function draw() {
+    const eps = +slider.value;
+    if (out) out.textContent = eps.toFixed(2);
+    const cfgs = [
+      { e: 0, c: "#45d7ff", n: "ε=0 纯利用" },
+      { e: .1, c: "#9b8cff", n: "ε=0.1" },
+      { e: eps, c: "#ffbe5c", n: "当前 ε=" + eps.toFixed(2) },
+      { e: 1, c: "#ff6fae", n: "ε=1 纯探索" }
+    ];
+    const series = cfgs.map((k, i) => run(k.e, 12345 + i * 777));
+    let max = 1;
+    series.forEach(a => a.forEach(v => { if (v > max) max = v; }));
+    cx.fillStyle = "#070b15"; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = "rgba(126,160,255,.10)"; cx.lineWidth = 1;
+    for (let g = 0; g <= 5; g++) {
+      const y = 24 + g / 5 * (H - 56);
+      cx.beginPath(); cx.moveTo(36, y); cx.lineTo(W - 12, y); cx.stroke();
+      cx.fillStyle = "rgba(190,205,230,.6)"; cx.font = "10px monospace";
+      cx.fillText(Math.round(max * (1 - g / 5)), 4, y + 3);
+    }
+    cx.strokeStyle = "rgba(160,180,220,.4)";
+    cx.beginPath(); cx.moveTo(36, H - 28); cx.lineTo(W - 12, H - 28); cx.stroke();
+    cfgs.forEach((k, i) => {
+      cx.beginPath();
+      for (let j = 0; j < N; j++) {
+        const x = 36 + j / (N - 1) * (W - 50);
+        const y = H - 28 - series[i][j] / max * (H - 56);
+        if (j === 0) cx.moveTo(x, y); else cx.lineTo(x, y);
+      }
+      cx.strokeStyle = k.c; cx.lineWidth = i === 2 ? 2.8 : 1.7; cx.stroke();
+    });
+    cx.fillStyle = "rgba(200,215,240,.8)"; cx.font = "11px monospace";
+    cx.fillText("累计奖励", 4, 16); cx.fillText("拉动次数 →", W - 88, H - 8);
+    if (legend) legend.innerHTML = cfgs.map(k => '<span><i style="background:' + k.c + '"></i>' + k.n + '</span>').join("");
+  }
+  slider.addEventListener("input", draw);
+  if (runBtn) runBtn.addEventListener("click", draw);
+  draw();
+})();
+
+/* ---------- 06 自测（JS 生成） ---------- */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "马尔可夫性说的是什么？", opts: ["未来取决于全部历史", "已知当前状态时，未来与更早的历史无关", "奖励必须为正", "动作空间必须有限"], a: 1,
+      exp: "P(sₜ₊₁|sₜ) = P(sₜ₊₁|sₜ,sₜ₋₁,…)：只要状态信息足够，怎么走到当前状态并不影响下一步。信息不够时就把历史补进状态里。" },
+    { q: "折扣因子 γ 越小，意味着什么？", opts: ["更看重长远回报", "更只看眼前奖励，更「短视」", "学习率更大", "奖励被放大"], a: 1,
+      exp: "γ 给未来奖励打折扣：γ→0 只在乎眼前这一分，γ→1 愿意为长远铺路。通常取 0≤γ<1，使无限期任务的折扣回报有界；γ=1 在无限期情形可能发散，但有限期/回合制可用。" },
+    { q: "Q 值 Q(s,a) 表示什么？", opts: ["状态 s 本身的好坏，与动作无关", "在状态 s 执行动作 a 后能拿到的期望折扣回报", "环境的转移概率", "策略的概率分布"], a: 1,
+      exp: "V(s) 评估「局面」，Q(s,a) 评估「局面 + 具体动作」。Q-learning 把这张报价表算准，然后按最大 Q 选动作。" },
+    { q: "ε-greedy 中的 ε 是什么？", opts: ["学习率", "以 ε 的概率随机探索，否则选当前最优动作", "折扣因子", "回合的数量"], a: 1,
+      exp: "ε 是探索概率。ε 大→多试新动作、信息足但奖励低；ε 小→多吃老本，可能错过更好的臂。" },
+    { q: "Q-learning 更新式里的 max Q(s′,a′) 体现了什么？", opts: ["随机探索", "假设未来选最优动作的贪心最优算子；用下一状态当前估计作目标则是自举", "奖励被清零", "策略被固定"], a: 1,
+      exp: "max 来自 Bellman 最优方程：假设下一步你会选最好的动作。自举（bootstrapping）另有所指——用自己当前对下一状态价值的估计来构造更新目标。Q-learning 同时用了最优目标和自举。" },
+    { q: "RLHF 的典型三步是？", opts: ["预训练 → 剪枝 → 量化", "SFT → 训练奖励模型 → 用 PPO 微调并加 KL 约束", "分词 → 嵌入 → 注意力", "随机初始化 → 监督学习 → 结束"], a: 1,
+      exp: "先做监督微调得到会听话的起点，再用人类偏好训练奖励模型，最后把模型当策略、用 PPO 按奖励优化，并用 KL 惩罚约束不要偏离参考模型（通常为 SFT 模型）太远。" },
+    { q: "下面哪组方法的 on/off-policy 属性配对正确？", opts: ["Q-learning 是 on-policy，SARSA 是 off-policy", "Q-learning 是 off-policy，SARSA 和 PPO 是 on-policy", "两者都是 on-policy", "PPO 是 off-policy，Q-learning 是 on-policy"], a: 1,
+      exp: "Q-learning 用 ε-greedy 采样行为却用 max Q(s′,·) 学习贪心目标，属于 off-policy；SARSA 用实际采到的下一动作 a′ 更新、PPO 优化当前策略并用旧策略数据做受限更新，都属于 on-policy。" },
+    { q: "PPO 的裁剪目标 min(r_t A_t, clip(r_t,1−ε,1+ε) A_t) 作用是什么？", opts: ["把奖励裁剪到正数", "限制新旧策略概率比 r_t 偏离 1 太多，从而约束每次策略更新幅度", "替代经验回放", "让策略变成确定性"], a: 1,
+      exp: "r_t = πθ(a_t|s_t)/π_old(a_t|s_t)。当优势 A_t>0 时，r_t 超过 1+ε 的部分被裁掉，避免同一批数据把策略推得过远；A_t<0 时同理限制在 1−ε 以下。它让 on-policy 训练更稳定。" },
+    { q: "DQN 中「目标网络 + 经验回放」主要解决什么问题？", opts: ["让网络参数变少", "缓解目标随参数同时变化造成的训练不稳定，并提高样本复用率", "把连续动作离散化", "替代奖励函数"], a: 1,
+      exp: "目标网络用冻结的 θ⁻ 计算 y=r+γ max Q(s′,a′;θ⁻)，一段时间才同步，避免「追着自己的尾巴」；经验回放随机抽取历史转移、打破相关性并复用数据。两者配合让 DQN 的样本效率更高。" }
+  ];
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => '<div class="q" data-q="' + qi + '">' +
+      '<div class="qt"><span>Q' + String(qi + 1).padStart(2, "0") + '</span>' + it.q + '</div>' +
+      '<div class="opts">' + it.opts.map((o, oi) => '<button class="opt" data-q="' + qi + '" data-o="' + oi + '"><span class="k">' + "ABCD"[oi] + '</span><span>' + o + '</span></button>').join("") + '</div>' +
+      '<div class="expl" id="ex-' + qi + '"></div></div>').join("") +
+      '<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ' + QS.length + '</span>' +
+      '<button class="btn-sm" id="quizReset">↺ 重新作答</button>' +
+      '<span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>';
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector('.q[data-q="' + qi + '"]').querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      if (ex) { ex.classList.add("show"); ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp; }
+      if (oi === it.a) score++;
+      const sn = document.getElementById("scoreNum"); if (sn) sn.textContent = score;
+      if (answered.size === QS.length) {
+        const m = document.getElementById("quizMsg");
+        if (m) m.textContent = score === QS.length ? "满分！你已经可以给别人讲强化学习了 🎉" : score >= 6 ? "很不错！回看错题对应章节就稳了。" : "别急，回到对应章节再读一遍，概念会突然连起来。";
+      }
+    }));
+    const rb = document.getElementById("quizReset");
+    if (rb) rb.addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

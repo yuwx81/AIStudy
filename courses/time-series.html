@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的时间序列 AI 图解：用大白话讲清趋势/季节/噪声、滑动窗口构造样本、从移动平均到 Transformer 的模型谱系、多步预测、按时间回测与评估指标，配多个互动演示。">
+<title>Forecasting The Future · 大白话图解时间序列 AI</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+
+/* ================= shared kit for llm/classic pages ================= */
+.svg-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:10px;overflow-x:auto}
+.svg-box svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.span2{grid-column:1/-1}
+.res{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.5);font-size:13px;color:var(--muted);line-height:1.85;margin-top:10px}
+.res b{color:var(--cyan);font-family:var(--mono)}
+.res .warnb{color:var(--amber);font-family:var(--mono)}
+.bars{display:grid;gap:7px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:120px 1fr 78px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.bar-track{height:10px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .3s}
+.bar-fill.warnf{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bar-fill.okf{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.bar-val{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.num-in{width:92px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px}
+.note{font-size:12px;color:var(--dim);line-height:1.7}
+.card h3{font-size:15px;margin:0 0 6px}
+.card p{font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 6px}
+.heat{display:grid;gap:3px;font-family:var(--mono);font-size:10px;margin-top:8px}
+.heat .hc{height:28px;border-radius:4px;display:grid;place-items:center;border:1px solid rgba(126,160,255,.1);color:#dbe6fb}
+.heat .hl{font-size:10px;color:var(--dim);display:grid;place-items:center}
+.out-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.out-item{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:12px;color:#dbe6fb;background:rgba(255,255,255,.03)}
+.out-item.hit{border-color:var(--cyan);background:rgba(69,215,255,.08)}
+.out-item.dim{opacity:.5}
+.opt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tbl-sm td,.tbl-sm th{font-size:12px;padding:5px 8px}
+@media(max-width:820px){.two,.three{grid-template-columns:1fr}}
+.heat .hr{display:grid;grid-template-columns:56px repeat(5,1fr);gap:3px;align-items:center}
+.heat .hr .hl{font-size:10px;color:var(--dim);text-align:right;padding-right:4px}
+.heat .hc{cursor:pointer;height:28px;border-radius:4px;border:1px solid rgba(126,160,255,.1)}
+.heat .hc.sel{outline:2px solid var(--cyan);box-shadow:0 0 10px rgba(69,215,255,.45)}
+
+/* pitfalls grid */
+.pit{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:10px;padding:13px 15px;background:rgba(255,190,92,.05)}
+.pit h4{margin:0 0 6px;font-size:14px;color:var(--amber)}
+.pit p{margin:0;font-size:13px;color:var(--muted);line-height:1.75}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>时间序列 AI · 大白话图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="sequence.html">序列模型</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#why">为什么特殊</a>
+      <a href="#prep">滑窗构造</a>
+      <a href="#models">模型谱系</a>
+      <a href="#multi">多步预测</a>
+      <a href="#eval">回测与指标</a>
+      <a href="#pitfalls">坑清单</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>序列模型 · 姊妹篇 · 约 25 分钟</div>
+        <h1><span class="g">从过去，<br>预测未来</span></h1>
+        <p class="hero-cn">时间序列不是「一堆散点」，而是带顺序的数据：今天的销量和昨天有关，下周的用电和上个月有关。模型要做的是从历史里找出规律，再把规律延续到没见过的未来。</p>
+        <p class="lead">这一页讲清楚：<b>趋势 / 季节 / 噪声</b>怎么拆，<b>滑动窗口</b>怎么把一条曲线变成训练样本，从移动平均到 <b>Transformer</b> 的模型谱系怎么选，<b>多步预测</b>为什么误差会滚雪球，以及如何按时间回测而不作弊。</p>
+        <div class="btn-row">
+          <a class="btn" href="#prep">试试滑动窗口 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#eval">看重滚动回测</a>
+        </div>
+        <div class="hero-meta"><span>📈 <b>趋势 + 季节</b></span><span>🪟 <b>滑动窗口</b></span><span>🔮 <b>多步预测</b></span><span>🧪 <b>按时间回测</b></span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs><marker id="tsAr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8fa2c4"/></marker></defs>
+          <rect x="20" y="24" width="380" height="180" rx="12" fill="rgba(4,8,16,.5)" stroke="rgba(126,160,255,.18)"/>
+          <path d="M34 176 C70 168,86 124,118 132 S166 96,196 108 S244 70,276 78 S324 44,386 54" fill="none" stroke="rgba(69,215,255,.85)" stroke-width="2.5"/>
+          <path d="M276 78 C310 66,340 74,386 60" fill="none" stroke="rgba(255,190,92,.95)" stroke-width="2.5" stroke-dasharray="6 5"/>
+          <rect x="150" y="60" width="126" height="120" rx="8" fill="rgba(155,140,255,.1)" stroke="rgba(155,140,255,.5)"/>
+          <text x="213" y="48" text-anchor="middle" style="fill:#dbe6fb;font-size:11px">滑动窗口（历史）</text>
+          <text x="340" y="92" style="fill:#ffbe5c;font-size:11px">预测区间 →</text>
+          <path d="M386 60 L386 180" stroke="rgba(255,190,92,.5)" marker-end="url(#tsAr)"/>
+          <text x="34" y="208" style="fill:#8fa2c4;font-size:10px">x₁ … xₜ（已知）　　　　　　　　xₜ₊₁ … xₜ₊ₕ（未来）</text>
+          <rect x="20" y="232" width="115" height="96" rx="10" fill="rgba(69,215,255,.07)" stroke="rgba(69,215,255,.35)"/>
+          <text x="77" y="258" text-anchor="middle" style="fill:#dbe6fb;font-size:11px">① 拆规律</text>
+          <text x="77" y="280" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">趋势 / 季节 / 噪声</text>
+          <text x="77" y="300" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">平稳性与自相关</text>
+          <rect x="152" y="232" width="115" height="96" rx="10" fill="rgba(155,140,255,.07)" stroke="rgba(155,140,255,.35)"/>
+          <text x="209" y="258" text-anchor="middle" style="fill:#dbe6fb;font-size:11px">② 建样本</text>
+          <text x="209" y="280" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">窗口 → 标签</text>
+          <text x="209" y="300" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">按时间切分</text>
+          <rect x="284" y="232" width="116" height="96" rx="10" fill="rgba(79,224,160,.07)" stroke="rgba(79,224,160,.4)"/>
+          <text x="342" y="258" text-anchor="middle" style="fill:#dbe6fb;font-size:11px">③ 滚动回测</text>
+          <text x="342" y="280" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">基线 + 指标</text>
+          <text x="342" y="300" text-anchor="middle" style="fill:#8fa2c4;font-size:9.5px">区间与漂移</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>4</b><span>趋势 / 季节 / 周期 / 噪声</span></div>
+      <div class="stat"><b>3</b><span>多步预测策略</span></div>
+      <div class="stat"><b>1 条铁律</b><span>不能用未来预测过去</span></div>
+      <div class="stat"><b>~25 分钟</b><span>建议阅读时长</span></div>
+    </div>
+    <details class="abstract">
+      <summary>📄 展开「时间序列 AI」总览</summary>
+      <div class="abstract-body">
+        <p>时间序列 = 按时间排序的观测序列 <span class="mono">x₁, x₂, …, xₜ</span>。核心假设是「未来与过去有相似的规律」，于是可以用历史窗口预测未来 <span class="mono">H</span> 步。完整流程：可视化与分解 → 平稳性/自相关分析 → 滑动窗口构造样本 → 按时间切分训练集/验证集 → 选基线模型再逐步升级 → 滚动起点回测 → 点预测 + 预测区间 → 上线后监控漂移。最大的坑是<b>数据泄漏</b>：训练时任何一步看到了未来信息，离线分数再漂亮，线上都会翻车。</p>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="glossary">
+  <div class="sec-head reveal">
+    <div class="sec-num">00 / GLOSSARY</div>
+    <h2>扫盲：<span class="g">先认识 8 个词</span></h2>
+    <p class="sub">时间序列的难点不在公式，而在「顺序」——数据怎么排、样本怎么切、什么信息算未来。</p>
+  </div>
+  <div class="gloss-grid reveal">
+    <div class="card"><h3><span class="tag">01</span>时间序列</h3><p>按时间排序的观测 <span class="mono">x₁…xₜ</span>。和散点数据不同，顺序本身携带信息：相邻时刻往往相似（自相关）。</p></div>
+    <div class="card"><h3><span class="tag">02</span>趋势 / 季节 / 周期 / 噪声</h3><p>长期走向、固定频率重复（24 小时 / 7 天 / 12 月）、无固定频率的起伏、随机扰动。前三者是「可学的规律」，噪声是学不掉的。</p></div>
+    <div class="card"><h3><span class="tag">03</span>平稳性</h3><p>均值、方差与自相关不随时间漂移。很多统计模型要求平稳；不平稳就做差分（今天值 − 昨天值），把「水平」变成「变化」。</p></div>
+    <div class="card"><h3><span class="tag">04</span>滑动窗口</h3><p>用过去 <span class="mono">L</span> 步 <span class="mono">X=(xₜ₋L+1…xₜ)</span> 预测未来 <span class="mono">H</span> 步。一条 1000 点的曲线可以切出近 1000 个训练样本。</p></div>
+    <div class="card"><h3><span class="tag">05</span>自回归与外生变量</h3><p>自回归只用自身历史；外生变量是节假日、价格、天气、促销等辅助信息。<b>硬要求：外生变量在预测时刻必须已知</b>，否则就是未来函数。</p></div>
+    <div class="card"><h3><span class="tag">06</span>多步预测</h3><p>一次预测 <span class="mono">H</span> 步。递归（预测再喂回去）、直接（每个步长各训一个模型）、MIMO（一次输出整段），三者误差传播不同。</p></div>
+    <div class="card"><h3><span class="tag">07</span>回测</h3><p>按时间做 walk-forward 验证：训练窗口不断向前滚动，永远用过去预测未来。随机 K 折会把未来泄漏进训练集。</p></div>
+    <div class="card"><h3><span class="tag">08</span>预测区间</h3><p>点预测只给一个数，决策往往更需要「区间 + 置信度」。用分位数损失训练，报告覆盖率（真实值落在区间内的比例）。</p></div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="sec-head reveal">
+    <div class="sec-num">01 / WHY SPECIAL</div>
+    <h2>为什么不能当普通表格来做</h2>
+    <p class="sub">把时间序列当作一堆独立样本喂给模型，是新手最常犯、也最隐蔽的错误。</p>
+  </div>
+  <div class="grid3 reveal">
+    <div class="card"><h3>🕒 顺序即信息</h3><p>相邻点高度相关（自相关），随机打乱后模型就失去了「昨天→今天」的线索；而散点数据打乱通常无所谓。</p></div>
+    <div class="card v"><h3>🚫 严格因果</h3><p>预测 <span class="mono">t+1</span> 时，特征只能包含 <span class="mono">t</span> 及更早的信息。全量标准化、用未来均值补缺失、把完整序列喂进编码器，都是泄漏。</p></div>
+    <div class="card a"><h3>🌊 分布会漂移</h3><p>促销、节假日、政策变化让规律失效。离线高分不等于线上可用，需要定期重训、滚动更新，并监控误差是否逐渐变大。</p></div>
+  </div>
+  <div class="table-wrap reveal" style="margin-top:16px">
+    <table>
+      <tr><th>维度</th><th>NLP / 图像</th><th>时间序列</th></tr>
+      <tr><td>上下文方向</td><td>常可用双向上下文（BERT）</td><td>严格单向，只能用过去</td></tr>
+      <tr><td>切分方式</td><td>随机打乱的 train/test</td><td>按时间先后滚动切分</td></tr>
+      <tr><td>评估对象</td><td>静态测试集</td><td>未来数据 + 多次滚动起点</td></tr>
+      <tr><td>失败模式</td><td>过拟合、领域迁移</td><td>数据泄漏、概念漂移、误差累积</td></tr>
+      <tr><td>输出</td><td>标签 / 文本</td><td>数值 + 不确定性区间</td></tr>
+    </table>
+  </div>
+  <div class="callout blue reveal" style="margin-top:14px"><b>先修知识：</b>RNN / LSTM / 自回归 / BPTT 见 <a href="sequence.html">序列模型</a>；注意力与因果掩码见 <a href="transformer.html">Transformer</a>；回归与损失见 <a href="linear.html">线性模型</a>。</div>
+</section>
+
+<section id="prep">
+  <div class="sec-head reveal">
+    <div class="sec-num">02 / DATA</div>
+    <h2>滑动窗口：<span class="g">把一条曲线切成一堆样本</span></h2>
+    <p class="sub">拖动滑块看「历史窗口 → 标签」怎么构成，调季节强度观察规律与噪声。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>趋势 + 季节 + 噪声 → 窗口样本</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="controls" style="margin-bottom:10px">
+        <label class="range-line"><span>趋势强度</span><input type="range" id="tsTrend" min="0" max="30" value="10"><output id="tsTrendOut">10</output></label>
+        <label class="range-line"><span>季节幅度</span><input type="range" id="tsSeason" min="0" max="40" value="20"><output id="tsSeasonOut">20</output></label>
+        <label class="range-line"><span>噪声幅度</span><input type="range" id="tsNoise" min="0" max="30" value="8"><output id="tsNoiseOut">8</output></label>
+        <label class="range-line"><span>窗口长度 L</span><input type="range" id="tsL" min="4" max="24" value="12"><output id="tsLOut">12</output></label>
+        <label class="range-line"><span>预测步长 H</span><input type="range" id="tsH" min="1" max="12" value="3"><output id="tsHOut">3</output></label>
+      </div>
+      <div id="tsChart" style="max-width:100%"></div>
+      <div class="out-list" id="tsPairs"></div>
+      <div class="res" id="tsRes"></div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>蓝线是已知历史，青色框是窗口 X，橙色点是标签 y；</span><span>噪声越大，窗口内的规律越难辨认；</span><span>季节幅度大时，窗口长度最好覆盖一个完整周期。</span></div>
+  </div>
+  <div class="grid3 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">窗口长度</span>看周期与自相关</h3><p>太短看不出规律，太长引入无关历史。经验：至少覆盖一个完整季节周期；也可用 ACF 自相关图找显著相关的滞后阶数。</p></div>
+    <div class="card v"><h3><span class="tag">步长 stride</span>样本数与重叠</h3><p>每次挪 1 步样本最多、相邻样本高度重叠；挪一个周期可减少冗余。样本间重叠会让随机切分的验证分数虚高，回测要按时间留间隔。</p></div>
+    <div class="card a"><h3><span class="tag">切分</span>训练 / 验证 / 测试按时间排</h3><p>例如前 70% 训练、中间 15% 验证、最后 15% 测试。标准化、缺失填充等预处理只在训练集上拟合，再应用到后面时段。</p></div>
+  </div>
+  <div class="callout amber reveal" style="margin-top:14px"><b>数据泄漏自检：</b>问一句「这个特征的数值，在预测时刻真的能拿到吗？」如果答案是「要等未来才知道」，立刻删掉它。常见陷阱：用全序列均值填充、用未来窗口的统计量做特征、协变量用了事后修正值。</div>
+</section>
+
+<section id="models">
+  <div class="sec-head reveal">
+    <div class="sec-num">03 / MODELS</div>
+    <h2>模型谱系：<span class="g">从移动平均到 Transformer</span></h2>
+    <p class="sub">没有「最强模型」，只有「和数据量、周期结构、工程预算最匹配」的模型。先把基线做好。</p>
+  </div>
+  <div class="table-wrap reveal">
+    <table>
+      <tr><th>方法</th><th>核心思路</th><th>擅长</th><th>短板</th></tr>
+      <tr><td><b>朴素 / 季节朴素</b></td><td>用上一期 / 上一个周期的值当预测</td><td>极强基线，零成本，许多场景难被显著超越</td><td>没有真正的规律学习，遇到趋势会落后</td></tr>
+      <tr><td><b>移动平均 / 指数平滑</b></td><td>历史加权平均；Holt-Winters 显式建模趋势与季节</td><td>小数据、单变量、可解释、上线极轻</td><td>多变量与复杂协变量弱，长期外推 cautious</td></tr>
+      <tr><td><b>ARIMA / SARIMA</b></td><td>差分求平稳 + 自回归 + 移动平均 + 季节项</td><td>单变量、有清晰自相关结构、可解释</td><td>依赖平稳假设，阶数需调，长周期与多变量吃力</td></tr>
+      <tr><td><b>Prophet</b></td><td>可加模型：趋势 + 季节 + 节假日回归</td><td>业务时序、节假日效应、缺失与异常较鲁棒</td><td>复杂多季节、强协变量场景有限</td></tr>
+      <tr><td><b>窗口特征 + GBDT</b></td><td>把滞后值、时间特征、协变量做成表格特征</td><td>特征工程灵活，协变量友好，表格数据表现强</td><td>需手工特征，趋势外推弱（树不能预测超出训练范围的值）</td></tr>
+      <tr><td><b>RNN / LSTM / GRU</b></td><td>隐藏状态沿时间传递，门控决定记什么</td><td>端到端、变长序列、中小规模数据也能用</td><td>串行计算慢，超长依赖仍衰减，调参经验门槛高</td></tr>
+      <tr><td><b>TCN</b></td><td>因果卷积 + 膨胀卷积扩大感受野</td><td>可并行、训练稳定、感受野可控</td><td>极长依赖仍受限，对超长周期不如注意力直接</td></tr>
+      <tr><td><b>Transformer / Informer / PatchTST</b></td><td>自注意力直接连接任意时刻，稀疏/分块变体降复杂度</td><td>长序列、多变量、跨变量关联、大数据</td><td>数据与算力需求大，小数据易过拟合，推理成本较高</td></tr>
+    </table>
+  </div>
+  <div class="grid3 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">先做基线</span>朴素 / 季节朴素</h3><p>如果复杂模型打不过「复制上周同一时刻」，说明你的特征、切分或评估有问题，先别堆模型。</p></div>
+    <div class="card v"><h3><span class="tag">统计 vs 深度</span>看数据量</h3><p>几百到几千点：指数平滑 / ARIMA / Prophet 往往更稳；几十万点以上、变量多、周期复杂：深度模型才更可能拉开差距。</p></div>
+    <div class="card a"><h3><span class="tag">协变量</span>未来可得性优先</h3><p>节假日、计划促销是好的未来已知特征；实际销量、实时天气是事后特征，不能直接用——要用预报值或预测时刻可得的代理。</p></div>
+  </div>
+  <div class="callout violet reveal" style="margin-top:14px"><b>与 RAG / Agent 的相似处：</b>都是「先取历史/资料，再生成预测/答案」。RAG 最怕检索泄漏与引用错配，时序最怕未来函数与按时间回测——两者的共同点是<b>评测设计比模型选择更能决定结论可信度</b>。</div>
+</section>
+
+<section id="multi">
+  <div class="sec-head reveal">
+    <div class="sec-num">04 / MULTI-STEP</div>
+    <h2>多步预测：<span class="g">误差会滚雪球</span></h2>
+    <p class="sub">预测未来 1 步很准，预测未来 12 步往往崩——因为每一步都在用「不完美的上一步」当输入。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>递归 vs 直接：误差随步长累积</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="controls" style="margin-bottom:10px">
+        <label class="range-line"><span>预测步长 H</span><input type="range" id="msH" min="1" max="12" value="8"><output id="msHOut">8</output></label>
+        <label class="range-line"><span>单步噪声</span><input type="range" id="msNoise" min="1" max="20" value="8"><output id="msNoiseOut">8</output></label>
+      </div>
+      <div id="msBars"></div>
+      <div class="res" id="msRes"></div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>递归法把预测值再喂回去，每步误差被下一继承放大；</span><span>直接法为每一步单独训练，误差不跨步传播，但训练 H 个模型；</span><span>MIMO 一次输出整段，兼顾两者但训练目标更难。</span></div>
+  </div>
+  <div class="grid3 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">递归</span>一步接一步</h3><p>只训 1 个模型，灵活支持任意 H；但自回归误差累积，步长越大越飘。适合短步长、噪声小的场景。</p></div>
+    <div class="card v"><h3><span class="tag">直接</span>每步一个模型</h3><p>为 horizon 1…H 各训一个模型，误差不传递；代价是 H 倍训练/维护成本，且各步预测可能不平滑。</p></div>
+    <div class="card a"><h3><span class="tag">MIMO / Seq2seq</span>一次出一整段</h3><p>模型直接输出 H 维向量，训练目标联合优化；需固定 H，长 H 时输出维度高、数据需求大。</p></div>
+  </div>
+  <div class="callout blue reveal" style="margin-top:14px"><b>概率预测：</b>用分位数回归（Pinball Loss）直接预测 10%/50%/90% 分位数，给出预测区间；评估看覆盖率与区间宽度，而不只是点误差。做库存、排班、电价这类决策时，区间往往比点预测更有用。</div>
+</section>
+
+<section id="eval">
+  <div class="sec-head reveal">
+    <div class="sec-num">05 / EVALUATION</div>
+    <h2>评估：<span class="g">按时间滚动回测，别随机 K 折</span></h2>
+    <p class="sub">一次切分只能得到一个数；滚动起点回测能得到一串误差，更接近线上真实表现。</p>
+  </div>
+  <div class="demo reveal">
+    <div class="demo-head"><span class="dots"><i></i><i></i><i></i></span><span>Walk-forward 验证：训练窗口不断前移</span><span class="tag">可交互</span></div>
+    <div class="demo-body">
+      <div class="controls" style="margin-bottom:10px">
+        <label class="range-line"><span>折数</span><input type="range" id="wfFolds" min="2" max="8" value="5"><output id="wfFoldsOut">5</output></label>
+        <label class="range-line"><span>每次前移步数</span><input type="range" id="wfStep" min="1" max="12" value="6"><output id="wfStepOut">6</output></label>
+      </div>
+      <div id="wfRows" class="out-list"></div>
+      <div class="res" id="wfRes"></div>
+    </div>
+    <div class="demo-foot"><b>看什么：</b><span>青色 = 训练，橙色 = 验证，灰色 = 尚未用到；</span><span>每折都只用「当时已发生」的数据训练，验证集在其后；</span><span>最后把所有折的误差汇总，看均值和波动，而不是只看某一折。</span></div>
+  </div>
+  <div class="grid3 reveal" style="margin-top:16px">
+    <div class="card"><h3><span class="tag">MAE</span>平均绝对误差</h3><p>误差绝对值平均，单位与业务量一致，稳健好解释。对大错误不敏感，适合「平均错多少」的汇报。</p></div>
+    <div class="card v"><h3><span class="tag">RMSE</span>均方根误差</h3><p>平方后再开根，重罚大错。当偶发的巨大偏差代价很高（如缺货、过载）时优先看它。</p></div>
+    <div class="card a"><h3><span class="tag">MAPE / sMAPE</span>相对误差</h3><p>按百分比衡量，便于跨尺度比较；但真实值为 0 时会爆炸或除零，间歇性需求场景改用 sMAPE 或 MASE。</p></div>
+  </div>
+  <div class="callout violet reveal" style="margin-top:14px"><b>MASE 与区间：</b>MASE 把误差除以「朴素基线在训练集上的 MAE」，尺度无关且能与基线直接比较（&lt;1 才优于朴素）。概率预测再报告区间覆盖率与 Pinball Loss：覆盖率明显低于目标值，说明区间太窄、模型过度自信。</div>
+</section>
+
+<section id="pitfalls">
+  <div class="sec-head reveal">
+    <div class="sec-num">06 / PITFALLS</div>
+    <h2>实战坑清单</h2>
+    <p class="sub">每一条都是「离线很美、上线翻车」的经典来源。</p>
+  </div>
+  <div class="pit-grid reveal">
+    <div class="pit"><h4>1. 未来函数</h4><p>特征里混入了预测时刻拿不到的数据（事后修正值、未来统计量）。逐列问「当时能拿到吗」。</p></div>
+    <div class="pit"><h4>2. 随机切分</h4><p>K 折打乱时间顺序，训练看到了验证期。一律改用按时间的滚动切分，且相邻窗口间留间隔。</p></div>
+    <div class="pit"><h4>3. 全量预处理</h4><p>在全序列上做标准化、归一化、缺失填充，把未来分布泄漏进训练。只在训练集拟合，后续逐段应用。</p></div>
+    <div class="pit"><h4>4. 协变量不可得</h4><p>用了「当天真实客流」预测当天销量，但预测时这个数还不存在。改用预报值或已知计划量。</p></div>
+    <div class="pit"><h4>5. 异常与缺失</h4><p>促销活动、设备故障会制造极端值。先标注异常并决定是剔除、截断还是作为特殊事件特征，别让它主导损失。</p></div>
+    <div class="pit"><h4>6. 概念漂移</h4><p>规律随政策、季节、用户习惯变化。监控滚动误差，设重训触发条件，别让一次训练用一年。</p></div>
+    <div class="pit"><h4>7. 只看点预测</h4><p>只报一个数，决策方不知道不确定性。给出预测区间并验证覆盖率。</p></div>
+    <div class="pit"><h4>8. 忘掉基线</h4><p>直接上 Transformer，结果打不过「复制上周同一时刻」。先建立朴素 / 季节朴素基线，再谈复杂模型。</p></div>
+  </div>
+</section>
+
+<section id="quiz">
+  <div class="sec-head reveal">
+    <div class="sec-num">07 / CHECK YOURSELF</div>
+    <h2>自测：<span class="g">8 道题检验理解</span></h2>
+    <p class="sub">点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+  </div>
+  <div id="quizRoot"></div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">时间序列 AI · 大白话图解</div>
+      <div>为「懂一点机器学习、想系统理解时序预测」的读者制作。页面内序列与数值均为教学构造，不代表任何真实业务表现。</div>
+      <div class="srcs">
+        <span>📘 <a href="https://otexts.com/fpp3/" target="_blank" rel="noopener">Forecasting: Principles and Practice</a></span>
+        <span>📄 <a href="https://arxiv.org/abs/1706.07054" target="_blank" rel="noopener">Prophet: Forecasting at Scale</a></span>
+        <span>📄 <a href="https://arxiv.org/abs/2001.08317" target="_blank" rel="noopener">Informer: Beyond Efficient Transformer</a></span>
+        <span>📄 <a href="https://arxiv.org/abs/2211.14730" target="_blank" rel="noopener">PatchTST</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">相关页面</div>
+      <div><a href="sequence.html">先修 · 序列模型 RNN/LSTM</a></div>
+      <div><a href="transformer.html">注意力与因果掩码</a></div>
+      <div><a href="linear.html">回归与损失基础</a></div>
+      <div><a href="index.html">返回总目录</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  if (!bar) return;
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => { const h = a.getAttribute("href") || ""; return h.startsWith("#") ? document.querySelector(h) : null; }).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* 通用自测渲染器 */
+function buildQuiz(QS) {
+  const root = $("#quizRoot"); if (!root) return;
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="q" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经掌握这一页的全部要点。" : score >= Math.ceil(QS.length * 0.67) ? "不错！把错题的解析再看一遍。" : "别急，回到前面章节再读一遍。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+}
+
+/* ---------- 02 滑动窗口演示 ---------- */
+(function slidingWindow() {
+  const ids = ["tsTrend", "tsSeason", "tsNoise", "tsL", "tsH"];
+  const els = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+  const chart = document.getElementById("tsChart"), pairs = document.getElementById("tsPairs"), res = document.getElementById("tsRes");
+  if (!chart || !els.tsTrend) return;
+  const N = 72;
+  const noise = i => { const v = Math.sin((i + 1) * 12.9898) * 43758.5453; return (v - Math.floor(v)) - 0.5; };
+  function draw() {
+    const tr = +els.tsTrend.value, sea = +els.tsSeason.value, nz = +els.tsNoise.value, L = +els.tsL.value, H = +els.tsH.value;
+    ["Trend", "Season", "Noise", "L", "H"].forEach(k => { document.getElementById("ts" + k + "Out").textContent = els["ts" + k].value; });
+    const data = Array.from({ length: N }, (_, i) => 20 + tr * i / N * 10 + sea * Math.sin(2 * Math.PI * i / 12) + nz * noise(i) * 2);
+    const min = Math.min(...data) - 4, max = Math.max(...data) + 4;
+    const W = 700, HH = 220, pad = 24;
+    const x = i => pad + i * (W - 2 * pad) / (N - 1);
+    const y = v => HH - pad - (v - min) / (max - min) * (HH - 2 * pad);
+    const path = data.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    const future = data.slice(N - H);
+    const fPath = future.map((v, j) => (j ? "L" : "M") + x(N - H + j).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    const winStart = Math.max(0, N - H - L);
+    chart.innerHTML = `<svg viewBox="0 0 ${W} ${HH}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.5)">
+      <line x1="${x(N - H)}" y1="${pad}" x2="${x(N - H)}" y2="${HH - pad}" stroke="rgba(255,190,92,.6)" stroke-dasharray="4 4"/>
+      <rect x="${x(winStart) - 5}" y="${pad}" width="${x(N - H - 1) - x(winStart) + 10}" height="${HH - 2 * pad}" rx="6" fill="rgba(69,215,255,.1)" stroke="rgba(69,215,255,.45)"/>
+      <path d="${path}" fill="none" stroke="rgba(69,215,255,.9)" stroke-width="2"/>
+      <path d="${fPath}" fill="none" stroke="rgba(255,190,92,.95)" stroke-width="2.5"/>
+      ${future.map((v, j) => `<circle cx="${x(N - H + j)}" cy="${y(v)}" r="3.5" fill="#ffbe5c"/>`).join("")}
+      <text x="${pad}" y="${HH - 6}" style="fill:#8fa2c4;font-size:10px">历史 x₁ … xₜ</text>
+      <text x="${x(N - H) + 6}" y="${HH - 6}" style="fill:#ffbe5c;font-size:10px">未来（标签）</text>
+    </svg>`;
+    const rows = [0, 1, 2, 3].map(k => {
+      const end = N - H - k * 3;
+      if (end - L < 0) return "";
+      const X = data.slice(end - L, end), Y = data.slice(end, end + H);
+      return `<div class="out-item">样本 ${k + 1}：X = [${X.slice(-3).map(v => v.toFixed(1)).join(", ")}, …]（共 ${L} 步） → y = [${Y.map(v => v.toFixed(1)).join(", ")}]（${H} 步）</div>`;
+    }).filter(Boolean).join("");
+    pairs.innerHTML = rows;
+    res.innerHTML = `一条 ${N} 点的序列，取窗口 L=${L}、步长 1、预测 H=${H}，可构造约 <b>${N - L - H + 1}</b> 个样本。` +
+      (sea > nz * 2 ? `<br>季节幅度明显大于噪声：窗口覆盖 ${L} 步${L >= 12 ? "（≥1 个周期），规律容易学到" : "（不足 1 个周期），模型可能看不全季节" }。` : `<br>噪声接近或超过季节幅度：窗口里规律被淹没，先考虑平滑或缩短预测步长。`) +
+      `<br><span class="warnb">注意：</span>这些样本高度重叠，不能随机打散做验证——按时间切分。`;
+  }
+  ids.forEach(id => els[id].addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- 04 多步预测误差累积演示 ---------- */
+(function multiStep() {
+  const H = document.getElementById("msH"), NZ = document.getElementById("msNoise");
+  const bars = document.getElementById("msBars"), res = document.getElementById("msRes");
+  if (!H || !bars) return;
+  const noise = i => { const v = Math.sin((i + 3) * 78.233) * 43758.5453; return (v - Math.floor(v)) - 0.5; };
+  function draw() {
+    const h = +H.value, nz = +NZ.value;
+    document.getElementById("msHOut").textContent = h;
+    document.getElementById("msNoiseOut").textContent = nz;
+    let rec = 0, dir = 0;
+    const recErrs = [], dirErrs = [];
+    for (let i = 1; i <= h; i++) {
+      const err = nz * (0.35 + 0.65 * noise(i));
+      rec = rec + err + (i > 1 ? rec * 0.22 : 0);
+      dir = err * (0.9 + 0.08 * i);
+      recErrs.push(Math.abs(rec)); dirErrs.push(Math.abs(dir));
+    }
+    const mx = Math.max(...recErrs, ...dirErrs, 0.001);
+    const row = (label, arr, color) => `<div class="bar-row"><span>${label}</span><div style="display:flex;align-items:center;gap:2px;height:22px">${arr.map(v => `<div style="flex:1;height:${Math.max(3, v / mx * 18)}px;background:${color};border-radius:2px" title="step MAE ${v.toFixed(2)}"></div>`).join("")}</div><span class="bar-val">${(arr.reduce((a, b) => a + b, 0) / h).toFixed(2)}</span></div>`;
+    bars.innerHTML = `<div class="note" style="margin-bottom:8px">每一步的相对误差高度（越往右步长越大）</div>` +
+      row("递归", recErrs, "linear-gradient(180deg,#ff7a7a,#ffbe5c)") +
+      row("直接", dirErrs, "linear-gradient(180deg,#45d7ff,#9b8cff)");
+    res.innerHTML = `H=${h} 时：递归法平均误差 <b>${(recErrs.reduce((a, b) => a + b, 0) / h).toFixed(2)}</b>，直接法 <b>${(dirErrs.reduce((a, b) => a + b, 0) / h).toFixed(2)}</b>。` +
+      `<br>递归法每多走一步，都把上一步的误差继续带下去（还叠加一点放大）；直接法各步独立，误差不跨步传播。` +
+      `<br><span class="warnb">教学示意：</span>真实误差取决于模型与数据，但「递归误差随 H 累积」是普遍规律。`;
+  }
+  H.addEventListener("input", draw); NZ.addEventListener("input", draw);
+  draw();
+})();
+
+/* ---------- 05 滚动回测切分演示 ---------- */
+(function walkForward() {
+  const F = document.getElementById("wfFolds"), S = document.getElementById("wfStep");
+  const rows = document.getElementById("wfRows"), res = document.getElementById("wfRes");
+  if (!F || !rows) return;
+  const N = 60;
+  function draw() {
+    const folds = +F.value, step = +S.value;
+    document.getElementById("wfFoldsOut").textContent = folds;
+    document.getElementById("wfStepOut").textContent = step;
+    const valSize = Math.max(4, Math.floor(N * 0.12));
+    let html = "", firstTrain = 0, lastVal = 0, total = 0;
+    for (let k = 0; k < folds; k++) {
+      const valStart = Math.floor(N * 0.5) + k * step;
+      const valEnd = Math.min(N, valStart + valSize);
+      if (valStart >= N) break;
+      const trainEnd = valStart;
+      firstTrain = k === 0 ? trainEnd : firstTrain;
+      lastVal = valEnd;
+      total += valEnd - valStart;
+      const blocks = Array.from({ length: N }, (_, i) => {
+        const c = i < trainEnd ? "rgba(69,215,255,.65)" : i < valEnd ? "rgba(255,190,92,.8)" : "rgba(126,160,255,.12)";
+        return `<div style="flex:1;height:14px;background:${c};border-radius:2px"></div>`;
+      }).join("");
+      html += `<div class="out-item"><span class="mono">折 ${k + 1}</span>　训练 0–${trainEnd - 1}　验证 ${valStart}–${valEnd - 1}<div style="display:flex;gap:1px;margin-top:5px">${blocks}</div></div>`;
+    }
+    rows.innerHTML = html;
+    res.innerHTML = `共 <b>${rows.children.length}</b> 折，累计在 <b>${total}</b> 个未来点上做了验证。` +
+      `<br>每折只在「当时已发生」的数据上训练，验证集永远在时间上靠后——这就是 walk-forward。` +
+      `<br><span class="warnb">提示：</span>相邻折的验证窗口不应重叠过多；实际项目应把最后一段完全留出，作为最终测试集，回测期间绝不碰它。`;
+  }
+  F.addEventListener("input", draw); S.addEventListener("input", draw);
+  draw();
+})();
+
+buildQuiz([
+  { q: "关于时间序列的切分，下面哪种做法正确？", opts: ["随机打乱后做 K 折交叉验证", "按时间先后滚动切分，验证集永远晚于训练集", "把最后 15% 随机抽出来做测试", "打乱时间顺序能让模型见更多样本"], a: 1,
+    exp: "时间顺序本身携带信息，且预测只能依赖过去。随机切分会让训练看到验证期的未来信息（数据泄漏），离线分数虚高。正确做法是 walk-forward：训练集在前、验证集在后，并逐折前移。" },
+  { q: "「未来函数」指的是什么？", opts: ["模型运行太慢", "特征里混入了预测时刻实际拿不到的数据", "时间步编号从未来开始", "用 GPU 训练"], a: 1,
+    exp: "任何在预测时刻尚不可得、但被用作输入的量都算未来函数：事后修正值、全序列统计量、当天真实客流等。离线看到未来会让评估失真，线上必然翻车。自检方法是逐列问「当时真的能拿到吗」。" },
+  { q: "滑动窗口样本中，窗口长度 L 和预测步长 H 的含义是？", opts: ["L 是预测步数，H 是历史步数", "L 是历史步数，H 是要预测的未来步数", "两者都指训练集大小", "L 是学习率，H 是隐状态维度"], a: 1,
+    exp: "用过去 L 步 X=(xₜ₋L+1…xₜ) 预测未来 H 步 y=(xₜ₊₁…xₜ₊H)。L 决定模型看到多少历史（最好覆盖一个完整周期），H 决定一次预测多远。" },
+  { q: "递归多步预测的主要风险是？", opts: ["必须训练 H 个模型", "误差沿时间累积、步长越大越飘", "无法输出概率", "只能预测一步"], a: 1,
+    exp: "递归法把预测值再喂回模型当输入，上一步的误差被下一步继承甚至放大，H 越大越不准。直接法为每步单训一个模型可避免跨步传播，代价是 H 倍成本；MIMO 一次输出整段。" },
+  { q: "数据有明显「每周同一天相似」的规律，哪种基线最值得先做？", opts: ["随机森林", "季节朴素（复制上一个周期同一时刻的值）", "把序列打乱后训练", "直接上 Transformer"], a: 1,
+    exp: "季节朴素是极强基线，尤其有稳定周期时。如果复杂模型打不过它，说明特征、切分或评估出了问题。先建立基线再逐步升级，是时序项目的基本纪律。" },
+  { q: "MAPE 在以下哪种场景最容易出问题？", opts: ["数值都很大", "真实值出现 0 或接近 0", "序列很长", "使用滚动回测时"], a: 1,
+    exp: "MAPE 除以真实值，真值为 0 时会除零、接近 0 时会爆炸。间歇性需求（大量零销量）应改用 sMAPE、MASE 或直接看 MAE/RMSE。" },
+  { q: "MASE 相比 MAPE 的关键优点是？", opts: ["一定比 RMSE 小", "以朴素基线为尺度，无量纲且可与基线直接比较", "不需要历史数据", "只适合分类任务"], a: 1,
+    exp: "MASE = 模型误差 ÷ 朴素基线在训练集上的 MAE。小于 1 才优于朴素，跨序列可比，也不受零值问题困扰；而 MAPE 是相对百分比，遇零值失效。" },
+  { q: "关于协变量（节假日、价格、天气等），下面说法正确的是？", opts: ["越多的协变量一定越好", "只要预测时刻能拿到，才可以用作特征", "协变量不需要做时间对齐", "用当天真实销量预测当天销量也没问题"], a: 1,
+    exp: "协变量必须在预测时刻已知（节假日、计划促销是好的；事后修正值、当天真实结果不是）。用了不可得的信息就是未来函数。此外还要检查时间对齐与缺失处理是否只在训练集拟合。" }
+]);
+</script>
+</body>
+</html>

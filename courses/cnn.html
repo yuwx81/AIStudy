@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的 CNN 图解：用大白话讲清卷积、padding/stride、池化、经典架构、残差连接与 CNN 的局限，配多个互动演示。">
+<title>Convolutions See Locally · 大白话图解 CNN 与计算机视觉</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+</style>
+<style>
+/* ================= cnn.html extras ================= */
+.conv-stage{display:grid;grid-template-columns:1.05fr .75fr 1.05fr;gap:14px;align-items:start}
+.conv-panel{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.5);padding:12px;min-width:0}
+.conv-ttl{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.6px;margin-bottom:9px;display:flex;justify-content:space-between;gap:8px}
+.cv-grid{display:grid;gap:3px;justify-content:center}
+.cv-grid.in{grid-template-columns:repeat(6,minmax(0,34px))}
+.cv-grid.ker{grid-template-columns:repeat(3,minmax(0,42px))}
+.cv-grid.out{grid-template-columns:repeat(4,minmax(0,34px))}
+.cv-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:9px;border:1px solid rgba(126,160,255,.12);color:#dce8fb;transition:.15s}
+.cv-cell.win{outline:2px solid var(--amber);box-shadow:0 0 12px rgba(255,190,92,.35);z-index:2;color:#fff}
+.cv-cell.cur{outline:2px solid var(--cyan);box-shadow:0 0 12px rgba(69,215,255,.4);color:#fff}
+.cv-cell.kern{font-size:9.5px}
+.conv-mid{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center}
+.conv-arrow{font-size:22px;color:var(--cyan)}
+.conv-calc{border:1px solid var(--line);border-radius:10px;padding:10px;background:rgba(255,255,255,.02);font-size:12px;color:var(--muted);min-height:76px;width:100%;line-height:1.7}
+.conv-calc b{color:var(--cyan)}
+.cv-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:9px}
+.cv-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.size-preview{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.size-grid{display:grid;gap:2px;justify-content:center;max-width:100%;overflow:auto;padding:4px}
+.size-cell{width:22px;height:22px;border-radius:3px;border:1px solid rgba(126,160,255,.15);background:rgba(69,215,255,.12)}
+.size-cell.pad{border-style:dashed;background:rgba(255,255,255,.03)}
+.size-cell.win{background:rgba(255,190,92,.3);border-color:var(--amber);box-shadow:0 0 8px rgba(255,190,92,.3)}
+.size-out .size-cell{width:18px;height:18px;background:rgba(155,140,255,.22);border-color:rgba(155,140,255,.4)}
+.tl-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:18px 0}
+.tl-item{border:1px solid var(--line);border-radius:12px;padding:12px 8px;background:rgba(255,255,255,.025);cursor:pointer;transition:.2s;text-align:center;min-width:0}
+.tl-item:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.tl-item.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2)}
+.tl-item .yr{font-family:var(--mono);font-size:11px;color:var(--cyan)}
+.tl-item .nm{font-size:13px;font-weight:700;color:#e6eefc;margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-item .kd{font-size:11px;color:var(--muted);line-height:1.5}
+tr.hi td{background:rgba(69,215,255,.07)}
+.grad-lane{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin:10px 0}
+.gnode{flex:1;min-width:24px;text-align:center;font-family:var(--mono);font-size:10px;padding:7px 2px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--dim)}
+.gnode.hot{border-color:var(--amber);color:#ffe0a8;background:rgba(255,190,92,.12)}
+.gnode.dead{border-color:rgba(255,122,122,.35);color:#ffb3b3;background:rgba(255,122,122,.08)}
+.gbars{display:grid;gap:4px;max-height:230px;overflow:auto;padding-right:4px}
+.gbar-row{display:grid;grid-template-columns:52px 1fr 44px;gap:8px;align-items:center;font-size:11px;color:var(--muted)}
+.gbar-row .gb{height:10px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.gbar-row .gb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .3s}
+.gbar-row.bad .gb i{background:linear-gradient(90deg,var(--pink),var(--red))}
+.gbar-row .gv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.gbar-row.bad .gv{color:var(--red)}
+.hier{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.hier .hb{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(18,24,42,.5);min-width:120px;text-align:center}
+.hier .hb .ht{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.hier .hb .hn{font-size:14px;color:#e6eefc;font-weight:600;margin-top:4px}
+.hier .ha{color:var(--cyan);font-size:18px}
+@media(max-width:980px){.conv-stage{grid-template-columns:1fr}.size-preview{grid-template-columns:1fr}.tl-grid{grid-template-columns:repeat(4,1fr)}.conv-mid{flex-direction:row}.conv-arrow{transform:rotate(90deg)}}
+@media(max-width:620px){.tl-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+  /* ===== 08 CV task atlas ===== */
+  .at-view{font-family:var(--mono);font-size:12.5px;min-height:120px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(6,10,20,.55);padding:14px;line-height:1.9;color:#dbe7ff;overflow-x:auto}
+  .at-view .dimx{color:var(--dim)}
+  .at-pix{display:grid;grid-template-columns:repeat(10,14px);gap:2px;margin:4px 0}
+  .at-pix i{width:14px;height:14px;border-radius:2px}
+  .at-box{display:inline-block;border:1px solid var(--amber);color:var(--amber);border-radius:4px;padding:1px 6px;margin:2px 5px 2px 0}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>CNN 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#conv">卷积直觉</a>
+      <a href="#size">尺寸计算</a>
+      <a href="#block">激活与组件</a>
+      <a href="#pool">池化层级</a>
+      <a href="#arch">架构时间线</a>
+      <a href="#resnet">残差连接</a>
+      <a href="#limits">局限与桥梁</a>
+      <a href="#tasks">CV 任务地图</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 从像素到物体</div>
+        <h1><span class="g">Convolutions<br>See Locally</span></h1>
+        <p class="hero-cn">卷积网络像一台<em>贴着图片滑动的小放大镜</em> —— 一次只看一小块，层层叠出整个世界</p>
+        <p class="lead">如果把一张图片摊开成几百万个数字，直接送进全连接网络，参数会多到爆炸，而且<b>「猫在左上角」和「猫在右下角」会被当成两件完全不同的事</b>。卷积神经网络（CNN）换了个思路：用一个小小的<b>卷积核</b>在图上滑动，只看局部、同一套权重反复用。这一页就从像素讲到残差，再到它为什么让位给 Transformer。</p>
+        <div class="btn-row">
+          <a class="btn" href="#conv">从卷积直觉开始 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#resnet">直接玩残差梯度</a>
+        </div>
+        <div class="hero-meta">
+          <span>🖼️ <b>卷积 / 特征图 / 池化</b></span>
+          <span>🧱 LeNet → ResNet → ViT</span>
+          <span>🧭 局部感受野与平移等变</span>
+          <span>⏱️ 约 25 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="178" rx="150" ry="96"/>
+          <ellipse class="ring" cx="210" cy="178" rx="104" ry="64"/>
+          <path class="arc a1" d="M210 178 C120 40 40 80 58 178"/>
+          <path class="arc a2" d="M210 178 C300 40 380 80 362 178"/>
+          <path class="arc a3" d="M58 178 C150 210 270 210 362 178"/>
+          <circle cx="58" cy="178" r="20" class="node" stroke="#45d7ff"/>
+          <circle cx="210" cy="82" r="16" class="node" stroke="#9b8cff"/>
+          <circle cx="362" cy="178" r="20" class="node" stroke="#ff6fae"/>
+          <circle cx="210" cy="178" r="30" class="node glow" stroke="#45d7ff"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:13px;font-family:Inter,sans-serif;font-weight:700">3×3</text>
+          <text x="58" y="208">像素</text>
+          <text x="210" y="66">卷积核</text>
+          <text x="362" y="208">特征</text>
+          <text x="210" y="258" style="font-size:10px">局部窗口 → 滑动 → 特征图</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>3×3</b><span>现代 CNN 最常见的卷积核尺寸</span></div>
+      <div class="stat"><b>3</b><span>一张彩色图的通道数示意：3（RGB）</span></div>
+      <div class="stat"><b>2012</b><span>AlexNet 让 CNN 一战成名的年份</span></div>
+      <div class="stat"><b>152</b><span>ResNet-152 的层数（残差让深网可训）</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「CNN 看懂一张图」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>一张图片进网络后大致经过：<b>输入像素 → 卷积层提取局部特征 → 激活函数引入非线性 → 池化层压缩尺寸 → 多层堆叠 → 展平 → 全连接分类头</b>。卷积层负责「看见」，池化层负责「浓缩」，最后的头负责「下结论」。</p>
+        <p>这一路要回答三个问题：<b>① 怎么「看」？</b>（卷积核在局部滑动，参数共享） <b>② 怎么「看远」？</b>（堆叠层扩大感受野，池化压缩） <b>③ 怎么「训得动」？</b>（残差连接给梯度修一条高速路）。</p>
+        <div class="contrib">
+          <span><b>① 局部</b> 一次只看一小块，权重复用，参数量与图片大小解耦</span>
+          <span><b>② 层级</b> 边缘 → 纹理 → 部件 → 物体，越深越抽象</span>
+          <span><b>③ 梯度</b> 残差连接让上百层也能训练</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把这几块砖认清</span></h2>
+      <p class="sub">CNN 最容易混淆的就是「像素 / 通道 / 卷积核 / 特征图 / 池化」这几个词。每个概念只记一个类比就够，读不懂随时回来查。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>像素 Pixel：图片的最小格子</h3>
+        <p>一张图片就是一张<b>数字表格</b>，每一格是一个像素。<span class="say">灰度图一格一个数（0 黑～255 白）；彩色图一格三个数</span>。224×224 的彩图就是 224×224×3 ≈ 15 万个数字。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>通道 Channel：一格的「几种颜色」</h3>
+        <p>RGB 图有 3 个通道（红、绿、蓝），可以理解为<b>三张叠在一起的灰度图</b>。<span class="say">卷积之后通道会变多</span>——每个通道代表一种「特征」，比如「这里有竖线」「这里像眼睛」。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>卷积核 / 滤波器 Kernel：滑动的小窗口</h3>
+        <p>一个很小的数字方阵（常见 3×3），<span class="say">像一枚印章在图上到处盖</span>。每盖一次，把窗口里的像素和核里的数相乘再相加，得到一个输出值。核里的数就是网络要学的「权重」。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>特征图 Feature Map：卷积的输出</h3>
+        <p>卷积核滑完一遍得到的<b>新表格</b>，每一格表示「原图对应位置有没有某种特征」。<span class="say">边缘核的输出里，亮的地方就是原图的边缘</span>。一层可以有多个核，输出多个通道。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>Padding 填充：给图片「镶边」</h3>
+        <p>在图片四周补一圈 0。<span class="say">不补的话每卷一次图就小一圈，卷几次就没了</span>；补了「same padding」能让输出尺寸和输入一样。还顺手照顾了边缘像素——它们本来只被卷到一两次，太吃亏。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>Stride 步长：每次滑几格</h3>
+        <p>卷积核窗口一次挪动的格数。<span class="say">步长 1 = 逐格细看，输出大；步长 2 = 跳着看，输出减半</span>。步长大于 1 是「下采样」的一种手段，省计算。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>池化 Pooling：把特征图「缩略」</h3>
+        <p>在一个小窗口里取<b>最大值</b>（max pooling）或<b>平均值</b>（avg pooling）。<span class="say">「这块区域里有没有猫耳朵」比「猫耳朵在第几像素」更重要</span>。池化让图变小、计算变少，还带来一点位置容忍度。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>感受野 Receptive Field：一格能看到多大</h3>
+        <p>输出里某一格，回头对应到原图上的<b>区域大小</b>。<span class="say">第一层只看 3×3，堆到第五层可能已经看到 11×11</span>。层数越深、池化越多，感受野越大——这是 CNN「看远」的方式。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>参数共享 Weight Sharing：一枚印章用到底</h3>
+        <p>同一个卷积核在整张图上<b>共用同一组权重</b>，不随位置改变。<span class="say">不用为每个位置都学一套参数</span>，所以参数量只和核大小、通道数有关，和图片多大无关。这也是平移等变的来源。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>平移等变 Translation Equivariance</h3>
+        <p>猫在图上挪个位置，特征图上的响应也<span class="say">跟着挪同样的位置</span>——「变的是位置，不变的是检测能力」。注意它和<b>平移不变</b>不同：分类结果不随位置变才叫不变。卷积本身只保留平移等变；全连接层并不天然平移不变，是池化 / 全局平均池化（GAP）把空间位置汇总掉，再配合数据增强才提供分类上的位置容忍。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>把图片想成一叠数字表格，<b>卷积核</b>这枚小印章在上面滑动，盖出一张<b>特征图</b>；<b>池化</b>把图缩小并浓缩；层数堆叠让<b>感受野</b>变大。同一枚印章到处复用（<b>参数共享</b>），所以既省参数，又让「猫挪到哪儿都能认出来」。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 CONVOLUTION ============ -->
+<section id="conv">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / CONVOLUTION INTUITION</div>
+      <h2>亲手滑一次卷积：<span class="g">一枚 3×3 印章能干啥</span></h2>
+      <p class="sub">左边是一张 6×6 的灰度小图（教学构造：一块亮方块），中间是 3×3 卷积核，右边是算出来的 4×4 特征图。点「下一步」看滑窗逐格移动，换不同核看边缘、锐化、模糊的效果。数值均为教学示意。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 6×6 输入 × 3×3 核 → 4×4 特征图
+        <span class="tag">滑窗逐步 · 可换核</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:14px">
+          <div class="chip-row" id="convPresets">
+            <button class="chip active" data-k="edge">边缘（Sobel）</button>
+            <button class="chip" data-k="sharpen">锐化</button>
+            <button class="chip" data-k="blur">模糊</button>
+            <button class="chip" data-k="identity">恒等</button>
+          </div>
+          <button class="btn-sm primary" id="convPlay">▶ 自动</button>
+          <button class="btn-sm" id="convPrev">← 上一步</button>
+          <button class="btn-sm" id="convNext">下一步 →</button>
+          <button class="btn-sm" id="convReset">↺ 重置</button>
+          <span class="walk-counter" id="convCounter">01 / 16</span>
+        </div>
+        <div class="conv-stage" id="convStage">
+          <div class="conv-panel">
+            <div class="conv-ttl"><span>输入 Input 6×6</span><span>黄框 = 当前滑窗</span></div>
+            <div class="cv-grid in" id="convIn"></div>
+          </div>
+          <div class="conv-mid">
+            <div class="conv-arrow">⊛</div>
+            <div class="conv-panel" style="width:100%">
+              <div class="conv-ttl"><span>卷积核 Kernel 3×3</span></div>
+              <div class="cv-grid ker" id="convKer"></div>
+            </div>
+            <div class="conv-calc" id="convCalc"></div>
+          </div>
+          <div class="conv-panel">
+            <div class="conv-ttl"><span>特征图 Output 4×4</span><span>青框 = 当前格</span></div>
+            <div class="cv-grid out" id="convOut"></div>
+            <div class="cv-legend"><span><i style="background:rgba(255,190,92,.6)"></i>滑窗</span><span><i style="background:rgba(69,215,255,.6)"></i>正响应</span><span><i style="background:rgba(255,111,174,.7)"></i>负响应</span><span>越亮 = |数值| 越大</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>看清三件事</b><span>核里是「权重」，图里是「输入」</span><span>相乘求和 = 一次乘加</span><span>(6−3)+1 = 4，所以输出 4×4</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h3>🎯 四种核，四种「看法」</h3>
+        <p class="small"><span class="kw">恒等核</span>中心 1、其余 0，输出等于原图——说明卷积本身只是「加权求和」，你想让它看什么，就往核里放什么数。</p>
+        <p class="small"><span class="kw p">边缘核</span>左右取反、中间 0，等于做差分：平整区域正负抵消接近 0，亮度突变处左右不平衡，于是产生非零响应。Sobel 的响应有正负（表示边缘方向/明暗变化方向），看强度时取绝对值；演示里用青色标正、粉色标负。</p>
+        <p class="small"><span class="kw a">锐化核</span>中心放大、四周扣分，把细节对比拉高；<span class="kw v">模糊核</span>全取平均，把邻居揉在一起，噪声被抹平。</p>
+      </div>
+      <div class="card v">
+        <h3>🧠 真正的 CNN 不手工设计核</h3>
+        <p class="small">上面是我们手写的固定核。真实卷积核里的 9 个数是<b>训练学出来的</b>：一开始随机，梯度下降一点点调整，最后它们自己变成各种「边缘探测器」「颜色探测器」「纹理探测器」。</p>
+        <p class="small">一层常同时有 64 / 128 / 512 个核，各自学不同的特征，于是输出就有 64 / 128 / 512 个通道。<span class="kw v">深度学习「深」在这里：特征是一层层自动学出来的，不需要人写规则。</span></p>
+      </div>
+    </div>
+
+    <div class="formula reveal">
+      y[i,j] = <span class="fn">Σ</span><sub>u=0..k−1</sub> <span class="fn">Σ</span><sub>v=0..k−1</sub> x[i+u, j+v] · w[u,v] + b
+      <span class="sm">　一个输出格 = 窗口内所有输入 × 对应权重之和 + 偏置</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 SIZE ============ -->
+<section id="size">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / PADDING · STRIDE · SHAPE</div>
+      <h2>输出到底多大？<span class="g">一个公式说了算</span></h2>
+      <p class="sub">拖动四个滑块，看输入尺寸 n、卷积核 k、padding p、步长 s 如何共同决定输出尺寸。下面的黄框是当前卷积核在「加了 padding 的输入」上的第一个落点，青色小格是输出尺寸预览。均为教学示意。</p>
+    </div>
+
+    <div class="formula reveal">
+      out = <span class="fn">⌊</span> ( n + 2p − k ) / s <span class="fn">⌋</span> + 1
+      <span class="sm">　n：输入边长　·　p：每边补几圈　·　k：核边长　·　s：步长　·　⌊ ⌋ 表示向下取整</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 拖动滑块，实时算输出尺寸
+        <span class="tag">公式 + 网格预览</span>
+      </div>
+      <div class="demo-body">
+        <div class="range-line"><span>输入边长 n</span><input type="range" id="szN" min="4" max="12" step="1" value="6"><output id="szNOut">6</output></div>
+        <div class="range-line" style="margin-top:10px"><span>卷积核 k</span><input type="range" id="szK" min="1" max="5" step="1" value="3"><output id="szKOut">3</output></div>
+        <div class="range-line" style="margin-top:10px"><span>每边 padding p</span><input type="range" id="szP" min="0" max="3" step="1" value="0"><output id="szPOut">0</output></div>
+        <div class="range-line" style="margin-top:10px"><span>步长 s</span><input type="range" id="szS" min="1" max="3" step="1" value="1"><output id="szSOut">1</output></div>
+
+        <div class="calc-grid" style="margin-top:18px">
+          <div class="calc-box"><span>代入公式</span><b id="szSub" style="font-size:14px">—</b></div>
+          <div class="calc-box"><span>输出尺寸</span><b id="szResult">—</b></div>
+          <div class="calc-box warn"><span>是否 same</span><b id="szSame" style="font-size:14px">—</b></div>
+        </div>
+
+        <div class="size-preview" style="margin-top:18px">
+          <div class="conv-panel">
+            <div class="conv-ttl"><span>加 padding 后的输入</span><span id="szInLabel">—</span></div>
+            <div class="size-grid" id="szInGrid"></div>
+            <div class="cv-legend"><span><i style="background:rgba(69,215,255,.3)"></i>原输入</span><span><i style="background:rgba(255,255,255,.06)"></i>padding</span><span><i style="background:rgba(255,190,92,.5)"></i>核窗口</span></div>
+          </div>
+          <div class="conv-panel size-out">
+            <div class="conv-ttl"><span>输出特征图</span><span id="szOutLabel">—</span></div>
+            <div class="size-grid" id="szOutGrid"></div>
+            <p class="small muted" style="font-size:11.8px;margin-top:10px">每滑一次产生一格输出；窗口数 = 输出边长 × 输出边长。</p>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>记忆口诀</b><span>p 把图撑大，k 把图缩小，s 把图切稀</span><span>仅当 k 为奇数、s=1 时，same padding 取 p=(k−1)/2</span><span>尺寸算错，后面的层会突然报错</span></div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>为什么常见 3×3 + padding=1 + stride=1？</b>代入公式：(n + 2×1 − 3)/1 + 1 = n，<b>输出尺寸不变</b>。于是可以堆几十层而不用操心尺寸崩掉。想让图变小时才用 stride=2 或池化——「降采样」和「提特征」分工明确。<br>
+      <span class="small muted">注意：偶数核（如 2×2、4×4）在 s=1 下无法靠每边相同整数 padding 严格保持 same，输出会差 1，需要换核或使用不对称 padding；上面的「是否 same」按输出边长是否等于输入 n 判定。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 INSIDE A MODERN BLOCK ============ -->
+<section id="block">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / INSIDE A MODERN BLOCK</div>
+      <h2>卷积之外，<span class="g">一层里还塞了什么？</span></h2>
+      <p class="sub">只有卷积 + 池化还成不了现代 CNN：非线性激活让多层不塌成线性；参数公式决定模型大小；1×1 卷积、BatchNorm、Dropout 和分类头负责把特征图变成预测。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span class="fn">Conv 参数量 =</span> k² · C<sub>in</sub> · C<sub>out</sub> + C<sub>out</sub>
+      <span class="sm">　k：核边长　·　C_in：输入通道数　·　C_out：输出通道数（每个输出通道 1 个偏置）。例：3 通道输入、64 个 3×3 核 → 3²×3×64 + 64 = <b>1792</b> 个参数，且与输入图片的宽高无关。</span>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:20px">
+      <div class="card">
+        <div class="ic">⚡</div>
+        <h3>ReLU：引入非线性</h3>
+        <p class="small">公式：<span class="mono">ReLU(z) = max(0, z)</span>。卷积本身只是乘加（线性），如果没有 ReLU 等非线性激活，<b>一串卷积层复合起来仍然等价于一个线性变换</b>——堆多深都白搭。激活函数通常放在卷积/BN 之后，让网络能拟合复杂边界。</p>
+        <p class="small muted" style="font-size:12px">ReLU 计算便宜、正区间梯度为 1，缓解梯度消失；缺点是负区间输出/梯度为 0，可能「死掉」一部分神经元。</p>
+      </div>
+      <div class="card v">
+        <div class="ic">🧭</div>
+        <h3>完整分类前向</h3>
+        <p class="small"><span class="mono">H×W×C</span> 输入 → <span class="mono">[Conv → ReLU → Pool] × N</span> 提取层级特征 → <b>全局平均池化（GAP）或展平</b> → 全连接层 → <b>Softmax</b> 输出各类概率 → 用交叉熵算损失。</p>
+        <p class="small muted" style="font-size:12px">卷积特征图保留空间坐标与相对布局；GAP / 展平把空间维度汇总掉，之后的全连接层不再天然知道「左上/右下」。GAP 还大幅减少分类头参数。</p>
+      </div>
+      <div class="card a">
+        <div class="ic">🧰</div>
+        <h3>三个常驻组件</h3>
+        <p class="small"><b>1×1 卷积</b>：在每个像素位置上跨通道做线性组合，用来升维/降维（如 Inception、ResNet 瓶颈），不混合邻域空间信息。</p>
+        <p class="small"><b>BatchNorm</b>：训练时按通道在 batch 与空间维度上算均值/方差做归一化，并维护 running 统计量供推理使用；稳定训练、允许更大学习率，但小 batch 时统计噪声大。</p>
+        <p class="small"><b>Dropout</b>：训练时随机把部分激活置 0，做正则化防过拟合；推理时关闭。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>把一层串起来：</b><span class="mono">Conv → BatchNorm → ReLU → (MaxPool)</span> 是经典卷积块。卷积负责看局部并混合通道，BN 校准数值尺度，ReLU 打断线性、提供非线性，池化/stride 负责下采样并扩大后续层的感受野。参数公式 <span class="mono">k²·C_in·C_out + C_out</span> 里，参数只和核大小与通道数有关——这正是参数共享带来的好处。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 POOLING & HIERARCHY ============ -->
+<section id="pool">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / POOLING & HIERARCHY</div>
+      <h2>池化做减法，<span class="g">层级做抽象</span></h2>
+      <p class="sub">下面把一张 4×4 特征图按 2×2 分块，对比最大池化和平均池化。点「换一组数」重生成。数字为教学示意。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 4×4 → 2×2：最大池化 vs 平均池化
+        <span class="tag">2×2 窗口 · 可重生成</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <button class="btn-sm primary" id="poolGen">🔄 换一组数</button>
+          <span class="muted" style="font-size:12px">同样的 2×2 窗口：max 取最大，avg 取平均</span>
+        </div>
+        <div class="conv-stage" style="grid-template-columns:1.05fr .5fr 1.05fr">
+          <div class="conv-panel">
+            <div class="conv-ttl"><span>输入特征图 4×4</span><span>颜色区分 2×2 分块</span></div>
+            <div class="cv-grid out" id="poolGrid" style="grid-template-columns:repeat(4,minmax(0,44px))"></div>
+          </div>
+          <div class="conv-mid"><div class="conv-arrow">→</div></div>
+          <div class="conv-panel">
+            <div class="conv-ttl"><span>Max Pooling 最大池化</span></div>
+            <div class="cv-grid out" id="poolMax" style="grid-template-columns:repeat(2,minmax(0,48px));margin-bottom:14px"></div>
+            <div class="conv-ttl"><span>Avg Pooling 平均池化</span></div>
+            <div class="cv-grid out" id="poolAvg" style="grid-template-columns:repeat(2,minmax(0,48px))"></div>
+          </div>
+        </div>
+        <div class="callout blue" style="margin-top:16px;padding:12px 14px 12px 44px;font-size:13px">
+          <b>max 偏向「有没有」：</b>只要窗口里有一个很强的响应（比如猫耳朵），最大值就把它保留下来，所以<b>保留显著特征</b>；<b>avg 偏向「整体如何」：</b>把所有响应平均，更平滑，但可能把强信号稀释。现代 CNN 大多用 max，或干脆用 stride 卷积替代。
+        </div>
+      </div>
+      <div class="demo-foot"><b>池化的代价</b><span>丢掉部分空间细节 → 换来位置容忍</span><span>边长减半 → 特征图面积 1/4，后续层计算量约降至 1/4</span><span>过度池化会丢细节</span></div>
+    </div>
+
+    <h3 class="reveal" style="margin-top:30px">🏗️ 层级特征：从一条边到一只猫</h3>
+    <p class="small reveal">CNN 的深度不是白堆的。浅层看边缘和颜色，中层把边拼成纹理和部件，深层把部件拼成完整物体。<span class="kw">每一层都在上一层的基础上「组合」出更复杂的模式</span>。</p>
+
+    <div class="hier reveal" aria-label="特征层级示意：边缘 → 纹理 → 部件 → 物体">
+      <div class="hb"><div class="ht">LAYER 1-2</div><div class="hn">边缘 / 颜色</div><p class="small" style="font-size:11.5px;margin:6px 0 0">「这里有一条竖线」</p></div>
+      <div class="ha">→</div>
+      <div class="hb"><div class="ht">LAYER 3-4</div><div class="hn">纹理 / 图案</div><p class="small" style="font-size:11.5px;margin:6px 0 0">「竖线+横线=格子」</p></div>
+      <div class="ha">→</div>
+      <div class="hb"><div class="ht">LAYER 5-…</div><div class="hn">部件</div><p class="small" style="font-size:11.5px;margin:6px 0 0">「眼睛 / 轮子 / 耳朵」</p></div>
+      <div class="ha">→</div>
+      <div class="hb"><div class="ht">DEEP</div><div class="hn">完整物体</div><p class="small" style="font-size:11.5px;margin:6px 0 0">「这是一只猫 / 一辆车」</p></div>
+    </div>
+
+    <div class="callout violet reveal">
+      <b>直觉来自可视化实验：</b>研究者把<b>特征图 / 神经元激活反向投影</b>回输入空间（如反卷积、最大激活图像或梯度可视化），发现第一层的特征真的像边缘/颜色滤镜，越往后的特征模式越像眼睛、鼻子、轮子等语义部件。这就是<span class="kw v">「深度学习学的是层次化特征」</span>最直观的证据。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 ARCH TIMELINE ============ -->
+<section id="arch">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / ARCHITECTURE TIMELINE</div>
+      <h2>二十年架构进化：<span class="g">越深，越巧</span></h2>
+      <p class="sub">点时间线上的任一模型，下面会高亮它在对比表里的那一行，并给出一句话点评。参数量是量级示意，随版本浮动。</p>
+    </div>
+
+    <div class="tl-grid reveal" id="tlGrid">
+      <div class="tl-item on" data-model="lenet"><div class="yr">1998</div><div class="nm">LeNet</div><div class="kd">卷积+池化的开山之作</div></div>
+      <div class="tl-item" data-model="alexnet"><div class="yr">2012</div><div class="nm">AlexNet</div><div class="kd">ReLU+GPU，一战成名</div></div>
+      <div class="tl-item" data-model="vgg"><div class="yr">2014</div><div class="nm">VGG</div><div class="kd">全用 3×3，堆到 19 层</div></div>
+      <div class="tl-item" data-model="googlenet"><div class="yr">2014</div><div class="nm">GoogLeNet</div><div class="kd">Inception，多尺度并行</div></div>
+      <div class="tl-item" data-model="resnet"><div class="yr">2015</div><div class="nm">ResNet</div><div class="kd">残差连接，152 层</div></div>
+      <div class="tl-item" data-model="efficientnet"><div class="yr">2019</div><div class="nm">EfficientNet</div><div class="kd">复合缩放，效率优先</div></div>
+      <div class="tl-item" data-model="vit"><div class="yr">2020</div><div class="nm">ViT</div><div class="kd">纯 Transformer 看图像</div></div>
+    </div>
+
+    <div class="callout blue reveal" id="tlInfo" style="margin-top:0"><b>LeNet-5（1998）：</b>Yann LeCun 用卷积+下采样+全连接做手写数字识别，确立了 CNN 的基本套路。受限于算力和数据，沉寂了十几年。</div>
+
+    <div class="table-wrap reveal" style="margin-top:20px">
+      <table id="archTable">
+        <tr><th>模型</th><th>年份</th><th>关键想法</th><th>深度</th><th>参数量（量级）</th><th>历史意义</th></tr>
+        <tr data-model="lenet" class="hi"><td><b>LeNet-5</b></td><td>1998</td><td>卷积 + 下采样 + 全连接的范式</td><td>7 层</td><td>约 6 万</td><td>银行支票手写识别，CNN 鼻祖</td></tr>
+        <tr data-model="alexnet"><td><b>AlexNet</b></td><td>2012</td><td>ReLU、Dropout、GPU 训练、数据增强</td><td>8 层</td><td>约 6000 万</td><td>ImageNet 错误率暴跌，深度学习引爆</td></tr>
+        <tr data-model="vgg"><td><b>VGG</b></td><td>2014</td><td>全部用 3×3 小核，规整堆叠</td><td>16 / 19 层</td><td>约 1.4 亿</td><td>证明「深而规整」有效，迁移学习首选</td></tr>
+        <tr data-model="googlenet"><td><b>GoogLeNet</b></td><td>2014</td><td>Inception 模块：1×1/3×3/5×5 并行</td><td>22 层</td><td>约 700 万</td><td>多尺度特征，参数反而更省</td></tr>
+        <tr data-model="resnet"><td><b>ResNet</b></td><td>2015</td><td>残差连接（shortcut），解决退化</td><td>50 / 101 / 152 层</td><td>约 2500 万～6000 万</td><td>首次训出上百层，梯度高速路</td></tr>
+        <tr data-model="efficientnet"><td><b>EfficientNet</b></td><td>2019</td><td>复合缩放：深度/宽度/分辨率一起调</td><td>可变（B0～B7）</td><td>约 500 万～6600 万</td><td>同等精度下算力和参数更省</td></tr>
+        <tr data-model="vit"><td><b>ViT</b></td><td>2020</td><td>把图切成 patch 序列，纯 Transformer</td><td>12～24 层 Transformer</td><td>约 8600 万～6 亿</td><td>全局注意力，数据够多时超越 CNN</td></tr>
+      </table>
+    </div>
+
+    <div class="callout reveal">
+      <b>一条暗线：</b>2012 靠算力，2014 靠结构巧思（小核、多尺度），2015 靠「让深网能训」的残差，2019 靠系统性的效率缩放，2020 则直接<span class="kw a">换掉了卷积这个核心部件</span>。每一次飞跃都在回答同一个问题：怎样更高效地「看」。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 RESNET ============ -->
+<section id="resnet">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / RESIDUAL CONNECTION</div>
+      <h2>ResNet 的魔法：<span class="g">给梯度修一条高速路</span></h2>
+      <p class="sub">网络一深，朴素堆叠反而更难训：误差梯度往回传时，每过一层就乘一个小于 1 的数，传到浅层几乎归零。残差连接加了一条「绕过若干层」的捷径，让梯度可以直接回流。拖动层数，对比普通网络与残差网络的梯度强度。教学示意。</p>
+    </div>
+
+    <div class="formula reveal">
+      <span class="fn">普通层：</span> y = F(x)　　　<span class="fn">残差层：</span> y = F(x) + x
+      <span class="sm">　F 是要学的变换；+x 是把输入原样接过来（identity shortcut）</span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 普通网络 vs 残差网络：梯度随层数衰减
+        <span class="tag">梯度强度示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="range-line"><span>网络层数</span><input type="range" id="rgDepth" min="6" max="30" step="1" value="6"><output id="rgDepthOut">6</output></div>
+        </div>
+        <div class="grid2">
+          <div class="lane">
+            <div class="lane-title"><h4>❌ 普通堆叠 Plain</h4><span class="badge2">梯度 = 0.8^层</span></div>
+            <div class="grad-lane" id="rgPlainLane"></div>
+            <div class="gbars" id="rgPlainBars"></div>
+            <p class="small muted" style="font-size:11.8px;margin:10px 0 0" id="rgPlainNote"></p>
+          </div>
+          <div class="lane b">
+            <div class="lane-title"><h4>✅ 残差连接 Residual</h4><span class="badge2">梯度 ≈ 1 + 小量</span></div>
+            <div class="grad-lane" id="rgResLane"></div>
+            <div class="gbars" id="rgResBars"></div>
+            <p class="small muted" style="font-size:11.8px;margin:10px 0 0" id="rgResNote"></p>
+          </div>
+        </div>
+        <div class="cv-legend" style="margin-top:12px"><span><i style="background:rgba(255,122,122,.5)"></i>梯度几乎消失（难训）</span><span><i style="background:rgba(255,190,92,.6)"></i>梯度尚健康</span><span>数值为教学示意，非真实反向传播</span></div>
+      </div>
+      <div class="demo-foot"><b>关键点</b><span>残差让 F 只需学「差异」而非完整映射</span><span>恒等路径保证梯度至少有一条不衰减的路</span><span>所以 152 层也能训练</span></div>
+    </div>
+
+    <div class="callout blue reveal">
+      <b>为什么叫「残差」？</b>我们不明显让网络学 y = H(x)，而是让它学 <b>F(x) = H(x) − x</b>，再输出 F(x)+x。若某层其实不需要改变输入，把 F 的权重推向 0 就行——<span class="kw">学「恒等映射」变得极其容易</span>。这解决了「深层网络反而比浅层差」的退化问题。
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:20px">
+      <div class="card"><div class="ic">🛣️</div><h3>梯度高速路</h3><p class="small">反向传播时，+x 这条捷径的导数是 1，梯度可以「抄近道」直接传到浅层，不会因为连乘而指数衰减。</p></div>
+      <div class="card v"><div class="ic">🧩</div><h3>只学差异</h3><p class="small">F 只需拟合输入和输出之间的残差，目标更简单；很多层几乎可以做恒等，网络自动决定哪些层真正有用。</p></div>
+      <div class="card a"><div class="ic">📈</div><h3>深度解锁</h3><p class="small">ResNet-152、ResNeXt、DenseNet、甚至 Transformer 里的残差，都 inherited 这个思想——今天几乎「无残差，不深网」。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 LIMITS & BRIDGE ============ -->
+<section id="limits">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / LIMITS & BRIDGE TO ViT</div>
+      <h2>CNN 的局限，<span class="g">正是 ViT 的切入点</span></h2>
+      <p class="sub">卷积的「局部 + 共享」是它的超能力，也是它的紧箍咒。理解它看不擅长什么，才明白 Transformer 为什么要进图像领域。</p>
+    </div>
+
+    <div class="limit-grid reveal">
+      <div class="limit"><h4>🔭 全局关系要靠「堆」</h4><p>一个 3×3 核只看 9 个像素。要让左上角和右下角产生关联，必须堆很多层、靠池化逐步扩大感受野。<b>远距离依赖的建立很低效</b>。</p></div>
+      <div class="limit"><h4>📐 空间信息在哪里被丢</h4><p>卷积本身<b>保留了特征图的空间坐标和相对布局</b>（谁在谁的左边/上面仍由特征图的位置关系表示），参数共享不会抹掉位置。真正丢失精确绝对坐标的是后续的<b>池化、全局池化（GAP）和展平</b>：这些操作把空间维度压缩或汇总掉，方便分类，但若任务需要精细定位，就得靠特征图结构、数据增强或额外位置/坐标通道来补偿。</p></div>
+      <div class="limit"><h4>🧱 固定几何，难 adapts 形变</h4><p>卷积核是规则的矩形网格，对旋转、大幅度形变、遮挡不天然鲁棒。可变形卷积、更大的核都是后来的补丁。</p></div>
+      <div class="limit"><h4>⚖️ 归纳偏置是双刃剑</h4><p>「局部性 + 平移等变」这种先验让 CNN 在小数据上很省样本；但当数据足够多时，<b>这种先验反而限制了表达力</b>，不如让模型自己学。</p></div>
+    </div>
+
+    <div class="bridge-arrow reveal">⇅</div>
+    <div class="grid2 reveal" style="margin-top:6px">
+      <div class="card">
+        <h3>🧠 桥接思路：把图片当「句子」</h3>
+        <p class="small">ViT（Vision Transformer, 2020）的做法很激进：把图片切成固定大小的 <b>patch</b>（例如 16×16），每个 patch 拉平成一个向量，当成一个「视觉 token」，前面加一个 <span class="mono">[CLS]</span>，再送进标准 Transformer。</p>
+        <p class="small">卷积的局部窗口，被<span class="kw">自注意力的全局两两只手</span>替代：每个 patch 从第一层起就能和图上任意其他 patch 直接交互——不用堆很深才「看远」。</p>
+      </div>
+      <div class="card v">
+        <h3>🔗 代价与分工</h3>
+        <p class="small">自注意力复杂度随 token 数平方增长，patch 切得越细越贵；而且 ViT 缺了 CNN 的归纳偏置，<b>需要海量数据预训练</b>才能超过 CNN。</p>
+        <p class="small">所以现实里常见混合方案：用 CNN 的卷积 stem 抽局部特征，再接 Transformer 做全局建模。<span class="kw v">想搞懂自注意力怎么工作，接着读「Transformer 图解」那篇 →</span></p>
+        <p class="small">ViT 的 patch 序列也是多模态大模型的起点：图像编码器 + 投影层把视觉 token 送进 LLM，详见 <a href="llm.html#multimodal">多模态大模型</a>。</p>
+        <p style="margin-top:10px"><a class="btn-sm primary" href="transformer.html">去 Transformer 图解 →</a></p>
+      </div>
+    </div>
+
+    <div class="lineage reveal">
+      <span><b>局部</b> 卷积核 3×3</span>
+      <span><b>共享</b> 一枚印章用到底</span>
+      <span><b>层级</b> 边→纹理→部件→物体</span>
+      <span><b>浓缩</b> 池化 / stride</span>
+      <span><b>深训</b> 残差连接</span>
+      <span><b>全局</b> ViT 自注意力</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8 CV TASK ATLAS ============ -->
+<section id="tasks">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 / CV TASK ATLAS</div>
+      <h2>从「这是什么」到<span class="g">「在哪、什么形状、是不是同一个人」</span></h2>
+      <p class="sub">卷积和 ViT 是视觉模型的「骨架」，这一节把图解合集里的视觉任务摆成一张地图：分类、检测、分割、跟踪、人脸、OCR、超分与视频分析。点任务看模型到底输出什么。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-09 · 视觉任务「输出显微镜」
+        <span class="tag">点击任务切换</span>
+      </div>
+      <div class="demo-body">
+        <div class="chip-row" id="cvTaskRow" style="margin-bottom:12px">
+          <button class="chip active" data-task="cls">图像分类</button>
+          <button class="chip v" data-task="det">目标检测</button>
+          <button class="chip a" data-task="seg">图像分割</button>
+          <button class="chip" data-task="track">目标跟踪</button>
+          <button class="chip v" data-task="face">人脸识别</button>
+          <button class="chip a" data-task="ocr">OCR</button>
+          <button class="chip" data-task="sr">超分辨率</button>
+          <button class="chip v" data-task="video">视频分析</button>
+        </div>
+        <div class="at-view" id="cvView"></div>
+        <div class="calc-grid" style="margin-top:12px">
+          <div class="res"><span>输出单位</span><b id="cvUnit">—</b></div>
+          <div class="res"><span>标注粒度</span><b id="cvLabel">—</b></div>
+          <div class="res"><span>典型模型</span><b id="cvModel">—</b></div>
+        </div>
+        <div class="callout blue" style="margin-top:12px;padding:12px 14px 12px 44px;font-size:13px" id="cvNote"></div>
+      </div>
+      <div class="demo-foot"><b>关键一步</b><span>分类给一个标签，检测给一串框，分割给一张标签图</span><span>粒度越细，标注越贵、算量越大</span><span>很多任务共享同一套「主干网络」</span></div>
+    </div>
+
+    <div class="formula reveal" style="margin-top:16px">
+      <span class="fn">分类</span> H×W×C → <span class="op">1</span> 个标签　<span style="color:var(--dim)">｜</span>
+      <span class="fn">检测</span> → <span class="op">N</span>×(x,y,w,h,类别,置信)　<span style="color:var(--dim)">｜</span>
+      <span class="fn">分割</span> → <span class="op">H×W</span> 个像素标签
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:16px">
+      <div class="card"><h3>🎯 检测：撒网 → 收网 → 清场</h3><p class="small">两阶段（Faster R-CNN：先出候选框再分类回归）精度高；一阶段（YOLO / SSD：直接在网格上预测）速度快；DETR 用集合预测 + 二分图匹配做端到端，省掉 NMS 等手写后处理。核心损失 = 分类交叉熵 + 框回归（IoU / L1）。</p></div>
+      <div class="card v"><h3>🧵 分割：逐像素做分类</h3><p class="small">编码器下采样抓语义、解码器上采样还原分辨率，<b>跳跃连接</b>把浅层细节缝回来（U-Net 思路）。<b>语义分割</b>只分「猫/狗/背景」；<b>实例分割</b>还要区分「猫 A / 猫 B」（Mask R-CNN）；再加全景分割把两者统一。</p></div>
+      <div class="card a"><h3>🔗 跟踪：跨帧把同一个目标串起来</h3><p class="small">检测只在单帧找目标，跟踪要回答「上一帧的这辆车，下一帧在哪」。常见套路是检测 + 关联（IoU / Kalman 预测 + ReID 外观特征），难点是遮挡、重识别与 ID 切换（ID switch）。</p></div>
+      <div class="card"><h3>😊 人脸：检测 → 对齐 → 特征 → 比对</h3><p class="small">先框出人脸，再用关键点对齐，最后编码成固定长度向量（embedding）；<b>识别</b>是「这是谁」（开集要建底库），<b>验证</b>是「是不是同一个人」（1:1 比对）。阈值要按误接受率 / 误拒绝率调，别只看准确率。</p></div>
+      <div class="card v"><h3>📝 OCR：先找字，再认字</h3><p class="small">文本检测（框出文字行/区域）+ 文本识别（CRNN / Attention OCR）+ 后处理（语言模型纠错）。文档理解还要解析版面、表格与阅读顺序。<a href="rag.html">RAG 页</a>提到的扫描件 OCR 的解析错误，往往比换大模型更影响最终效果。</p></div>
+      <div class="card a"><h3>🎞️ 超分与视频：多一轴信息</h3><p class="small">超分辨率（SR）从小图恢复大图，靠感知损失 / 对抗损失补高频「看起来真」的细节，不能当「还原真相」；视频分析多了时间轴，要建模运动、时序一致性与长片段事件，代价是算力与标注同步暴涨。图像生成请看 <a href="generative.html">生成模型</a>。</p></div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <tr><th>任务</th><th>输入 → 输出</th><th>标注代价</th><th>典型失败模式</th></tr>
+        <tr><td><b>分类</b></td><td>整图 → 一个类别</td><td>最低，一图一标签</td><td>背景 shortcut、细粒度混淆</td></tr>
+        <tr><td><b>检测</b></td><td>整图 → 框 + 类别 + 置信</td><td>中，要画框</td><td>小目标漏检、密集目标 NMS 误删</td></tr>
+        <tr><td><b>分割</b></td><td>整图 → 逐像素标签</td><td>最高，要逐像素mask</td><td>边界糊、类别不平衡、实例粘连</td></tr>
+        <tr><td><b>跟踪 / 人脸</b></td><td>帧序列 / 人脸 → ID 或相似度</td><td>高，要跨帧或底库标注</td><td>ID switch、域外人脸、阈值误判</td></tr>
+        <tr><td><b>OCR / SR / 视频</b></td><td>图像或视频 → 文本 / 高清帧 / 事件</td><td>高，需版面或时序标注</td><td>扫描件布局错乱、SR 幻觉细节、时序抖动</td></tr>
+      </table>
+    </div>
+
+    <div class="callout pink reveal" style="margin-top:16px">
+      <b>别混为一谈：</b>「图像识别」在口语里常泛指整条视觉链路，工程上要先问清是分类、检测、分割还是检索；<b>超分生成的细节不等于真实细节</b>，医学 / 取证场景不能拿它当证据；多模型级联（检测→跟踪→OCR）里，上游错误会被下游放大，端到端模型虽省后处理，但调试与数据要求更高。
+    </div>
+
+    <div class="callout violet reveal" style="margin-top:14px">
+      <b>关联的知识：</b>这些任务并不是孤立章节，它们共用同一套积木。顺着下面的链接把「骨架 → 任务 → 上层应用」串起来。<br>
+      <span class="kw v">卷积如何提特征 → </span><a href="#conv">卷积直觉</a> ·
+      <span class="kw v">为什么需要全局建模 → </span><a href="#limits">局限与 ViT 桥梁</a> ·
+      <span class="kw v">注意力怎么算 → </span><a href="transformer.html">Transformer 图解</a> ·
+      <span class="kw v">图像怎么变成 LLM 的 token → </span><a href="llm.html#multimodal">多模态大模型</a> ·
+      <span class="kw v">从判别到生成 → </span><a href="generative.html">生成模型</a> ·
+      <span class="kw v">用少量标注适配新域 → </span><a href="fine-tune.html#transfer">迁移学习</a> ·
+      <span class="kw v">文档图片进 RAG 的前处理 → </span><a href="rag.html">检索增强生成</a>
+    </div>
+
+    <div class="lineage reveal">
+      <span><b>分类</b> 一图一标签</span>
+      <span><b>检测</b> 框 + 类别</span>
+      <span><b>分割</b> 逐像素</span>
+      <span><b>跟踪</b> 跨帧 ID</span>
+      <span><b>理解</b> OCR / 人脸 / 视频</span>
+      <span><b>生成</b> 超分 / 扩散</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 9 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">09 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">9 道题，覆盖卷积、尺寸、激活与参数、池化、架构、残差与 CV 任务地图。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">CNN · 大白话图解</div>
+      <div>为「懂技术、但没系统学过卷积网络」的读者制作。所有网格数值、梯度与参数量均为教学构造，不是任何真实模型的精确输出。</div>
+      <div class="srcs">
+        <span>📄 LeCun et al. <a href="https://ieeexplore.ieee.org/document/726791" target="_blank" rel="noopener">Gradient-Based Learning Applied to Document Recognition (1998)</a></span>
+        <span>📄 Krizhevsky et al. <a href="https://papers.nips.cc/paper/4824-imagenet-classification-with-deep-convolutional-neural-networks" target="_blank" rel="noopener">AlexNet (2012)</a> · Simonyan &amp; Zisserman <a href="https://arxiv.org/abs/1409.1556" target="_blank" rel="noopener">VGG (2014)</a></span>
+        <span>📄 He et al. <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">Deep Residual Learning for Image Recognition (2015)</a> · Dosovitskiy et al. <a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">ViT (2020)</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="transformer.html">姊妹篇 · Transformer 图解</a></div>
+      <div><a href="token.html">姊妹篇 · Token 图解</a></div>
+      <div><a href="https://cs231n.github.io/convolutional-networks/" target="_blank" rel="noopener">Stanford CS231n · ConvNets</a></div>
+      <div><a href="https://huggingface.co/learn/nlp-course" target="_blank" rel="noopener">Hugging Face 课程</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* =========================================================
+   1. Convolution sliding-window demo
+   ========================================================= */
+(function convDemo() {
+  const root = $("#convStage"); if (!root) return;
+  const N = 6, K = 3, OUT = N - K + 1;
+  const INPUT = [
+    [20, 20, 20, 20, 20, 20],
+    [20, 220, 220, 220, 20, 20],
+    [20, 220, 220, 220, 20, 20],
+    [20, 220, 220, 220, 20, 20],
+    [20, 20, 20, 20, 20, 20],
+    [20, 20, 20, 20, 20, 20]
+  ];
+  const KERNELS = {
+    identity: { m: [[0, 0, 0], [0, 1, 0], [0, 0, 0]], note: "恒等核：中心 1，输出等于原图。" },
+    edge:     { m: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], note: "Sobel 边缘核：左右差分，亮度突变处产生正/负响应（取绝对值看强度）。" },
+    sharpen:  { m: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], note: "锐化核：中心放大、四周扣分，细节更突出。" },
+    blur:     { m: [[1/9, 1/9, 1/9], [1/9, 1/9, 1/9], [1/9, 1/9, 1/9]], note: "均值模糊：邻居取平均，噪声被抹平。" }
+  };
+  let key = "edge", step = 0, timer = null;
+  const total = OUT * OUT;
+  const num = v => (Math.abs(v - 1/9) < 1e-9) ? "1/9" : String(v);
+  function color(v) {
+    const a = Math.max(0, Math.min(1, Math.abs(v) / 255));
+    const rgb = v >= 0 ? "69,215,255" : "255,111,174";
+    return "background:rgba(" + rgb + "," + (0.05 + a * 0.8).toFixed(2) + ");color:" + (a > 0.55 ? "#04121a" : "#dce8fb");
+  }
+  function compute() {
+    const out = [];
+    for (let r = 0; r < OUT; r++) {
+      const row = [];
+      for (let c = 0; c < OUT; c++) {
+        let s = 0;
+        for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) s += INPUT[r+i][c+j] * KERNELS[key].m[i][j];
+        row.push(Math.round(s));
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  function render() {
+    const out = compute();
+    const r = Math.floor(step / OUT), c = step % OUT;
+    $("#convIn").innerHTML = INPUT.map((row, ri) => row.map((v, ci) => {
+      const win = ri >= r && ri < r + K && ci >= c && ci < c + K;
+      return '<div class="cv-cell ' + (win ? "win" : "") + '" style="' + color(v) + '">' + v + "</div>";
+    }).join("")).join("");
+    $("#convKer").innerHTML = KERNELS[key].m.map(row => row.map(v => '<div class="cv-cell kern">' + num(v) + "</div>").join("")).join("");
+    $("#convOut").innerHTML = out.map((row, ri) => row.map((v, ci) =>
+      '<div class="cv-cell ' + (ri === r && ci === c ? "cur" : "") + '" style="' + color(v) + '">' + v + "</div>").join("")).join("");
+    let s = 0; const terms = [];
+    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
+      const kk = KERNELS[key].m[i][j], vv = INPUT[r+i][c+j];
+      s += vv * kk;
+      if (kk !== 0) terms.push(vv + "×" + num(kk));
+    }
+    $("#convCalc").innerHTML = "<b>滑窗 (" + (r+1) + "," + (c+1) + ") → 输出 (" + (r+1) + "," + (c+1) + ")</b><br>" +
+      (terms.join(" + ") || "全为 0") + " = <b>" + Math.round(s) + "</b><br><span style='color:var(--dim)'>" + KERNELS[key].note + "</span>";
+    $("#convCounter").textContent = String(step + 1).padStart(2, "0") + " / " + total;
+    $$("#convPresets .chip").forEach(b => b.classList.toggle("active", b.dataset.k === key));
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; $("#convPlay").textContent = "▶ 自动"; } }
+  $$("#convPresets .chip").forEach(b => b.addEventListener("click", () => { stop(); key = b.dataset.k; step = 0; render(); }));
+  $("#convNext").addEventListener("click", () => { stop(); step = (step + 1) % total; render(); });
+  $("#convPrev").addEventListener("click", () => { stop(); step = (step - 1 + total) % total; render(); });
+  $("#convReset").addEventListener("click", () => { stop(); step = 0; render(); });
+  $("#convPlay").addEventListener("click", function () {
+    if (timer) { stop(); return; }
+    this.textContent = "⏸ 暂停";
+    timer = setInterval(() => { step = (step + 1) % total; render(); }, 700);
+  });
+  render();
+})();
+
+/* =========================================================
+   2. Output size calculator
+   ========================================================= */
+(function sizeDemo() {
+  const n = $("#szN"); if (!n) return;
+  const k = $("#szK"), p = $("#szP"), s = $("#szS");
+  function render() {
+    const N = +n.value, K = +k.value, P = +p.value, S = +s.value;
+    const D = N + 2 * P;
+    const raw = (N + 2 * P - K);
+    const out = raw >= 0 ? Math.floor(raw / S) + 1 : 0;
+    $("#szNOut").textContent = N; $("#szKOut").textContent = K;
+    $("#szPOut").textContent = P; $("#szSOut").textContent = S;
+    $("#szSub").textContent = "⌊(" + N + "+" + (2*P) + "−" + K + ")/" + S + "⌋+1";
+    $("#szResult").textContent = out > 0 ? out + "×" + out : "无效";
+    $("#szSame").textContent = (out > 0 && out === N) ? "是" : "否";
+    $("#szInLabel").textContent = D + "×" + D;
+    $("#szOutLabel").textContent = out > 0 ? out + "×" + out : "—";
+    let html = "";
+    for (let r = 0; r < D; r++) for (let c = 0; c < D; c++) {
+      const padded = r < P || r >= P + N || c < P || c >= P + N;
+      const win = r >= P && r < P + K && c >= P && c < P + K;
+      html += '<div class="size-cell ' + (padded ? "pad" : "") + (win ? " win" : "") + '"></div>';
+    }
+    $("#szInGrid").style.gridTemplateColumns = "repeat(" + D + ",22px)";
+    $("#szInGrid").innerHTML = html;
+    let outHtml = "";
+    if (out > 0) for (let i = 0; i < out * out; i++) outHtml += '<div class="size-cell"></div>';
+    $("#szOutGrid").style.gridTemplateColumns = "repeat(" + Math.max(1, out) + ",18px)";
+    $("#szOutGrid").innerHTML = outHtml || '<span class="small muted" style="font-size:11px">核比输入大</span>';
+  }
+  [n, k, p, s].forEach(el => el.addEventListener("input", render));
+  render();
+})();
+
+/* =========================================================
+   3. Pooling demo
+   ========================================================= */
+(function pooling() {
+  const gridEl = $("#poolGrid"); if (!gridEl) return;
+  let g = [];
+  const shade = v => "background:rgba(155,140,255," + (0.08 + Math.min(1, v / 100) * 0.5).toFixed(2) + ");color:#eaf2ff";
+  const outline = (r, c) => {
+    const bucket = Math.floor(r/2) * 2 + Math.floor(c/2);
+    const colors = ["rgba(69,215,255,.5)", "rgba(255,190,92,.5)", "rgba(155,140,255,.5)", "rgba(79,224,160,.5)"];
+    return "outline:1px solid " + colors[bucket];
+  };
+  function gen() {
+    g = Array.from({length:4}, () => Array.from({length:4}, () => Math.floor(Math.random()*90)+10));
+    render();
+  }
+  function render() {
+    gridEl.innerHTML = g.map((row, ri) => row.map((v, ci) =>
+      '<div class="cv-cell" style="' + shade(v) + ";" + outline(ri, ci) + '">' + v + "</div>").join("")).join("");
+    const mx = [], av = [];
+    for (let r = 0; r < 4; r += 2) {
+      const rowM = [], rowA = [];
+      for (let c = 0; c < 4; c += 2) {
+        const vs = [g[r][c], g[r][c+1], g[r+1][c], g[r+1][c+1]];
+        rowM.push(Math.max.apply(null, vs));
+        rowA.push(Math.round(vs.reduce((a,b) => a+b, 0) / 4));
+      }
+      mx.push(rowM); av.push(rowA);
+    }
+    const paint = (el, data) => { el.innerHTML = data.map(row => row.map(v =>
+      '<div class="cv-cell" style="' + shade(v) + '">' + v + "</div>").join("")).join(""); };
+    paint($("#poolMax"), mx); paint($("#poolAvg"), av);
+  }
+  $("#poolGen").addEventListener("click", gen);
+  gen();
+})();
+
+/* =========================================================
+   4. Architecture timeline
+   ========================================================= */
+(function timeline() {
+  const items = $$("#tlGrid .tl-item"); if (!items.length) return;
+  const INFO = {
+    lenet: "<b>LeNet-5（1998）：</b>Yann LeCun 用卷积+下采样+全连接做手写数字识别，确立了 CNN 的基本套路。受限于算力和数据，沉寂了十几年。",
+    alexnet: "<b>AlexNet（2012）：</b>ReLU 替代 sigmoid、Dropout 防过拟合、GPU 训练、数据增强，在 ImageNet 上把错误率一口气降了约 10 个百分点，点燃深度学习热潮。",
+    vgg: "<b>VGG（2014）：</b>坚持全用 3×3 小核、规整堆到 16～19 层。证明「深而规整」就很好用，直到今天仍是常见的迁移学习骨干。",
+    googlenet: "<b>GoogLeNet（2014）：</b>Inception 模块把 1×1 / 3×3 / 5×5 卷积并行，多尺度同时抓，并用 1×1 卷积降维，22 层却只有约 700 万参数。",
+    resnet: "<b>ResNet（2015）：</b>残差连接让梯度有捷径可走，首次成功训练 152 层网络，彻底解决深层退化问题——今天几乎所有深网都有它的影子。",
+    efficientnet: "<b>EfficientNet（2019）：</b>用复合缩放系数同时协调深度、宽度、输入分辨率，在同等精度下大幅省参数、省算力。",
+    vit: "<b>ViT（2020）：</b>把图像切成 patch 序列，直接用纯 Transformer 的自注意力建模全局关系。大数据预训练下反超 CNN，开启视觉架构新范式。"
+  };
+  items.forEach(it => it.addEventListener("click", () => {
+    items.forEach(x => x.classList.remove("on")); it.classList.add("on");
+    const id = it.dataset.model;
+    $$("#archTable tr").forEach(tr => tr.classList.toggle("hi", tr.dataset.model === id));
+    $("#tlInfo").innerHTML = INFO[id] || "";
+  }));
+  items[0].click();
+})();
+
+/* =========================================================
+   5. Residual gradient flow
+   ========================================================= */
+(function residual() {
+  const depth = $("#rgDepth"); if (!depth) return;
+  function render() {
+    const D = +depth.value;
+    $("#rgDepthOut").textContent = D;
+    const plain = [], res = [];
+    for (let l = 1; l <= D; l++) {
+      plain.push(Math.pow(0.8, l));
+      res.push(0.9 + 0.09 * Math.exp(-l / 6));
+    }
+    function lane(el, vals) {
+      el.innerHTML = vals.map((v, i) => {
+        const cls = v < 0.3 ? "dead" : (v > 0.8 ? "hot" : "");
+        return '<div class="gnode ' + cls + '">L' + (i+1) + "</div>";
+      }).join("");
+    }
+    function bars(el, vals, bad) {
+      el.innerHTML = vals.map((v, i) => {
+        const low = v < 0.3;
+        return '<div class="gbar-row ' + ((bad && low) ? "bad" : "") + '"><span>层 ' + (i+1) +
+          '</span><span class="gb"><i style="width:' + Math.min(100, v*100).toFixed(1) + '%"></i></span>' +
+          '<span class="gv">' + v.toFixed(2) + "</span></div>";
+      }).join("");
+    }
+    lane($("#rgPlainLane"), plain); lane($("#rgResLane"), res);
+    bars($("#rgPlainBars"), plain, true); bars($("#rgResBars"), res, false);
+    const lastPlain = plain[plain.length-1];
+    $("#rgPlainNote").innerHTML = "到第 " + D + " 层梯度只剩 <b style='color:var(--red)'>" + lastPlain.toFixed(3) +
+      "</b>。连乘效应让浅层几乎收不到梯度，训练停滞。";
+    $("#rgResNote").innerHTML = "到第 " + D + " 层仍有 <b style='color:var(--amber)'>" + res[res.length-1].toFixed(2) +
+      "</b>。恒等捷径保证梯度「抄近道」回流，深层照样能训。";
+  }
+  depth.addEventListener("input", render);
+  render();
+})();
+
+/* =========================================================
+   6. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "卷积核「参数共享」最直接带来的好处是？", opts: ["让图变得更大", "参数量只与核大小/通道有关，与图片尺寸无关", "让每一步都更慢", "省掉激活函数"], a: 1,
+      exp: "同一枚核在整张图上复用，不必为每个位置学一套权重，所以参数量不随图片变大而暴涨，还带来平移等变。" },
+    { q: "6×6 输入、3×3 核、无 padding、步长 1，输出是多大？", opts: ["6×6", "4×4", "3×3", "5×5"], a: 1,
+      exp: "代入公式 ⌊(6+0−3)/1⌋+1 = 4，所以输出 4×4。每滑一次产生一格输出。" },
+    { q: "想让卷积后输出尺寸和输入一样，最常用的设置是？", opts: ["k=3, p=1, s=1", "k=5, p=0, s=2", "k=3, p=0, s=2", "k=1, p=0, s=3"], a: 0,
+      exp: "3×3 核配 per-side padding=1、stride=1：(n+2−3)/1+1 = n，尺寸保持不变，可以放心堆层。" },
+    { q: "最大池化（max pooling）相比平均池化更偏向？", opts: ["保留显著/强响应特征", "保留全部数值细节", "增加通道数", "提升分辨率"], a: 0,
+      exp: "max 取窗口内最大值，只要有一个强响应就被保留，所以擅长「有没有某个特征」；avg 会把强信号平均稀释。" },
+    { q: "关于感受野，下面说法正确的是？", opts: ["第一层就能看到整张图", "层数越深、池化越多，感受野越大", "感受野和层数无关", "池化会缩小感受野"], a: 1,
+      exp: "单层 3×3 只看 9 像素；堆叠卷积和池化逐层扩大感受野，深层一格对应原图很大一片区域。" },
+    { q: "ResNet 的残差连接主要解决了什么问题？", opts: ["让图片更清晰", "深层网络梯度消失/退化，难以训练", "减少数据标注", "取代池化"], a: 1,
+      exp: "y=F(x)+x 的恒等捷径让梯度可以绕过若干层直接回传，解决了深层网络的退化问题，使上百层网络可训。" },
+    { q: "如果卷积层之间不加任何非线性激活，堆叠多层卷积会怎样？", opts: ["等价于一个线性变换，多层卷积可合并成一层卷积，表达能力不会随深度增加", "自动变成残差网络", "参数量减半", "输出尺寸自动翻倍"], a: 0,
+      exp: "卷积（以及池化）都是线性/下采样算子，没有 ReLU 等非线性激活时，多层线性变换的复合仍是线性变换，相当于只学了一个更宽感受野的线性滤波器；激活函数让多层堆叠真正获得非线性表达能力。" },
+    { q: "输入有 3 个通道，使用 64 个 3×3 卷积核（每个核带一个偏置），这一层有多少参数？", opts: ["576", "1728", "1792", "27"], a: 2,
+      exp: "每个输出通道对应一个 k×k×C_in 的核加 1 个偏置，总参数 = k²·C_in·C_out + C_out = 3²×3×64 + 64 = 1728 + 64 = 1792。偏置只有 C_out 个，不是每个输入通道各一个。" },
+    { q: "图像分类、目标检测、语义分割的输出粒度依次是？", opts: ["一个标签 → 若干框+类别 → 每个像素一个标签", "每个像素一个标签 → 若干框 → 一个标签", "若干框 → 一个标签 → 每条边一个标签", "三者输出完全一样，只是名字不同"], a: 0,
+      exp: "分类给整图一个标签；检测给每个目标一个框 + 类别 + 置信；分割把标签细化到每个像素（实例分割还要区分同类不同个体）。粒度越细，标注成本与计算量通常越高。" }
+  ];
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => '<div class="q" data-q="' + qi + '">' +
+      '<div class="qt"><span>Q' + String(qi+1).padStart(2,"0") + "</span>" + it.q + "</div>" +
+      '<div class="opts">' + it.opts.map((o, oi) => '<button class="opt" data-q="' + qi + '" data-o="' + oi + '"><span class="k">' +
+      "ABCD"[oi] + "</span><span>" + o + "</span></button>").join("") + "</div>" +
+      '<div class="expl" id="ex-' + qi + '"></div></div>').join("") +
+      '<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ' + QS.length + "</span>" +
+      '<button class="btn-sm" id="quizReset">↺ 重新作答</button>' +
+      '<span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>';
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector('.q[data-q="' + qi + '"]').querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经可以给别人讲 CNN 了 🎉" :
+        score >= 6 ? "很不错！回看错题对应章节就稳了。" : "别急，回到 01～08 节再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+/* =========================================================
+   7. CV task atlas (interactive-09)
+   ========================================================= */
+(function cvTaskAtlas() {
+  const view = $("#cvView"); if (!view) return;
+  const pix = (() => {
+    const cs = ["#2c5282", "#2c5282", "#2c5282", "#ffbe5c", "#ffbe5c", "#2c5282", "#4fe0a0", "#4fe0a0"];
+    let s = '<div class="at-pix">';
+    for (let i = 0; i < 40; i++) s += '<i style="background:' + cs[(i + (i > 17 && i < 29 ? 3 : 0)) % cs.length] + '"></i>';
+    return s + "</div>";
+  })();
+  const TASKS = {
+    cls: { unit: "整图 → 1 个标签", label: "一图一标签", model: "ResNet / ViT",
+      note: "分类只看「这张图主要是什么」。它常作为检测、分割、检索的共同主干：先预训练出好特征，再换任务头。",
+      html: "<div>🖼️ 输入：一张街景 224×224</div><div><span class='dimx'>模型输出 →</span> <span class='at-box'>自行车 0.91</span> <span class='at-box'>汽车 0.06</span></div><div class='dimx'>整张图只有一个答案——这是最便宜的视觉任务。</div>" },
+    det: { unit: "N 个框 + 类别 + 置信", label: "画框 + 打标签", model: "YOLO / Faster R-CNN / DETR",
+      note: "检测要同时回答「哪里有、是什么、有几个」。两阶段先提候选框再精修，一阶段直接回归；DETR 用集合预测省掉 NMS，但训练收敛更慢。",
+      html: "<div>🖼️ 输入：同一张街景</div><div><span class='at-box'>(32,48,90,140) 人 0.97</span><span class='at-box'>(140,70,80,120) 自行车 0.89</span></div><div class='dimx'>输出是一组框：坐标 + 类别 + 置信度；小目标最容易漏。</div>" },
+    seg: { unit: "H×W 个像素标签", label: "逐像素 mask", model: "U-Net / Mask R-CNN / SegFormer",
+      note: "分割把分类细化到像素：语义分割同类共用一种颜色，实例分割还要区分「人 A / 人 B」。编码器下采样 + 解码器上采样 + 跳跃连接是标配。",
+      html: "<div>🖼️ 输入：同一张街景（像素方阵示意）</div>" + pix + "<div class='dimx'>每个小格都要判类别——标注一个像素级 mask 的成本远高于画一个框。</div>" },
+    track: { unit: "每帧的目标 ID", label: "跨帧标注 ID", model: "检测 + Kalman / ReID",
+      note: "跟踪 = 单帧检测 + 跨帧关联。IoU / 运动预测处理短时遮挡，ReID 外观特征处理长时遮挡；失败时会出现 ID switch。",
+      html: "<div>🎞️ t=1: <span class='at-box'>ID 7 人 @左</span></div><div>🎞️ t=2: <span class='at-box'>ID 7 人 @中</span> <span class='dimx'>+ ID 8 车</span></div><div>🎞️ t=3: <span class='at-box'>ID 7 人 @右</span> <span class='dimx'>被树遮挡 0.4s 后仍接上</span></div>" },
+    face: { unit: "人脸向量 + 相似度", label: "人脸框 / 关键点 / 底库 ID", model: "检测 + 对齐 + ArcFace",
+      note: "链路是「检测 → 关键点对齐 → embedding → 比对」。识别是 1:N 找是谁，验证是 1:1 判定是否同一人；阈值要按业务误接受/误拒绝率来定。",
+      html: "<div>😀 检测框 → 5 点对齐 → 512 维向量</div><div><span class='at-box'>与底库 ID 0032 相似度 0.93</span></div><div class='dimx'>人脸是「识别/验证」，不是普通分类：新来一个人不需要重新训练整个分类器。</div>" },
+    ocr: { unit: "文字框 + 字符串", label: "文本行 / 字符 / 版面", model: "检测 + CRNN / 文档理解模型",
+      note: "OCR 分两步：先找字在哪（文本检测），再认出是什么字（文本识别），之后还要做版面、表格与阅读顺序恢复。扫描件质量往往比模型选型更关键。",
+      html: "<div>📄 图像 → <span class='at-box'>文本行 #1</span><span class='at-box'>文本行 #2</span></div><div><span class='dimx'>识别结果 →</span> 「发票金额：¥ 1,280.00」</div><div class='dimx'>双栏 PDF / 表格 / 页眉页脚最容易丢信息。</div>" },
+    sr: { unit: "高分辨率图像", label: "低分辨率 → 高分辨率配对", model: "ESRGAN / diffusion SR",
+      note: "超分靠感知损失与对抗/扩散损失补出「看起来真」的高频细节。它不能保证恢复真实纹理，医学、监控取证等场景不能拿生成细节当证据。",
+      html: "<div>🔲 低清 64×64 <span class='dimx'>→</span> 🔳 高清 256×256</div><div><span class='at-box'>细节更锐利</span> <span class='at-box'>纹理可能是「编」的</span></div><div class='dimx'>和图像生成只隔一层窗户纸，见 generative.html。</div>" },
+    video: { unit: "帧序列 + 时序事件", label: "视频段 / 时间轴标注", model: "3D CNN / ViViT / 时序 Transformer",
+      note: "视频比图像多一条时间轴：要建模运动、时序一致性、长程事件。抽帧会漏动作，稠密采样又贵；视频生成（Sora 类）常被视为世界模型的投影仪。",
+      html: "<div>🎬 0s <span class='dimx'>→</span> 1s <span class='dimx'>→</span> 2s <span class='dimx'>→</span> 3s</div><div><span class='at-box'>事件：人拿起杯子 1.2s–2.4s</span></div><div class='dimx'>既要认出每帧，也要把帧连成动作。</div>" }
+  };
+  let cur = "cls";
+  function render() {
+    const t = TASKS[cur];
+    view.innerHTML = t.html;
+    $("#cvUnit").textContent = t.unit;
+    $("#cvLabel").textContent = t.label;
+    $("#cvModel").textContent = t.model;
+    $("#cvNote").innerHTML = "<b>" + cur.toUpperCase() + "：</b>" + t.note;
+    $$("#cvTaskRow .chip").forEach(b => b.classList.toggle("active", b.dataset.task === cur));
+  }
+  $$("#cvTaskRow .chip").forEach(b => b.addEventListener("click", () => { cur = b.dataset.task; render(); }));
+  render();
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="大模型进阶交互式学习路线：预训练工程、微调、蒸馏、推理部署、RAG、Agent 开发、多模态、基础模型与 AGI、评测对齐，配互动演示与自测。">
+<title>From Using Models to Building Them · 大模型进阶课程地图</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+
+/* ================= llm-track.html extras ================= */
+.lt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:18px}
+.lt-card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:linear-gradient(180deg,rgba(24,32,54,.55),rgba(13,18,31,.5));transition:.2s;position:relative;overflow:hidden}
+.lt-card:hover{border-color:var(--line2);transform:translateY(-2px)}
+.lt-card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--cyan),transparent)}
+.lt-card.alt::before{background:linear-gradient(180deg,var(--violet),transparent)}
+.lt-card.gold::before{background:linear-gradient(180deg,var(--amber),transparent)}
+.lt-card h3{font-size:16.5px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.lt-card .cc-sub{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:9px}
+.lt-card p{font-size:13.5px;color:var(--muted);margin:0 0 10px;line-height:1.75}
+.lt-card ul{margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--muted);line-height:1.8}
+.lt-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-bottom:10px}
+.lt-meta span{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-family:var(--mono)}
+.lmap-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:12px;overflow-x:auto}
+#lmap{width:100%;min-width:760px;height:auto;display:block}
+.m-node{cursor:pointer}
+.m-node rect{fill:rgba(18,24,42,.92);stroke:rgba(69,215,255,.4);stroke-width:1.3;transition:.2s}
+.m-node.branch rect{stroke:rgba(155,140,255,.5)}
+.m-node.gold rect{stroke:rgba(255,190,92,.45)}
+.m-node:hover rect{stroke:var(--cyan);fill:rgba(69,215,255,.1)}
+.m-node text{font-family:Inter,"PingFang SC",sans-serif;font-size:12px;fill:#dbe6fb;text-anchor:middle;pointer-events:none;font-weight:600}
+.m-node .ms{font-size:9px;fill:var(--dim);font-weight:400}
+.m-edge{fill:none;stroke:rgba(69,215,255,.42);stroke-width:1.4}
+.m-edge.dash{stroke-dasharray:5 5;stroke:rgba(155,140,255,.5)}
+.m-region{font-family:var(--mono);font-size:9px;fill:#8ea2c6;letter-spacing:1.2px}
+.path-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:18px}
+.path-card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:linear-gradient(180deg,rgba(24,32,54,.55),rgba(13,18,31,.5))}
+.path-card h3{margin:0 0 4px;font-size:16px}
+.path-card .cc-sub{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:10px}
+.path-card p{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.75}
+.psteps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.psteps a{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:#cfe0f7;text-decoration:none;transition:.2s}
+.psteps a:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(69,215,255,.08)}
+.psteps .arrow{border:none;padding:3px 0;color:var(--dim);font-size:11px}
+.pit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.pit{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:10px;padding:13px 15px;background:rgba(255,190,92,.05)}
+.pit h4{margin:0 0 6px;font-size:14px;color:var(--amber)}
+.pit p{margin:0;font-size:13px;color:var(--muted);line-height:1.75}
+.pit b{color:var(--text)}
+.codebox{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.72);padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.75;color:#cfe0f7;white-space:pre}
+.codebox .c{color:#5f7396}
+.codebox .k{color:var(--cyan)}
+.codebox .s{color:var(--green)}
+.tool-table td:first-child{font-family:var(--mono);font-size:12.5px;color:var(--cyan);white-space:nowrap}
+.cmp-table th{font-size:12.5px}
+.cmp-table td{font-size:13px}
+.cklist{list-style:none;padding:0;margin:12px 0 0}
+.cklist li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px;color:var(--muted);line-height:1.7}
+.cklist li:last-child{border-bottom:none}
+.cklist .box{flex:0 0 16px;height:16px;border:1px solid var(--line2);border-radius:4px;margin-top:4px;background:rgba(255,255,255,.04)}
+.cklist li b{color:var(--text)}
+@media(max-width:820px){.lt-grid,.path-grid{grid-template-columns:1fr}}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>大模型进阶 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="#what">是什么</a>
+      <a href="#map">课程地图</a>
+      <a href="#paths">三条路线</a>
+      <a href="#stack">技术栈</a>
+      <a href="#pitfalls">常见误区</a>
+      <a href="#practice">练习清单</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>大模型进阶 · LLM Engineering · 从会用到会造</div>
+        <h1><span class="g">From Using Models<br>to Building Them</span></h1>
+        <p class="hero-cn">别只会调 API —— <em>把大模型从训练、微调、蒸馏、部署到 RAG、Agent、评测整条链路走一遍</em></p>
+        <p class="lead">会用 ChatGPT 和 Prompt 只是第一层。真正拉开差距的是后面这几件事：<b>模型是怎么训出来的、怎么用少量数据把它调到你的任务上、怎么把大模型的知识压缩进小模型、怎么让它在 GPU 上跑得又快又省、怎么用检索和工具把它接上你的私有数据与真实系统</b>，以及怎么<b>评测</b>它到底行不行。这一支 7 页，每一页都配能动手玩的演示。</p>
+        <div class="btn-row">
+          <a class="btn" href="llm-training.html">从预训练工程开始 →</a>
+          <a class="btn ghost" href="#map">看课程地图</a>
+          <a class="btn ghost" href="llm.html">先看大模型概览</a>
+        </div>
+        <div class="hero-meta">
+          <span>📐 <b>7 个专题页</b> + 本页</span>
+          <span>🔢 训练 · 微调 · 蒸馏 · 推理 · RAG · Agent · 评测</span>
+          <span>⏱️ 约 26 小时读完</span>
+          <span>💾 全部为单个 HTML 文件</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="b"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="210" cy="178" rx="150" ry="96"/>
+          <ellipse class="ring" cx="210" cy="178" rx="100" ry="62"/>
+          <path class="arc a1" d="M210 178 C110 40 40 90 62 178"/>
+          <path class="arc a2" d="M210 178 C310 40 380 90 358 178"/>
+          <path class="arc a3" d="M62 178 C150 214 270 214 358 178"/>
+          <circle cx="62" cy="178" r="17" class="node" stroke="#45d7ff"/>
+          <circle cx="210" cy="82" r="15" class="node" stroke="#9b8cff"/>
+          <circle cx="358" cy="178" r="17" class="node" stroke="#ff6fae"/>
+          <circle cx="210" cy="274" r="15" class="node" stroke="#ffbe5c"/>
+          <circle cx="210" cy="178" r="28" class="node glow" stroke="#45d7ff"/>
+          <text x="210" y="182" style="fill:#eaf4ff;font-size:11px;font-family:Inter,sans-serif;font-weight:700">LLM 工程</text>
+          <text x="62" y="204" style="font-size:10px">预训练</text>
+          <text x="210" y="66" style="font-size:10px">微调 / 蒸馏</text>
+          <text x="358" y="204" style="font-size:10px">RAG / Agent</text>
+          <text x="210" y="300" style="font-size:10px">推理与部署</text>
+          <text x="210" y="336" style="fill:#8ea2c6;font-size:9px;font-family:var(--mono)">评测 · 对齐 · 安全贯穿全流程</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>专题页：五个工程环节 + 评测贯穿全链</span></div>
+      <div class="stat"><b>35+</b><span>可交互的动手演示</span></div>
+      <div class="stat"><b>~26h</b><span>按 7 个专题页课时合计（4+4+3+4+4+4+3）</span></div>
+      <div class="stat"><b>0</b><span>需要自费训练的 GPU 集群</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「大模型进阶到底学什么」</summary>
+      <div class="abstract-body">
+        <p>把大模型当成一座工厂，这条支线就是<b>工厂的五个工程环节</b>，并用评测贯穿全流程：<b>① 造模型</b>（预训练工程：数据、算力、并行、稳定性）；<b>② 调模型</b>（微调 SFT/LoRA、蒸馏压缩）；<b>③ 跑模型</b>（推理部署：KV Cache、量化、投机解码、调度）；<b>④ 接知识</b>（RAG 接私有知识）；<b>⑤ 接工具与行动</b>（Agent 调用工具、分步完成任务）；再加上贯穿全流程的<b>评测、对齐与安全</b>。</p>
+        <p>每一页都回答同一类问题：<b>这件事为什么难、主流方法有哪些、参数怎么权衡、怎么判断做得好不好</b>。</p>
+        <div class="contrib">
+          <span><b>① 造模型</b> 预训练工程：数据、算力、并行、稳定性</span>
+          <span><b>② 调模型</b> 微调 SFT/LoRA + 蒸馏压缩</span>
+          <span><b>③ 跑模型</b> 推理部署：KV Cache、量化、调度</span>
+          <span><b>④ 接知识</b> RAG：切块、Embedding、检索、重排</span>
+          <span><b>⑤ 接工具</b> Agent：工具调用、规划、记忆</span>
+          <span><b>贯穿</b> 评测、对齐与安全</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ WHAT ============ -->
+<section id="what">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / WHAT IS LLM ENGINEERING</div>
+      <h2>大模型工程，<span class="g">到底在解决什么问题</span></h2>
+      <p class="sub">先把整张地图铺开：一个能上线的 LLM 应用背后，是五个工程环节在协同，评测贯穿全流程。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="card">
+        <h3>🏭 从「一个基座模型」到「一个能用的产品」</h3>
+        <p>预训练模型只是原材料：它懂语言，但<b>不知道你的业务、不会用你的工具、也未必跑得进你的显卡</b>。于是就有了：<b>微调</b>（让它学会你的任务与格式）、<b>蒸馏</b>（把大模型的能力搬到小模型）、<b>推理优化</b>（让它在预算内跑得动）、<b>RAG</b>（把私有知识实时接进去）、<b>Agent</b>（让它调用工具、分步完成任务）。</p>
+        <p class="small muted" style="margin-top:8px">这七页就是围绕这条线展开的。</p>
+      </div>
+      <div class="card v">
+        <h3>🧭 和主线「大语言模型」页什么关系</h3>
+        <p>主线里的 <a href="llm.html">大模型</a> 页讲的是<b>概念与生命周期</b>：预训练→SFT→RLHF 是什么、RAG 和 Agent 长什么样。这一支是它的<b>工程放大版</b>：每个环节拆成独立一页，讲清楚该怎么做、参数怎么权衡、坑在哪里。</p>
+        <p class="small muted" style="margin-top:8px">建议先读完 <a href="llm.html">llm.html</a> 再进这一支。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:20px">
+      <table class="cmp-table">
+        <tr><th>问题</th><th>典型诉求</th><th>看哪一页</th></tr>
+        <tr><td><b>模型怎么训出来</b></td><td>理解预训练的数据、算力、并行与稳定性</td><td><a href="llm-training.html">llm-training 预训练工程</a></td></tr>
+        <tr><td><b>怎么让模型懂我的任务</b></td><td>SFT、LoRA/QLoRA、数据构造、超参</td><td><a href="fine-tune.html">fine-tune 微调</a></td></tr>
+        <tr><td><b>大模型太贵太慢</b></td><td>把大模型能力压进小模型</td><td><a href="distillation.html">distillation 蒸馏</a></td></tr>
+        <tr><td><b>跑不动 / 太慢 / 太贵</b></td><td>KV Cache、量化、投机解码、调度、成本</td><td><a href="llm-inference.html">llm-inference 推理与部署</a></td></tr>
+        <tr><td><b>模型不知道我的知识</b></td><td>切块、Embedding、召回、重排、生成</td><td><a href="rag.html">rag 检索增强</a></td></tr>
+        <tr><td><b>模型要会看图听声</b></td><td>视觉/音频编码器、投影对齐、图文问答与成本</td><td><a href="llm.html#multimodal">llm 多模态大模型</a></td></tr>
+        <tr><td><b>模型要会做事</b></td><td>工具调用、ReAct 循环、记忆、多 Agent 通信协议与编排</td><td><a href="agent.html#multi">agent 智能体开发</a></td></tr>
+        <tr><td><b>想知道智能的边界</b></td><td>基础模型、涌现、复杂系统、世界模型与 AGI</td><td><a href="llm.html#frontier">llm 基础模型与 AGI</a></td></tr>
+        <tr><td><b>怎么知道它做得好不好</b></td><td>基准、LLM-as-judge、奖励模型、安全</td><td><a href="llm-eval.html">llm-eval 评测与对齐</a></td></tr>
+      </table>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:18px">
+      <b>一句话记住这条线：</b><span class="kw">①</span> 造模型（训练）→ <span class="kw">②</span> 调模型（微调 / 蒸馏）→ <span class="kw">③</span> 跑模型（推理部署）→ <span class="kw">④</span> 接知识（RAG）→ <span class="kw">⑤</span> 接工具（Agent）；而评测、对齐与安全贯穿每一步。不知道从哪开始，就先看 <a href="llm.html">llm.html</a> 再回到本页选一条路线。
+    </div>
+  </div>
+</section>
+
+<!-- ============ MAP ============ -->
+<section id="map">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / COURSE MAP</div>
+      <h2>课程地图，<span class="g">七页连成一条链</span></h2>
+      <p class="sub">点击图上的节点直接进入对应页面。实线表示「建议先修」，虚线表示「可跳着读」。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        llm-track · 大模型进阶支线地图
+        <span class="tag">7 个专题页</span>
+      </div>
+      <div class="demo-body">
+        <div class="lmap-box"><svg id="lmap" viewBox="0 0 800 260" role="img" aria-label="大模型进阶课程地图"></svg></div>
+      </div>
+      <div class="demo-foot"><b>读法</b><span>先「造」再「调」再「跑」</span><span>RAG / Agent 可提前看</span></div>
+    </div>
+
+    <div class="lt-grid reveal">
+      <div class="lt-card">
+        <h3>🏗️ 预训练工程</h3>
+        <div class="cc-sub">01 · PRETRAINING AT SCALE</div>
+        <p>大模型是怎么从一堆网页文本里「学出来」的：数据从哪来、算力怎么估、上万张卡怎么并行、训练为什么会崩。</p>
+        <ul>
+          <li>Scaling Law 与 Chinchilla 配比</li>
+          <li>数据处理：去重、过滤、混合配比</li>
+          <li>数据 / 张量 / 流水线并行怎么切</li>
+          <li>训练稳定性：loss spike 与恢复</li>
+          <li>联邦学习：数据不出域时的 FedAvg 聚合</li>
+        </ul>
+        <div class="lt-meta"><span>约 4 小时</span><span>前置：大语言模型（llm.html）</span><span>5 个演示</span></div>
+        <a class="btn-sm primary" href="llm-training.html">进入 →</a>
+      </div>
+
+      <div class="lt-card">
+        <h3>🎛️ 微调</h3>
+        <div class="cc-sub">02 · FINE-TUNING &amp; PEFT</div>
+        <p>怎么用少量数据把通用模型调成「你的模型」：全参微调、LoRA/QLoRA、指令数据怎么造、什么时候该微调。</p>
+        <ul>
+          <li>SFT 的数据格式与 loss mask</li>
+          <li>LoRA / QLoRA / Adapter / Prefix</li>
+          <li>学习率、秩、epoch 怎么选</li>
+          <li>微调 vs RAG vs Prompt 的边界</li>
+          <li>迁移学习：冻结主干 / LoRA / 全量微调怎么选</li>
+        </ul>
+        <div class="lt-meta"><span>约 4 小时</span><span>前置：大语言模型（llm.html）</span><span>6 个演示</span></div>
+        <a class="btn-sm primary" href="fine-tune.html">进入 →</a>
+      </div>
+
+      <div class="lt-card">
+        <h3>🧪 蒸馏</h3>
+        <div class="cc-sub">03 · KNOWLEDGE DISTILLATION</div>
+        <p>把一个又大又贵的大模型的能力，压进一个又小又快的小模型里：软标签、特征对齐、数据合成、多级蒸馏。</p>
+        <ul>
+          <li>温度与软标签的「暗知识」</li>
+          <li>logit 蒸馏 / 特征蒸馏 / 黑盒蒸馏</li>
+          <li>用大模型造训练数据</li>
+          <li>蒸馏的极限：什么传得过去什么传不过去</li>
+        </ul>
+        <div class="lt-meta"><span>约 3 小时</span><span>前置：微调</span><span>4 个演示</span></div>
+        <a class="btn-sm primary" href="distillation.html">进入 →</a>
+      </div>
+
+      <div class="lt-card alt">
+        <h3>⚡ 推理与部署</h3>
+        <div class="cc-sub">04 · INFERENCE &amp; SERVING</div>
+        <p>模型训好了，怎么让它在预算内又稳又快地回答问题：显存、延迟、吞吐、成本四个指标一起看。</p>
+        <ul>
+          <li>解码策略：贪心 / 采样 / top-p / 温度</li>
+          <li>KV Cache 的显存账</li>
+          <li>量化 INT8/INT4 与代价</li>
+          <li>批处理、调度、投机解码</li>
+        </ul>
+        <div class="lt-meta"><span>约 4 小时</span><span>前置：Transformer</span><span>5 个演示</span></div>
+        <a class="btn-sm primary" href="llm-inference.html">进入 →</a>
+      </div>
+
+      <div class="lt-card alt">
+        <h3>📚 RAG 检索增强</h3>
+        <div class="cc-sub">05 · RETRIEVAL-AUGMENTED GENERATION</div>
+        <p>模型不知道你的知识，那就「先查资料再回答」：切块、向量化、召回、重排、拼上下文生成。</p>
+        <ul>
+          <li>为什么 RAG 而不是全塞进上下文</li>
+          <li>Embedding 与向量检索</li>
+          <li>chunk 大小、重排模型、上下文压缩</li>
+          <li>RAG 的评测：命中率、忠实度</li>
+        </ul>
+        <div class="lt-meta"><span>约 4 小时</span><span>前置：Token 与 Embedding</span><span>5 个演示</span></div>
+        <a class="btn-sm primary" href="rag.html">进入 →</a>
+      </div>
+
+      <div class="lt-card alt">
+        <h3>🛠️ Agent 开发</h3>
+        <div class="cc-sub">06 · LLM AGENTS</div>
+        <p>让模型不只是说话，还能查资料、调接口、写代码、分步骤把事情做完：循环、工具、规划、记忆，以及把它们串起来的 Harness 工程。</p>
+        <ul>
+          <li>ReAct 循环与工具调用协议</li>
+          <li>工具设计：参数校验与错误恢复</li>
+          <li>规划、反思、记忆与上下文管理</li>
+          <li>多 Agent 协作：通信协议、共享状态、编排拓扑与预算</li>
+          <li>Harness 工程：上下文装配 / 循环控制 / 护栏 / Trace</li>
+        </ul>
+        <div class="lt-meta"><span>约 4 小时</span><span>前置：RAG</span><span>7 个演示</span></div>
+        <a class="btn-sm primary" href="agent.html">进入 →</a>
+      </div>
+
+      <div class="lt-card gold">
+        <h3>📊 评测、对齐与安全</h3>
+        <div class="cc-sub">07 · EVAL / ALIGNMENT / SAFETY</div>
+        <p>贯穿全链路的那把尺子：怎么客观地知道模型行不行、怎么让它更对齐人类意图、怎么防住风险。</p>
+        <ul>
+          <li>基准测试与数据污染</li>
+          <li>LLM-as-a-judge 与人工评估</li>
+          <li>RLHF / DPO 与奖励模型</li>
+          <li>越狱、提示注入与安全护栏</li>
+        </ul>
+        <div class="lt-meta"><span>约 3 小时</span><span>前置：大语言模型（llm.html）</span><span>4 个演示</span></div>
+        <a class="btn-sm primary" href="llm-eval.html">进入 →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PATHS ============ -->
+<section id="paths">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / LEARNING PATHS</div>
+      <h2>三条路线，<span class="g">按你的角色挑一条</span></h2>
+      <p class="sub">七页不必严格按顺序从头读到尾：推荐主线是 训练 → 微调 → 蒸馏 → 推理 → RAG → Agent → 评测（也见页脚快速跳转）；根据你的目标选一条路线，其余当参考书。</p>
+    </div>
+
+    <div class="path-grid reveal">
+      <div class="path-card">
+        <h3>🧑‍💻 应用 / Agent 工程师</h3>
+        <div class="cc-sub">IMPLEMENTER · 最快做出东西</div>
+        <p>目标：用现成模型 + 私有知识 + 工具，做出能落地的应用。不需要自己训模型。</p>
+        <div class="psteps">
+          <a href="llm.html">llm 概览</a><span class="arrow">→</span>
+          <a href="rag.html">RAG</a><span class="arrow">→</span>
+          <a href="agent.html">Agent</a><span class="arrow">→</span>
+          <a href="fine-tune.html">微调</a><span class="arrow">→</span>
+          <a href="llm-eval.html">评测</a><span class="arrow">→</span>
+          <a href="llm-inference.html">部署</a>
+        </div>
+        <p class="small muted">先把 RAG 和 Agent 玩熟，遇到「提示词和检索都救不了」的任务再考虑微调。</p>
+      </div>
+
+      <div class="path-card">
+        <h3>🧑‍🔬 训练 / 算法工程师</h3>
+        <div class="cc-sub">BUILDER · 把模型调成你的</div>
+        <p>目标：理解并参与预训练、微调、蒸馏、对齐这些「改模型权重」的工作。</p>
+        <div class="psteps">
+          <a href="transformer.html">Transformer</a><span class="arrow">→</span>
+          <a href="llm-training.html">预训练</a><span class="arrow">→</span>
+          <a href="fine-tune.html">微调</a><span class="arrow">→</span>
+          <a href="distillation.html">蒸馏</a><span class="arrow">→</span>
+          <a href="llm-eval.html">评测 / 对齐</a>
+        </div>
+        <p class="small muted">重点是预训练和微调两页；蒸馏用来控制成本，评测决定你能不能判断改进是否真的有效。</p>
+      </div>
+
+      <div class="path-card">
+        <h3>🏗️ 平台 / 推理工程师</h3>
+        <div class="cc-sub">OPERATOR · 让模型跑得又快又省</div>
+        <p>目标：控制显存、延迟、吞吐和单位成本，让模型稳定服务大量请求。</p>
+        <div class="psteps">
+          <a href="llm-inference.html">推理与部署</a><span class="arrow">→</span>
+          <a href="distillation.html">蒸馏</a><span class="arrow">→</span>
+          <a href="llm-training.html">预训练</a><span class="arrow">→</span>
+          <a href="llm-eval.html">评测</a>
+        </div>
+        <p class="small muted">先看推理页的 KV Cache 与量化演示，再回头看训练页理解并行与显存从哪来。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STACK ============ -->
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / STACK &amp; CHEATSHEET</div>
+      <h2>一张技术栈，<span class="g">和一张速查表</span></h2>
+      <p class="sub">不用背工具名，但要知道每一层解决什么问题、碰到什么需求去哪一层找。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="codebox"><span class="c"># 一条典型的大模型链路</span>
+<span class="k">from</span> transformers <span class="k">import</span> AutoModelForCausalLM, AutoTokenizer
+<span class="k">from</span> peft <span class="k">import</span> LoraConfig, get_peft_model     <span class="c"># 微调</span>
+<span class="k">from</span> trl <span class="k">import</span> SFTTrainer, DPOTrainer            <span class="c"># 后训练 / 对齐</span>
+
+tok   = AutoTokenizer.from_pretrained(<span class="s">"base-model"</span>)
+model = AutoModelForCausalLM.from_pretrained(<span class="s">"base-model"</span>)
+
+<span class="c"># ① LoRA 微调：只训练一小块低秩矩阵</span>
+cfg = LoraConfig(r=<span class="s">16</span>, lora_alpha=<span class="s">32</span>, target_modules=<span class="s">"all-linear"</span>)
+model = get_peft_model(model, cfg)
+
+<span class="c"># ② 推理服务：vLLM / llama.cpp / TGI</span>
+<span class="c"># ③ 应用编排：RAG 检索 + 工具调用 Agent</span>
+<span class="c"># ④ 评测：基准集 + LLM-as-judge + 人工抽检</span></div>
+
+      <div class="table-wrap">
+        <table class="tool-table">
+          <tr><th>问题</th><th>先看这个</th><th>再考虑这个</th></tr>
+          <tr><td>显存不够</td><td>量化（INT8/INT4）</td><td>LoRA 微调 / 蒸馏小模型</td></tr>
+          <tr><td>模型不认识我的数据</td><td>RAG（检索喂上下文）</td><td>微调让模型记住（代价高）</td></tr>
+          <tr><td>输出格式总不对</td><td>提示词 + 约束解码</td><td>少量 SFT 微调</td></tr>
+          <tr><td>延迟太高</td><td>KV Cache + 连续批处理</td><td>投机解码 / 蒸馏小模型</td></tr>
+          <tr><td>需要调用外部系统</td><td>Function Calling + ReAct</td><td>多 Agent 编排 / 工作流引擎</td></tr>
+          <tr><td>大模型太贵</td><td>蒸馏 / 路由到小模型</td><td>量化 + 缓存 / 批处理</td></tr>
+          <tr><td>不知道模型行不行</td><td>小规模黄金集 + LLM 裁判</td><td>人工评审 / A/B 线上实验</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout reveal" style="margin-top:18px">
+      <b>三个永远要做的动作：</b><span class="kw">①</span> 先建评测集再动手优化——没有尺子，改了也不知道是变好还是变坏；<span class="kw">②</span> 能用 RAG 解决就别微调，能用微调解决就别重训；<span class="kw">③</span> 成本、延迟、质量是三角——一次只动一个角，并记录每次改动的评测结果。
+    </div>
+  </div>
+</section>
+
+<!-- ============ PITFALLS ============ -->
+<section id="pitfalls">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / PITFALLS</div>
+      <h2>新手最容易踩的<span class="g">七个坑</span></h2>
+      <p class="sub">这行的坑大多不是「不会」，而是「做错方向还以为在进步」。</p>
+    </div>
+
+    <div class="pit-grid reveal">
+      <div class="pit"><h4>1. 所有问题都想微调</h4><p>模型不知道你的文档内容，那是 <b>RAG</b> 的事；模型不懂你的任务格式，才是微调的事。微调<b>擅长改变行为/格式/风格，不擅长灌入大量事实知识</b>。</p></div>
+      <div class="pit"><h4>2. 不建评测集就开调</h4><p>改一版 prompt、换一个模型，感觉「好像变好了」——不可靠。<b>黄金样本最小几十条起步，正式回归建议数百条并用置信区间判断</b>；每次改动跑一遍，看数字说话。</p></div>
+      <div class="pit"><h4>3. 把大模型输出当事实</h4><p>大模型会一本正经地胡说（幻觉）。RAG 能显著缓解但不能根治；<b>关键事实要么给来源，要么用规则/工具校验</b>。</p></div>
+      <div class="pit"><h4>4. 忽略上下文长度成本</h4><p>把整个知识库塞进上下文「省事」，但 token 数上去了延迟和费用成倍涨，还会被大量无关内容淹没（lost-in-the-middle）。<b>检索 + 压缩</b>才是正解。</p></div>
+      <div class="pit"><h4>5. LoRA 秩越大越好</h4><p>秩 r 不是越大越好：<b>r 太大接近全参微调，显存涨、更容易过拟合小数据集</b>。8～64 往往够用，先小后大，配合验证集看。</p></div>
+      <div class="pit"><h4>6. 蒸馏就是「让小模型模仿输出」</h4><p>如果只模仿最终答案，效果有限；<b>软标签（teacher 的完整概率分布，带温度）</b>才传递了「错选项之间的相对关系」这类暗知识。</p></div>
+      <div class="pit"><h4>7. Agent 不做错误恢复</h4><p>工具会失败、参数会写错、API 会超时。没有<b>重试 / 校验 / 超时 / 步数上限 / 人工兜底</b>的 Agent，上线第一天就会翻车。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRACTICE ============ -->
+<section id="practice">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / PRACTICE</div>
+      <h2>动手清单，<span class="g">学完就能练</span></h2>
+      <p class="sub">每个任务都能在一两小时内完成，有笔记本和免费额度就能跑。</p>
+    </div>
+
+    <ul class="cklist reveal">
+      <li><span class="box"></span><span><b>KV Cache 手算（推理）</b>：给定 7B 模型、32 层、8 个 KV 头、头维 128、fp16，估算 4K 上下文的 KV Cache 显存（约 0.5 GiB），并用推理页的演示验证。</span></li>
+      <li><span class="box"></span><span><b>LoRA 参数量（微调）</b>：对一个 4096→4096 的线性层，手算 r=8 和 r=32 的 LoRA 参数与占比（A+B 共 2r×d：r=8 为 65,536、r=32 为 262,144，对比全参 16,777,216），解释为什么它是省显存的关键。</span></li>
+      <li><span class="box"></span><span><b>蒸馏温度实验（蒸馏）</b>：固定一个 teacher 的 logits，用 T=1 和 T=4 分别算软标签交叉熵，观察小概率类被放大。</span></li>
+      <li><span class="box"></span><span><b>手搭一个 RAG（RAG）</b>：拿几篇中文文档，切块、做 embedding、余弦召回 top-3、拼进 prompt 回答，并记录每次回答引用了哪些块。</span></li>
+      <li><span class="box"></span><span><b>写一个最小 Agent（Agent）</b>：给模型两个工具（查天气、计算器），用 ReAct 循环跑通，并加上超时与步数上限。</span></li>
+      <li><span class="box"></span><span><b>评测一条 prompt（评测）</b>：造至少几十条（如 30～50 条起步）带标准答案的样本，写一个打分脚本（精确匹配或 LLM 裁判），对比两个 prompt 的分数，并留意置信区间。</span></li>
+      <li><span class="box"></span><span><b>迁移到你的工作</b>：挑一个你真实的需求，按「测→改→再测」跑一轮，记录下来——这是把知识变成能力的唯一方式。</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">大模型工程的脉络你理顺了吗</span></h2>
+      <p class="sub">8 道题，覆盖这一支课程的核心概念。点选项立刻看解析。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">大模型进阶 · LLM Engineering 支线</div>
+      <div>为「想搞懂大模型从预训练到上线全流程」的人准备。所有示意图与数值为教学构造，不是任何真实模型的精确输出。</div>
+      <div class="srcs">
+        <span>🎓 <a href="https://huggingface.co/docs/transformers/index" target="_blank" rel="noopener">Hugging Face Transformers 文档</a></span>
+        <span>📄 <a href="https://huggingface.co/docs/peft/index" target="_blank" rel="noopener">PEFT / LoRA 文档</a> · <a href="https://docs.vllm.ai/en/latest/" target="_blank" rel="noopener">vLLM 文档</a></span>
+        <span>🔗 <a href="https://www.promptingguide.ai/" target="_blank" rel="noopener">Prompt Engineering Guide</a> · <a href="https://arxiv.org/abs/2307.09288" target="_blank" rel="noopener">Llama 2 论文</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:200px">
+      <div style="margin-bottom:8px">快速跳转（推荐主线顺序）</div>
+      <div><a href="llm-training.html">预训练工程</a></div>
+      <div><a href="fine-tune.html">微调</a></div>
+      <div><a href="distillation.html">蒸馏</a></div>
+      <div><a href="llm-inference.html">推理与部署</a></div>
+      <div><a href="rag.html">RAG</a></div>
+      <div><a href="agent.html">Agent 开发</a></div>
+      <div><a href="llm-eval.html">评测与对齐</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s, el)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    }), { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* =========================================================
+   课程地图
+   ========================================================= */
+(function lmap() {
+  const svg = $("#lmap"); if (!svg) return;
+  const NODES = [
+    { id: "training",    file: "llm-training.html",  name: "预训练工程", sub: "01 · 前置：大语言模型", x: 20,  y: 40 },
+    { id: "fine-tune",   file: "fine-tune.html",     name: "微调",       sub: "02 · 前置：大语言模型", x: 220, y: 40 },
+    { id: "distill",     file: "distillation.html",  name: "蒸馏",       sub: "03 · 前置：微调",     x: 420, y: 40 },
+    { id: "eval",        file: "llm-eval.html",      name: "评测 / 对齐", sub: "07 · 贯穿全链",      x: 620, y: 40, cls: "gold" },
+    { id: "inference",   file: "llm-inference.html", name: "推理与部署", sub: "04 · 前置：Transformer", x: 20, y: 160, cls: "branch" },
+    { id: "rag",         file: "rag.html",           name: "RAG",        sub: "05 · 前置：Token+Embed",    x: 220, y: 160, cls: "branch" },
+    { id: "agent",       file: "agent.html",         name: "Agent 开发", sub: "06 · 前置：RAG", x: 420, y: 160, cls: "branch" }
+  ];
+  const EDGES = [
+    ["training", "fine-tune", false],
+    ["fine-tune", "distill", false],
+    ["training", "inference", false],
+    ["inference", "rag", false],
+    ["rag", "agent", false],
+    ["distill", "eval", true],
+    ["agent", "eval", true]
+  ];
+  const map = Object.fromEntries(NODES.map(n => [n.id, n]));
+  let html = `<text class="m-region" x="20" y="18">造模型 · TRAIN &amp; TUNE</text>` +
+             `<text class="m-region" x="20" y="140">用模型 · DEPLOY &amp; APPLY</text>`;
+  EDGES.forEach(([a, b, dash]) => {
+    const A = map[a], B = map[b];
+    let d;
+    if (Math.abs(B.x - A.x) < 20 && B.y > A.y) {
+      const x = A.x + 80, y1 = A.y + 48, y2 = B.y;
+      d = `M${x} ${y1} C${x} ${y1 + 22}, ${x} ${y2 - 22}, ${x} ${y2}`;
+    } else if (B.x > A.x && B.y === A.y) {
+      const x1 = A.x + 160, y1 = A.y + 24, x2 = B.x, y2 = B.y + 24;
+      const dx = Math.max(26, (x2 - x1) * 0.5);
+      d = `M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    } else {
+      const x1 = A.x + 160, y1 = A.y + 24, x2 = B.x, y2 = B.y + 24;
+      const dx = Math.max(26, Math.abs(x2 - x1) * 0.5);
+      d = `M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    }
+    html += `<path class="m-edge ${dash ? "dash" : ""}" d="${d}"/>`;
+  });
+  NODES.forEach(n => {
+    html += `<g class="m-node ${n.cls || ""}" data-file="${n.file}">
+      <rect x="${n.x}" y="${n.y}" width="160" height="48" rx="10"/>
+      <text x="${n.x + 80}" y="${n.y + 21}">${n.name}</text>
+      <text class="ms" x="${n.x + 80}" y="${n.y + 37}">${n.sub}</text></g>`;
+  });
+  svg.innerHTML = html;
+  $$(".m-node", svg).forEach(g => g.addEventListener("click", () => { window.location.href = g.dataset.file; }));
+})();
+
+/* =========================================================
+   Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "大模型预训练阶段的核心训练目标是什么？", opts: ["人工标注每条数据的正确答案", "根据前文预测下一个 token（自监督交叉熵）", "让模型输出更短", "最小化模型参数量"], a: 1,
+      exp: "预训练是自监督的：拿海量文本，把「下一个 token」当作标签，用交叉熵训练。不需要人工标注，这是大模型能吃到互联网规模数据的原因。" },
+    { q: "LoRA 微调相比全参微调，最核心的好处是？", opts: ["完全不需要训练数据", "只训练低秩增量矩阵，大幅节省显存且可插拔", "可以让模型自动联网", "精度一定超过全参微调"], a: 1,
+      exp: "LoRA 冻结原权重 W，只学一个低秩增量 ΔW = BA（r 远小于维度），可训练参数常降到 0.1% 以下，显存和存储都省，还能把多个 LoRA 按需加载。" },
+    { q: "知识蒸馏里「软标签」比硬标签多提供了什么信息？", opts: ["更长的文本", "教师对各个候选类别的相对概率（暗知识）", "更大的模型", "更快的推理速度"], a: 1,
+      exp: "硬标签只告诉学生「答案是 A」，软标签（带温度）还告诉你「B 次之、C 几乎不可能」，这种类别间的相似性结构就是常说的暗知识。" },
+    { q: "推理时使用 KV Cache 的目的是？", opts: ["减少模型参数", "缓存历史 token 的 K/V，避免每一步重复计算", "压缩输入长度", "加速训练"], a: 1,
+      exp: "自回归解码每生成一个 token 都要算注意力。历史 token 的 K/V 不变，缓存后每步只算新 token 的 K/V 并与缓存做注意力，代价是显存随上下文线性增长。" },
+    { q: "RAG 流程中，为什么在向量召回之后常常还要一个 reranker？", opts: ["向量召回太慢", "向量召回快但粗，reranker 对少量候选精排提高 top-k 准确性", "reranker 能改模型权重", "为了省 token"], a: 1,
+      exp: "双塔向量召回为了速度把文档独立编码，精度有限；先召回几十条候选，再用交叉编码器逐条与问题联合打分，能在可控延迟下显著提高排序质量。" },
+    { q: "ReAct 风格的 Agent 循环基本由哪三步组成？", opts: ["训练 → 验证 → 测试", "思考（Reason）→ 行动（Act）→ 观察结果（Observe）", "编码 → 压缩 → 解码", "检索 → 重排 → 生成"], a: 1,
+      exp: "模型先推理当前该做什么，再决定调用哪个工具及参数，拿到工具返回的观察结果后继续下一轮，直到给出最终答案或达到步数上限。" },
+    { q: "把模型权重从 FP16 量化到 INT8/INT4，主要权衡是什么？", opts: ["用少量精度损失换显存与速度", "用更多显存换精度", "只影响训练不影响推理", "没有任何代价"], a: 0,
+      exp: "量化用低位宽整数表示权重/激活，显存占用和访存带宽大幅下降，但会引入量化误差，可能需要量化感知训练或校准集来减少精度损失。" },
+    { q: "构建大模型评测集时，最需要警惕的问题是什么？", opts: ["题目太多", "数据污染（测试题出现在训练数据里）与单一指标片面", "没有 GPU", "评测太慢"], a: 1,
+      exp: "如果基准的题目或近似题目出现在预训练数据里，分数会虚高；同时只盯一个指标容易被「刷分」误导，需要多维度评估并定期用新题抽样人工检查。" }
+  ];
+  let answered = new Set(), score = 0;
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="q" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="opt" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll(".opt").forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.q[data-q="${qi}"]`).querySelectorAll(".opt").forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！大模型工程的地图你已经装进脑子里了 🎉" :
+        score >= 6 ? "不错！回看错题对应的页面就稳了。" : "别急，回到 7 个专题页再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>

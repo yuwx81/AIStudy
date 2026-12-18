@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06080f">
+<meta name="description" content="面向技术小白的 K 近邻 (KNN) 图解：大白话讲清特征、距离、k 值、标准化、维数灾难、KD 树与暴力搜索，带多个互动演示。">
+<title>你的邻居就是你的老师 · 大白话图解 K 近邻 (KNN)</title>
+<style>
+  :root{
+    --bg:#06080f;
+    --bg2:#0a0e1a;
+    --panel:rgba(18,24,42,.72);
+    --panel2:rgba(24,32,54,.62);
+    --line:rgba(126,160,255,.15);
+    --line2:rgba(126,160,255,.28);
+    --text:#e9eefb;
+    --muted:#d2ddf0;
+    --dim:#b9c8e2;
+    --cyan:#45d7ff;
+    --violet:#9b8cff;
+    --pink:#ff6fae;
+    --amber:#ffbe5c;
+    --green:#4fe0a0;
+    --red:#ff7a7a;
+    --r:18px;
+    --mono:"JetBrains Mono",Consolas,"Courier New",monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.8;
+    background:
+      radial-gradient(1200px 700px at 12% -8%,rgba(69,215,255,.12),transparent 60%),
+      radial-gradient(1000px 600px at 88% 8%,rgba(155,140,255,.14),transparent 60%),
+      radial-gradient(900px 700px at 50% 100%,rgba(255,111,174,.07),transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(126,160,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(126,160,255,.035) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%,#000 0%,transparent 78%);
+  }
+  ::selection{background:rgba(69,215,255,.28);color:#fff}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:100;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));box-shadow:0 0 14px rgba(69,215,255,.6)}
+  /* ---- nav ---- */
+  .nav{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(6,8,15,.72);
+    border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;gap:22px;height:58px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .brand .orb{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+    box-shadow:0 0 18px rgba(120,150,255,.55);position:relative}
+  .brand .orb::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--bg)}
+  .nav nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+  .nav nav::-webkit-scrollbar{display:none}
+  .nav nav a{color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;text-decoration:none;transition:.2s}
+  .nav nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .nav nav a.on{color:var(--cyan);background:rgba(69,215,255,.09)}
+  /* ---- hero ---- */
+  .hero{padding:84px 0 54px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.3);background:rgba(69,215,255,.06);padding:6px 12px;border-radius:999px}
+  .badge i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:clamp(40px,6.2vw,72px);line-height:1.02;margin:20px 0 8px;letter-spacing:-1.5px;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,#fff 10%,var(--cyan) 42%,var(--violet) 70%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-cn{font-size:clamp(18px,2.2vw,26px);color:#c8d3ea;font-weight:600;margin:0 0 18px;letter-spacing:.5px}
+  .hero-cn em{font-style:normal;color:var(--amber)}
+  .lead{font-size:16.5px;color:var(--muted);max-width:660px;margin:0 0 26px}
+  .lead b{color:#dfe7f8;font-weight:600}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;font:inherit;font-weight:600;
+    padding:12px 20px;border-radius:12px;color:#04121a;background:linear-gradient(100deg,var(--cyan),#8fe9ff);
+    box-shadow:0 8px 30px rgba(69,215,255,.22);transition:.25s;text-decoration:none}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(69,215,255,.32);text-decoration:none}
+  .btn.ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line2);box-shadow:none}
+  .btn.ghost:hover{background:rgba(255,255,255,.08)}
+  .hero-meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px;margin-top:22px}
+  .hero-meta span{display:flex;align-items:center;gap:6px}
+  .hero-meta b{color:var(--muted);font-weight:500}
+  /* hero graphic */
+  .hero-art{position:relative;height:360px}
+  .hero-art svg{width:100%;height:100%;overflow:visible}
+  .hero-art .ring{fill:none;stroke:rgba(126,160,255,.13);stroke-width:1}
+  .hero-art .arc{fill:none;stroke-width:1.4;stroke-linecap:round;opacity:.55}
+  .hero-art .arc.a1{stroke:var(--cyan);stroke-dasharray:6 7;animation:dash 9s linear infinite}
+  .hero-art .arc.a2{stroke:var(--violet);stroke-dasharray:4 8;animation:dash 12s linear infinite reverse}
+  .hero-art .arc.a3{stroke:var(--pink);stroke-dasharray:3 9;animation:dash 15s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-260}}
+  .hero-art .node{fill:#0c1426;stroke-width:1.4}
+  .hero-art text{font-size:11px;fill:#cdd9ee;font-family:var(--mono);text-anchor:middle}
+  .hero-art .glow{filter:url(#soft)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,32,54,.7),rgba(14,19,33,.5));
+    border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(var(--cyan),transparent)}
+  .stat b{display:block;font-size:25px;line-height:1.2;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--dim);display:block;margin-top:4px}
+  .abstract{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(18,24,42,.42);overflow:hidden}
+  .abstract summary{cursor:pointer;padding:13px 18px;font-size:13.5px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:9px;transition:.2s}
+  .abstract summary:hover{color:var(--text);background:rgba(255,255,255,.025)}
+  .abstract summary::-webkit-details-marker{display:none}
+  .abstract summary::before{content:"▸";color:var(--cyan);font-size:12px;transition:transform .2s}
+  .abstract[open] summary::before{transform:rotate(90deg)}
+  .abstract-body{padding:2px 18px 18px;font-size:13.2px;color:var(--muted);line-height:1.8}
+  .abstract-body p{margin:0 0 10px}
+  .abstract-body b{color:#dfe8fa;font-weight:600}
+  .contrib{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .contrib span{font-size:11.8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.025);color:var(--muted)}
+  .contrib b{color:var(--cyan);font-weight:500;margin-right:4px}
+  /* ---- sections ---- */
+  section{padding:64px 0;scroll-margin-top:70px;position:relative}
+  .sec-head{margin-bottom:26px}
+  .sec-num{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--cyan);display:flex;align-items:center;gap:12px}
+  .sec-num::after{content:"";height:1px;flex:1;max-width:120px;background:linear-gradient(90deg,rgba(69,215,255,.6),transparent)}
+  h2{font-size:clamp(27px,3.4vw,40px);line-height:1.22;margin:10px 0 10px;letter-spacing:-.6px;font-weight:750}
+  h2 .g{background:linear-gradient(100deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:820px;margin:0;font-size:15.5px}
+  h3{font-size:18px;margin:0 0 8px;font-weight:650;letter-spacing:.1px}
+  .small{font-size:13.5px;color:var(--muted);line-height:1.72}
+  h4{font-size:15px;margin:20px 0 6px;color:#dbe4f6}
+  p{margin:0 0 14px;color:#c4cee2}
+  .muted{color:var(--muted)}
+  .kw{color:var(--cyan);font-weight:600}
+  .kw.p{color:var(--pink)}
+  .kw.v{color:var(--violet)}
+  .kw.a{color:var(--amber)}
+  .mono{font-family:var(--mono);font-size:.92em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),rgba(13,18,31,.6));
+    border-radius:var(--r);padding:20px 22px;position:relative;min-width:0}
+  .grid2>*,.grid3>*,.grid4>*,.steps>*,.pain-grid>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,
+  .statrow>*,.wt-list>*,.stats>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.arch-col,.layer-box{min-width:0}
+  .card p:last-child{margin-bottom:0}
+  .card .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+    background:rgba(69,215,255,.09);border:1px solid rgba(69,215,255,.2);margin-bottom:12px}
+  .card.v .ic{background:rgba(155,140,255,.1);border-color:rgba(155,140,255,.25)}
+  .card.a .ic{background:rgba(255,190,92,.1);border-color:rgba(255,190,92,.25)}
+  .card .small{font-size:13.5px;color:var(--muted);line-height:1.7}
+  /* ---- beginner glossary ---- */
+  .gloss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+  .gloss-grid .card{padding:15px 17px;border-left:2px solid var(--cyan);background:linear-gradient(180deg,rgba(24,32,54,.5),rgba(13,18,31,.45))}
+  .gloss-grid .card h3{font-size:15px;margin:0 0 6px;color:#e6eefc}
+  .gloss-grid .card h3 .tag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--cyan);
+    border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:1px 7px;margin-right:7px;font-weight:500;vertical-align:1px}
+  .gloss-grid .card p{font-size:13px;color:var(--muted);line-height:1.72;margin:0}
+  .gloss-grid .card b{color:#dbe6fb;font-weight:600}
+  .gloss-grid .card .say{color:var(--amber);font-weight:500}
+  /* callout */
+  .callout{border:1px solid rgba(255,190,92,.24);background:linear-gradient(120deg,rgba(255,190,92,.08),rgba(255,190,92,.02));
+    border-radius:16px;padding:18px 20px 18px 50px;position:relative;margin:22px 0 0;color:#e4d7bd;font-size:14.8px}
+  .callout::before{content:"💡";position:absolute;left:17px;top:16px;font-size:19px}
+  .callout b{color:var(--amber)}
+  .callout.blue{border-color:rgba(69,215,255,.24);background:linear-gradient(120deg,rgba(69,215,255,.07),rgba(69,215,255,.015));color:#cfe5f2}
+  .callout.blue::before{content:"🧠"}
+  .callout.blue b{color:var(--cyan)}
+  .callout.violet{border-color:rgba(155,140,255,.24);background:linear-gradient(120deg,rgba(155,140,255,.08),rgba(155,140,255,.015));color:#ded9f4}
+  .callout.violet::before{content:"🔍"}
+  .callout.violet b{color:var(--violet)}
+  .callout.pink{border-color:rgba(255,111,174,.24);background:linear-gradient(120deg,rgba(255,111,174,.07),rgba(255,111,174,.015));color:#f4d6e2}
+  .callout.pink::before{content:"⚠️"}
+  .callout.pink b{color:var(--pink)}
+  /* formula */
+  .formula{border:1px solid var(--line);background:rgba(6,10,20,.55);border-radius:14px;padding:18px 20px;
+    font-family:var(--serif);font-size:clamp(17px,2vw,22px);text-align:center;color:#eaf2ff;overflow-x:auto;white-space:nowrap;margin:16px 0}
+  .formula .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;margin:0 3px}
+  .formula .fr span:first-child{border-bottom:1px solid #9db0d0;padding:0 6px}
+  .formula .op{color:var(--violet);padding:0 4px}
+  .formula .sm{font-size:.8em;color:var(--muted);font-family:var(--mono)}
+  .formula .fn{color:var(--cyan);font-style:normal}
+  .mini-formula{font-family:var(--serif);font-size:16.5px;color:#e6eeff;background:rgba(6,10,20,.45);border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:center;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  /* demo shell */
+  .demo{border:1px solid var(--line2);border-radius:20px;overflow:hidden;margin-top:24px;background:linear-gradient(180deg,rgba(17,23,40,.9),rgba(9,13,24,.85));
+    box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.025);font-size:12.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.3px}
+  .demo-head .dots{display:flex;gap:5px;margin-right:4px}
+  .demo-head .dots i{width:8px;height:8px;border-radius:50%;background:#3a4460}
+  .demo-head .dots i:nth-child(1){background:#ff6b6b55}
+  .demo-head .dots i:nth-child(2){background:#ffbe5c55}
+  .demo-head .dots i:nth-child(3){background:#4fe0a055}
+  .demo-head .tag{margin-left:auto;color:var(--dim);font-size:11px;border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+  .demo-body{padding:22px}
+  .demo-foot{padding:10px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .demo-foot b{color:var(--muted);font-weight:500}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .btn-sm{border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+  .btn-sm:hover{background:rgba(255,255,255,.09);border-color:rgba(126,160,255,.45)}
+  .btn-sm.primary{background:linear-gradient(100deg,rgba(69,215,255,.9),rgba(155,140,255,.9));color:#07101c;border:none;font-weight:600}
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font:inherit;font-size:12.5px;
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+  .chip:hover{color:var(--text);border-color:var(--line2)}
+  .chip.active{color:#06121c;background:linear-gradient(100deg,var(--cyan),#a9f0ff);border-color:transparent;font-weight:600}
+  .chip.v.active{background:linear-gradient(100deg,var(--violet),#d3c9ff);color:#0d0820}
+  .chip.a.active{background:linear-gradient(100deg,var(--amber),#ffe1a9);color:#1c1204}
+  label.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  label.sw input{appearance:none;width:36px;height:20px;border-radius:99px;background:#2a3350;position:relative;transition:.2s;cursor:pointer;outline:none}
+  label.sw input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#8d9ab8;transition:.2s}
+  label.sw input:checked{background:rgba(69,215,255,.35)}
+  label.sw input:checked::after{left:19px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  input[type=range]{appearance:none;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));outline:none;cursor:pointer;flex:1;min-width:120px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#eaf6ff;border:3px solid #1a2338;box-shadow:0 0 0 1px var(--cyan),0 0 12px rgba(69,215,255,.7);cursor:grab}
+  .range-line{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);width:100%}
+  .range-line output{font-family:var(--mono);color:var(--cyan);min-width:52px;text-align:right}
+  /* reveal */
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .reveal{opacity:1;transform:none}}
+  /* ---- section 1 duel ---- */
+  .pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 0}
+  .pain{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.5)}
+  .pain .n{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:1px}
+  .pain h4{margin:6px 0 4px;font-size:15.5px}
+  .pain p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.65}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+  .lane{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(9,13,24,.55);position:relative;overflow:hidden}
+  .lane.b{background:linear-gradient(180deg,rgba(69,215,255,.06),rgba(9,13,24,.5));border-color:rgba(69,215,255,.26)}
+  .lane-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  .lane-title h4{margin:0;font-size:14px}
+  .lane-title .badge2{font-size:11px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .node-tok{flex:1;min-width:34px;text-align:center;padding:7px 2px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;transition:.25s;position:relative;white-space:nowrap}
+  .node-tok.done{color:#9fe9ff;border-color:rgba(69,215,255,.35);background:rgba(69,215,255,.06)}
+  .node-tok.on{color:#06121c;background:linear-gradient(120deg,var(--cyan),#b6f4ff);border-color:transparent;
+    transform:translateY(-3px);box-shadow:0 8px 22px rgba(69,215,255,.3);font-weight:600}
+  .lane.b .node-tok.on{background:linear-gradient(120deg,var(--violet),#d8d0ff);box-shadow:0 8px 22px rgba(155,140,255,.3)}
+  .lane.b .node-tok.done{color:#d7d0ff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.07)}
+  .lane-status{font-size:12px;color:var(--dim);margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .lane-status b{color:var(--cyan);font-family:var(--mono)}
+  .arrowchain{position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(69,215,255,.2),transparent);display:none}
+  /* ---- architecture ---- */
+  .arch{display:grid;grid-template-columns:1fr 42px 1fr;gap:14px;align-items:start}
+  .arch-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .arch-cap{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;color:var(--cyan);display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .arch-cap span{font-family:inherit;color:var(--dim);letter-spacing:0;font-size:11px}
+  .arch-col.dec .arch-cap{color:var(--violet)}
+  .blk{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:#cfd9ee;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:9px 12px;transition:.18s;position:relative}
+  .blk:hover{border-color:var(--line2);background:rgba(255,255,255,.075);transform:translateX(2px)}
+  .blk.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 24px rgba(69,215,255,.08)}
+  .blk .en{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.2px;margin-top:1px}
+  .blk.attn{border-left:3px solid var(--cyan)}
+  .blk.ffn{border-left:3px solid var(--amber)}
+  .blk.cross{border-left:3px solid var(--violet)}
+  .blk.mask{border-left:3px solid var(--pink)}
+  .blk.out{border-left:3px solid var(--green)}
+  .layer-box{border:1px dashed rgba(126,160,255,.25);border-radius:12px;padding:10px;position:relative;margin:2px 0 8px;background:rgba(6,10,20,.28)}
+  .layer-tag{position:absolute;right:9px;top:-9px;font-size:10.5px;font-family:var(--mono);letter-spacing:.6px;color:var(--dim);background:#0a0f1c;padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .an{font-size:11px;color:var(--dim);text-align:center;display:flex;align-items:center;gap:8px;padding:1px 0}
+  .an::before,.an::after{content:"";height:1px;flex:1;background:var(--line)}
+  .plus{font-size:11.5px;color:var(--dim);text-align:center}
+  .arch-link{display:flex;align-items:center;justify-content:center;height:100%;min-height:480px;position:relative}
+  .arch-link .kv{font-family:var(--mono);font-size:10px;color:var(--violet);writing-mode:vertical-rl;letter-spacing:2px;border:1px dashed rgba(155,140,255,.4);border-radius:8px;padding:10px 4px;background:rgba(155,140,255,.06)}
+  /* ---- layer-by-layer walkthrough (interactive-02) ---- */
+  .walk{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(6,10,20,.55);overflow:hidden}
+  .walk-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .walk-input{flex:1;min-width:140px;background:rgba(8,13,24,.9);color:#e6eefc;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none}
+  .walk-input:focus{border-color:rgba(69,215,255,.6)}
+  .walk-counter{font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap}
+  .walk-stage{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;padding:14px 16px}
+  .walk-info .wk-tag{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .walk-info h4{font-size:16px;margin:5px 0 6px;color:#eaf2ff}
+  .walk-info .wk-en{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:6px}
+  .walk-info p{font-size:13px;color:var(--muted);line-height:1.7;margin:0 0 8px}
+  .walk-info p b{color:#dbe6fb}
+  .wk-flow{font-size:12px;color:var(--dim);border-left:2px solid var(--line2);padding-left:10px;margin-top:6px;line-height:1.65}
+  .wk-flow b{color:var(--amber)}
+  .walk-tape{display:grid;gap:6px;align-content:start}
+  .tape-head,.tape-row{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr)) 70px;gap:5px;align-items:center}
+  .tape-head{margin-bottom:2px}
+  .tape-head span{font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:center}
+  .tape-tok{font-size:11.5px;color:#cfe0f7;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-cell{font-family:var(--mono);font-size:10px;color:#dce8fb;text-align:center;padding:5px 1px;border-radius:5px;border:1px solid rgba(126,160,255,.12);transition:background .35s,color .35s}
+  .tape-src{font-size:10.5px;color:#ffd9a3;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tape-hint{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+  .walk-note{grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.6;border-top:1px dashed var(--line);padding-top:10px}
+  .walk-note b{color:var(--cyan)}
+  .probs{display:grid;gap:6px;max-width:330px}
+  .prob-row{display:grid;grid-template-columns:60px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+  .prob-row .pb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .prob-row .pb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .prob-row .pv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+  .blk.step-on{border-color:var(--amber)!important;background:rgba(255,190,92,.12)!important;box-shadow:0 0 0 1px rgba(255,190,92,.25),0 0 22px rgba(255,190,92,.1)}
+  .an.step-on,.plus.step-on{color:var(--amber)!important;text-shadow:0 0 10px rgba(255,190,92,.45)}
+  .param-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .param{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:rgba(255,255,255,.025)}
+  .param b{color:var(--cyan);font-weight:500}
+  /* ---- QKV ---- */
+  .qkv-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}
+  .roles{display:grid;gap:10px}
+  .role{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025)}
+  .role .rq{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .role.q .rq{color:var(--cyan);background:rgba(69,215,255,.1);border:1px solid rgba(69,215,255,.3)}
+  .role.k .rq{color:var(--amber);background:rgba(255,190,92,.1);border:1px solid rgba(255,190,92,.3)}
+  .role.v .rq{color:var(--violet);background:rgba(155,140,255,.12);border:1px solid rgba(155,140,255,.3)}
+  .role h4{margin:0 0 2px;font-size:14px}
+  .role p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.6}
+  .role p b{color:#cfdbf3;font-weight:500}
+  .sent{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 18px}
+  .tokbtn{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 6px 7px;min-width:56px;
+    cursor:pointer;font:inherit;color:#cdd8ec;transition:.2s;position:relative;text-align:center}
+  .tokbtn:hover{border-color:var(--line2);background:rgba(255,255,255,.07)}
+  .tokbtn.sel{border-color:var(--cyan);background:rgba(69,215,255,.1);color:#fff;box-shadow:0 0 0 1px rgba(69,215,255,.25),0 0 22px rgba(69,215,255,.12)}
+  .tokbtn .lb{display:block;font-size:14px;margin-bottom:6px;white-space:nowrap}
+  .tokbtn .wtrack{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .tokbtn .wfill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .tokbtn .wpct{display:block;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:4px}
+  .tokbtn.sel .wpct{color:var(--cyan)}
+  .readout{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(6,10,20,.45);font-size:13.5px;color:var(--muted);min-height:66px}
+  .readout b{color:var(--cyan);font-size:15px}
+  .readout .big{font-size:18px;color:#eaf3ff;font-weight:600}
+  .legend-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  /* relation comparison (interactive-03) */
+  .rel-compare{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+  .rel-compare #qkvCompare{overflow-x:auto}
+  .rel-compare .rc-title{font-size:12.5px;color:#dbe6fb;margin-bottom:9px;font-weight:600}
+  .rc-table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .rc-table th,.rc-table td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .rc-table th{color:var(--dim);font-weight:500;font-size:10.5px}
+  .rc-table td{color:var(--muted)}
+  .rc-table td b{color:var(--cyan);font-weight:600}
+  .rc-table .rc-lbl{white-space:nowrap;color:#cdd9ee}
+  .rc-table .rc-lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+  /* ---- math ---- */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.025);position:relative}
+  .step .sn{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:1px}
+  .step h4{font-size:14px;margin:4px 0 4px}
+  .step p{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+  .numbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+  .numbox .nb{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(6,10,20,.4);text-align:center}
+  .numbox .nb span{display:block;font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .numbox .nb b{font-size:12.5px;color:#dbe6fb;font-family:var(--mono);font-weight:500;letter-spacing:-.2px}
+  .numbox .nb.hi b{color:var(--cyan)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:210px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin:10px 0 6px}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bcol .bfill{width:100%;max-width:64px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(69,215,255,.95),rgba(155,140,255,.5));
+    min-height:2px;transition:height .35s cubic-bezier(.2,.8,.2,1),background .3s;position:relative}
+  .bcol.max .bfill{background:linear-gradient(180deg,var(--amber),rgba(255,111,174,.55));box-shadow:0 0 22px rgba(255,190,92,.25)}
+  .bcol .bl{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .bcol .bv{font-family:var(--mono);font-size:10.5px;color:var(--dim);position:absolute;top:-2px;transform:translateY(-100%);white-space:nowrap}
+  .lab-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .lab-stat{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.03)}
+  .lab-stat b{color:var(--cyan);font-family:var(--mono);font-weight:500}
+  /* ---- heatmap ---- */
+  .hm-scroll{overflow-x:auto;padding-bottom:6px}
+  .hm{display:grid;grid-template-columns:54px repeat(8,minmax(34px,1fr));gap:3px;min-width:430px}
+  .hm .hl{font-size:10.5px;color:var(--dim);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap}
+  .hm .ht{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px;white-space:nowrap}
+  .hm .hc{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.9);cursor:crosshair;transition:transform .12s,box-shadow .12s;position:relative}
+  .hm .hc:hover{transform:scale(1.12);z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.5)}
+  .hm .hc.row-hi{outline:1px solid rgba(69,215,255,.65)}
+  .hm .hl.row-hi{color:var(--cyan)}
+  .head-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .head-note{border-left:2px solid var(--cyan);padding:8px 0 8px 12px;font-size:13px;color:var(--muted);margin:14px 0 0;min-height:42px}
+  .head-note b{color:var(--text)}
+  .heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--dim);margin-top:10px}
+  .heat-legend .grad{height:8px;flex:1;max-width:180px;border-radius:99px;background:linear-gradient(90deg,rgba(69,215,255,.05),rgba(69,215,255,.45),rgba(155,140,255,.95))}
+  /* ---- 3D ---- */
+  .scene{position:relative;height:540px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 45%,#101a33 0%,#070b15 62%,#04060c 100%);touch-action:none}
+  #sceneCanvas{position:absolute;inset:0}
+  .scene canvas{display:block;width:100%;height:100%}
+  .scene-ui{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:3;pointer-events:none}
+  .scene-ui > *{pointer-events:auto}
+  .scene-ui select{background:rgba(8,13,24,.82);color:#dbe6fb;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;outline:none;backdrop-filter:blur(8px)}
+  .scene-badge{font-size:11px;color:var(--muted);background:rgba(8,13,24,.75);border:1px solid var(--line);border-radius:999px;padding:5px 10px;backdrop-filter:blur(8px)}
+  .scene-legend{position:absolute;bottom:12px;left:12px;z-index:3;font-size:11px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(8px);line-height:1.6}
+  .scene-legend b{color:#c9d5ea;font-weight:500}
+  .scene-hint{position:absolute;bottom:12px;right:12px;z-index:3;font-size:10.5px;color:var(--dim);background:rgba(8,13,24,.7);border:1px solid var(--line);border-radius:8px;padding:6px 9px;backdrop-filter:blur(8px)}
+  .scene-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13px;padding:30px}
+  .scene-fallback[hidden]{display:none}
+  .wt-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .wt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:rgba(255,255,255,.025)}
+  .wt .lbl{min-width:34px;color:#cfd9ee}
+  .wt .tr{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .wt .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));border-radius:99px}
+  .wt .pv{font-family:var(--mono);font-size:10px;color:var(--cyan);min-width:30px;text-align:right}
+  /* ---- position ---- */
+  .pe-wrap{display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:start}
+  .pe-canvas-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(4,8,16,.6);position:relative}
+  .pe-canvas-box canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:crosshair}
+  .pe-tip{position:absolute;pointer-events:none;background:rgba(5,9,18,.94);border:1px solid var(--line2);border-radius:7px;
+    padding:5px 8px;font-family:var(--mono);font-size:10.5px;color:#dbe7ff;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4;transform:translate(-50%,-120%)}
+  .pe-axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 2px 0}
+  .wave-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(4,8,16,.6)}
+  .wave-box canvas{width:100%;height:auto;display:block}
+  .pe-formula{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .pe-formula b{color:var(--cyan);font-weight:500}
+  /* ---- blocks ---- */
+  .part-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:20px;align-items:start}
+  .part{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:rgba(18,24,42,.42);position:relative}
+  .part .tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .part h3{font-size:16px;margin:4px 0 7px}
+  .part p{font-size:13.2px;color:var(--muted);margin:0 0 8px;line-height:1.7}
+  .part p:last-child{margin-bottom:0}
+  .part .why{font-size:12px;color:var(--amber);border-top:1px dashed rgba(255,190,92,.2);padding-top:8px;margin-top:10px}
+  .part .why b{color:var(--amber)}
+  .mask-demo{display:grid;grid-template-columns:64px repeat(6,1fr);gap:4px;max-width:360px;margin:14px 0}
+  .mask-cell{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font-size:10px;font-family:var(--mono)}
+  .mask-cell.ok{background:rgba(69,215,255,.22);color:#bdf0ff;border:1px solid rgba(69,215,255,.25)}
+  .mask-cell.no{background:rgba(255,111,174,.1);color:rgba(255,157,196,.9);border:1px solid rgba(255,111,174,.25)}
+  .mask-h{font-size:11px;color:var(--dim);display:grid;place-items:center}
+  /* ---- training ---- */
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+  .statrow .card{padding:15px 17px}
+  .statrow .card b{font-size:22px;display:block;line-height:1.3}
+  .statrow .card span{font-size:11.5px;color:var(--dim)}
+  .lr-chart{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.5);padding:12px;margin-top:12px}
+  .lr-chart svg,.lr-chart canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  td{color:#c6d1e6}
+  tr:last-child td{border-bottom:none}
+  td b{color:#eaf3ff}
+  .good{color:var(--green)}
+  .table-wrap{border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:rgba(255,255,255,.02)}
+  /* ---- limits ---- */
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+  .limit{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:rgba(18,24,42,.4)}
+  .limit h4{margin:0 0 5px;font-size:14.5px;color:#e2ebfb}
+  .limit p{font-size:12.8px;color:var(--muted);margin:0;line-height:1.7}
+  .lineage{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .lineage span{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);background:rgba(255,255,255,.025)}
+  .lineage span b{color:var(--cyan);font-weight:500}
+  /* ---- cheat / quiz ---- */
+  .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cheat-card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(18,24,42,.45)}
+  .cheat-card h3{font-size:15px;color:var(--cyan);margin-bottom:10px}
+  .cheat-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:12.8px}
+  .cheat-card dt{color:var(--dim);white-space:nowrap}
+  .cheat-card dd{margin:0;color:#ccd7eb}
+  .cheat-card dd code{font-family:var(--mono);font-size:11.5px;color:var(--amber);background:rgba(255,190,92,.08);padding:1px 5px;border-radius:4px}
+  .summary{counter-reset:s;list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+  .summary li{counter-increment:s;position:relative;padding-left:34px;font-size:14px;color:#c7d2e7}
+  .summary li::before{content:counter(s);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:7px;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2)}
+  .quiz{border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,rgba(17,23,40,.85),rgba(9,13,24,.8));padding:22px;margin-top:18px}
+  .q{padding:16px 0;border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .qt{font-size:14.5px;color:#e6edfb;margin-bottom:10px;font-weight:600}
+  .q .qt span{font-family:var(--mono);color:var(--dim);font-size:11px;margin-right:8px}
+  .opts{display:grid;gap:7px}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:9px;padding:9px 12px;font:inherit;font-size:13px;
+    color:var(--muted);text-align:left;cursor:pointer;transition:.18s;display:flex;gap:9px;align-items:flex-start}
+  .opt:hover{border-color:var(--line2);color:#dbe6fb}
+  .opt .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px}
+  .opt.correct{border-color:rgba(79,224,160,.55);background:rgba(79,224,160,.09);color:#c9ffe7}
+  .opt.wrong{border-color:rgba(255,122,122,.5);background:rgba(255,122,122,.07);color:#ffd0d0}
+  .opt:disabled{cursor:default}
+  .expl{font-size:12.5px;color:var(--muted);margin-top:9px;padding:8px 11px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);display:none}
+  .expl.show{display:block}
+  .expl b{color:var(--cyan)}
+  .quiz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .score{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .score b{color:var(--cyan);font-size:18px}
+  /* ---- footer ---- */
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:38px 0 50px;color:var(--dim);font-size:12.5px}
+  footer .frow{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  footer b{color:var(--muted);font-weight:500}
+  .srcs{display:grid;gap:5px;margin-top:8px}
+  /* ---- responsive ---- */
+  @media(max-width:980px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{height:280px;max-width:460px;margin:0 auto}
+    .grid2,.grid3,.grid4,.qkv-grid,.duel,.pe-wrap,.part-grid,.limit-grid,.cheat-grid,.gloss-grid,.walk-stage{grid-template-columns:1fr}
+    .pain-grid{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .statrow{grid-template-columns:1fr 1fr}
+    .arch{grid-template-columns:1fr;}
+    .arch-link{min-height:30px;height:30px}
+    .arch-link .kv{writing-mode:horizontal-tb;letter-spacing:1px;padding:3px 10px}
+    .wt-list{grid-template-columns:1fr 1fr}
+    .scene{height:470px}
+  }
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 26px)}
+    section{padding:46px 0}
+    .hero{padding:54px 0 34px}
+    .hero-meta{gap:10px}
+    .nav-in{gap:12px}
+    .brand{font-size:13px}
+    .demo-body{padding:15px}
+    .steps{grid-template-columns:1fr}
+    .numbox{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hm{min-width:0;grid-template-columns:46px repeat(8,minmax(0,1fr))}
+    .hm .ht{font-size:10.5px}
+    .hm .hl{font-size:10px;padding-right:2px}
+    .hm .hc{font-size:9px}
+    .wt-list{grid-template-columns:1fr}
+    .scene{height:400px}
+    .scene-hint{display:none}
+    .stats{gap:8px}
+    .stat{padding:12px 14px}
+    .stat b{font-size:20px}
+    .hm{min-width:0}
+    .heat-legend .grad{max-width:100px}
+    .table-wrap table{min-width:520px}
+    .formula{font-size:15px;padding:14px 10px}
+    .qkv-grid{gap:14px}
+  }
+
+/* ================= token.html extras ================= */
+/* pipeline */
+.pipeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 14px}
+.pipe-step{border:1px solid var(--line);border-radius:11px;padding:10px 7px;background:rgba(255,255,255,.025);text-align:center;transition:.2s;min-width:0;cursor:pointer}
+.pipe-step:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
+.pipe-step .pn{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.5px}
+.pipe-step .pt{font-size:12px;color:#dbe6fb;margin-top:4px;font-weight:600;line-height:1.35}
+.pipe-step .pe{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px;word-break:break-all;line-height:1.4}
+.pipe-step.on{border-color:var(--cyan);background:rgba(69,215,255,.1);box-shadow:0 0 0 1px rgba(69,215,255,.2),0 0 20px rgba(69,215,255,.08)}
+.pipe-step.on .pt{color:#fff}
+.pipe-step.on .pn{color:var(--cyan)}
+.pipe-view{border:1px solid var(--line);border-radius:12px;background:rgba(6,10,20,.55);padding:14px 16px;min-height:116px}
+.pipe-view .pv-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.6px;margin-bottom:9px}
+.pipe-view .pv-body{font-size:14px;color:#dbe6fb;line-height:2.1;word-break:break-all}
+.pipe-view .pv-note{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.7}
+.inline-tok{font-family:var(--mono);font-size:11.5px;display:inline-block;border:1px solid rgba(126,160,255,.2);background:rgba(255,255,255,.04);border-radius:6px;padding:3px 7px;margin:2px 3px 2px 0;color:#d8e5fb}
+.inline-tok.b{color:#ffd9a3;border-color:rgba(255,190,92,.28);background:rgba(255,190,92,.07)}
+.inline-tok.v{color:#d6cdff;border-color:rgba(155,140,255,.3);background:rgba(155,140,255,.08)}
+/* segmentation rows */
+.seg-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);margin-top:10px}
+.seg-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#dbe6fb;font-weight:600;flex-wrap:wrap}
+.seg-head .badge3{font-family:var(--mono);font-size:10px;color:var(--cyan);border:1px solid rgba(69,215,255,.25);background:rgba(69,215,255,.07);border-radius:6px;padding:2px 7px}
+.seg-head .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--amber)}
+.seg-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px}
+.seg-tok{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.035);color:#cfe0f7;white-space:nowrap}
+.seg-tok.byte{color:#ffcf9b;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.seg-tok.special{color:#d7ccff;border-color:rgba(155,140,255,.35);background:rgba(155,140,255,.09)}
+.seg-tok.marked{color:#9fe9ff;border-color:rgba(69,215,255,.4);background:rgba(69,215,255,.1)}
+.seg-note{font-size:11.5px;color:var(--dim);margin-top:7px;line-height:1.65}
+/* BPE */
+.bpe-top{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.bpe-event{border:1px solid rgba(255,190,92,.3);background:linear-gradient(120deg,rgba(255,190,92,.1),rgba(255,190,92,.02));border-radius:12px;padding:14px 16px;min-height:104px}
+.bpe-event .be-t{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.8px}
+.bpe-event .be-b{font-size:15px;color:#f3e3c7;margin-top:7px;line-height:1.7}
+.bpe-event .be-b b{color:var(--amber);font-family:var(--mono)}
+.pair-list{display:grid;gap:5px}
+.pair-row{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pair-row .pl{font-family:var(--mono);color:#d8e5fb;white-space:nowrap}
+.pair-row .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.pair-row .pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(155,140,255,.8),var(--cyan))}
+.pair-row .pv{font-family:var(--mono);text-align:right;color:var(--cyan)}
+.pair-row.top .pl{color:var(--amber);font-weight:700}
+.pair-row.top .pbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.bpe-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.bpe-sec .bs-t{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:8px}
+.bpe-samples{display:grid;gap:5px}
+.bpe-sample{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:12px}
+.bpe-sample .sw{font-family:var(--mono);color:#cdd9ee}
+.bpe-sample .sp{display:flex;flex-wrap:wrap;gap:4px}
+.bpe-piece{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:5px;background:rgba(69,215,255,.08);border:1px solid rgba(69,215,255,.2);color:#bfe9ff}
+.bpe-piece.base{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.vocab-line{display:flex;flex-wrap:wrap;gap:5px}
+.vocab-line span{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:var(--muted)}
+.vocab-line span.new{color:#ffd9a3;border-color:rgba(255,190,92,.3);background:rgba(255,190,92,.07)}
+.bpe-hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.bpe-hist span{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.bpe-hist span:last-child{color:var(--amber);border-color:rgba(255,190,92,.35);background:rgba(255,190,92,.08)}
+/* embedding matrix */
+.emb-cols{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start}
+.matrix-wrap{overflow-x:auto;padding-bottom:4px}
+.mg{display:grid;gap:3px;min-width:max-content}
+.mg .mgc0{}
+.mg .mgh{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:center;padding:2px 3px;min-width:44px}
+.mg .mgl{font-family:var(--mono);font-size:10.5px;color:#cdd9ee;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;white-space:nowrap}
+.mg .mgl.hi{color:var(--cyan)}
+.mg .mgc{height:26px;min-width:44px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:10px;color:#dce8fb;border:1px solid rgba(126,160,255,.12);transition:.18s}
+.mg .mgc.hi{outline:2px solid var(--cyan);color:#fff;box-shadow:0 0 14px rgba(69,215,255,.25);background:rgba(69,215,255,.16)!important}
+.onehot-row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.oh{width:30px;height:26px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}
+.oh.one{background:var(--cyan);color:#04121a;border-color:transparent;font-weight:700;box-shadow:0 0 14px rgba(69,215,255,.4)}
+.vec-out{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.vo{font-family:var(--mono);font-size:11.5px;padding:5px 8px;border-radius:6px;background:rgba(155,140,255,.1);border:1px solid rgba(155,140,255,.28);color:#d9d2ff}
+.emb-chooser{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.emb-btn{border:1px solid var(--line);background:rgba(255,255,255,.035);color:#cdd9ee;font:inherit;font-size:12px;border-radius:8px;padding:5px 10px;cursor:pointer;transition:.2s}
+.emb-btn:hover{border-color:var(--line2)}
+.emb-btn.on{border-color:var(--cyan);color:#fff;background:rgba(69,215,255,.12)}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.calc-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(6,10,20,.45)}
+.calc-box span{display:block;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.calc-box b{display:block;font-size:18px;color:var(--cyan);font-family:var(--mono);margin-top:4px;font-weight:600;letter-spacing:-.5px}
+.calc-box.warn b{color:var(--amber)}
+/* semantic space */
+.space-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);padding:8px}
+.space-box svg{width:100%;height:auto;display:block}
+.space-dot{cursor:pointer;transition:.2s}
+.space-dot:hover{filter:brightness(1.4)}
+.ctx-bars{display:grid;gap:6px}
+.ctx-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ctx-row .cb{height:9px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-row .cb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+.ctx-row .cv{font-family:var(--mono);font-size:10.5px;color:var(--cyan);text-align:right}
+/* cost */
+.cost-bar-row{display:grid;grid-template-columns:88px 1fr 62px;gap:9px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:6px}
+.cost-bar-row .cbar{height:14px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}
+.cost-bar-row .cbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.cost-bar-row .cnum{font-family:var(--mono);font-size:11px;color:var(--cyan);text-align:right}
+.cost-bar-row.hi .cbar i{background:linear-gradient(90deg,var(--amber),var(--pink))}
+.cost-bar-row.hi .cnum{color:var(--amber)}
+@media(max-width:980px){
+  .pipeline{grid-template-columns:repeat(4,1fr)}
+  .bpe-top,.emb-cols{grid-template-columns:1fr}
+  .calc-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+  .pipeline{grid-template-columns:repeat(2,1fr)}
+  .calc-grid{grid-template-columns:1fr}
+  .mg .mgc,.mg .mgh{min-width:34px}
+}
+
+
+
+/* ================= knn.html extras ================= */
+.knn-stage{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.6);overflow:hidden}
+.knn-stage canvas{display:block;width:100%;height:auto;cursor:crosshair}
+.knn-hint{position:absolute;left:10px;top:10px;font-size:11px;color:var(--dim);background:rgba(8,13,24,.72);
+  border:1px solid var(--line);border-radius:8px;padding:4px 9px;backdrop-filter:blur(6px);pointer-events:none}
+.knn-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-top:12px}
+.knn-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.two-col{display:grid;grid-template-columns:1.08fr .92fr;gap:18px;align-items:start}
+.vote-row{display:grid;grid-template-columns:78px 1fr 56px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.vote-row .vb{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.vote-row .vb i{display:block;height:100%;border-radius:99px;transition:width .35s}
+.dist-box{border:1px solid var(--line);border-radius:12px;background:rgba(4,8,16,.55);padding:8px}
+.dist-box svg{width:100%;height:auto;display:block}
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th,.mini-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.mini-table th{font-size:10px;color:var(--dim);font-weight:500}
+.mini-table td b{color:var(--cyan);font-family:var(--mono)}
+.mini-table tr.hl td{background:rgba(69,215,255,.08)}
+@media(max-width:980px){
+  .two-col{grid-template-columns:1fr}
+}
+
+</style>
+
+
+
+<style id="responsive-safety-patch">
+/* ==== responsive safety patch: mobile & desktop ==== */
+img,video{max-width:100%;height:auto}
+p,li,dd,dt,td,th,h1,h2,h3,h4,blockquote,.card,.callout,.res,.pit,.part,.limit,.readout,.readout2,.pipe-view,.md-out,.seg-note,.note,.plot-note,.dt-note,.warnline,.small,.sub,.lead,.expl,.opt,.course-card,.lt-card,.path-card,.cmp-card,.stat span,.stat b,.stat-mini span,.stat-mini b,.cc-sub,.cc-sub *,.seg-head,.demo-head,.demo-foot,.formula,.mini-formula{overflow-wrap:anywhere;word-break:break-word}
+code,.mono,.kw,.inline-tok,.seg-tok,.bpe-piece,.vocab-line span,.out-item,.fb-k,.fb-line,.pair-row .pl,.tape-t2,.ctx-row .cv,.cost-bar-row .cnum,.bar-val,.node-tok,.role p,.res b,.res .warnb{overflow-wrap:anywhere;word-break:break-word}
+pre,.codeblock,.codebox{max-width:100%;overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+input[type=range]{margin-left:0;margin-right:0}
+.grid2>*,.grid3>*,.grid4>*,.two>*,.three>*,.two-col>*,.steps>*,.statrow>*,.stats>*,.pain-grid>*,.duel>*,.qkv-grid>*,.pe-wrap>*,.part-grid>*,.limit-grid>*,.cheat-grid>*,.cheat-card>*,.gloss-grid>*,.walk-stage>*,.walk-info,.walk-tape,.dt-grid>*,.dt-grid3>*,.emb-cols>*,.bpe-top>*,.calc-grid>*,.pipeline>*,.lt-grid>*,.path-grid>*,.pit-grid>*,.course-grid>*,.md-grid>*,.sa-wrap>*,.ga-grid>*,.cmp-grid>*,.stage-card>*,.conv-stage>*,.size-preview>*,.tl-grid>*,.flowrow>*,.demo>*,.demo-body>*,.lane>*,.role>*,.card>*,.callout>*,.res>*,.readout>*,.readout2>*,.cheat-card,.dt-grid,.dt-grid3,.walk-stage,.rnn-formula,.rnn-tape,.chart-box,.lr-chart,.space-box,.canvas-box,.chart-wrap,.conv-panel,.sa-side,.md-panel,.md-out,.formula-box,.pipe-view,.seg-row,.stat,.stat-mini div{min-width:0}
+.cheat-card dl,.kvlist{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.cheat-card dt,.kvlist dt,.cheat-card dd,.kvlist dd{min-width:0}
+.ctx-row,.cost-bar-row,.bar-row,.prob-row,.purity-row,.imp-row,.vote-row,.gbar-row,.role,.fb-line,.attn-row{min-width:0}
+.ctx-row>*,.cost-bar-row>*,.bar-row>*,.prob-row>*,.purity-row>*,.imp-row>*,.vote-row>*,.gbar-row>*,.role>*,.fb-line>*,.attn-row>*,.word-row>*,.pair-row>*,.bpe-sample>*,.heat .hr>*,.sa-side .row>*{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.ctx-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,58px)}
+.cost-bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)}
+.bar-row{grid-template-columns:minmax(0,120px) minmax(0,1fr) minmax(0,78px)}
+.prob-row{grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,44px)}
+.purity-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,52px)}
+.imp-row{grid-template-columns:minmax(0,86px) minmax(0,1fr) minmax(0,46px)}
+.vote-row{grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,56px)}
+.gbar-row{grid-template-columns:minmax(0,52px) minmax(0,1fr) minmax(0,44px)}
+.role{grid-template-columns:minmax(0,46px) minmax(0,1fr)}
+.fb-line{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+.pair-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,34px)}
+.bpe-sample{grid-template-columns:minmax(0,72px) minmax(0,1fr)}
+.word-row{grid-template-columns:minmax(0,56px) minmax(0,1fr) minmax(0,44px) minmax(0,1fr) minmax(0,44px)}
+.attn-row{grid-template-columns:minmax(0,70px) repeat(4,minmax(0,1fr))}
+.course-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.path-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.pit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.flow .node-tok{white-space:normal;overflow-wrap:anywhere}
+.flow .node-tok{min-width:34px}
+.dt-tree-wrap{max-width:100%}
+.matrix-wrap{max-width:100%}
+.svg-box{max-width:100%}
+@media(max-width:620px){
+  .wrap{max-width:100%}
+  .demo-head{flex-wrap:wrap;font-size:11.5px;padding:10px 12px}
+  .demo-head .tag{margin-left:0}
+  .demo-foot{padding:10px 12px;font-size:11.5px}
+  .range-line{flex-wrap:wrap;gap:7px 10px;min-width:0!important;max-width:100%!important;flex:1 1 100%!important}
+  .range-line>span{flex:1 1 100%;min-width:0!important}
+  .range-line input[type=range]{min-width:0;flex:1 1 110px;width:auto}
+  .range-line output{min-width:44px;flex:0 0 auto}
+  .controls{gap:10px}
+  .controls>input[type=range]{min-width:0;flex:1 1 100%}
+  .controls>select{min-width:0!important;max-width:100%}
+  .cheat-card{padding:14px 15px}
+  .cheat-card dl,.kvlist{grid-template-columns:1fr;gap:2px}
+  .cheat-card dt,.kvlist dt{white-space:normal}
+  .cheat-card dd,.kvlist dd{margin-bottom:8px}
+  .cheat-card dt:not(:first-child),.kvlist dt:not(:first-child){margin-top:6px}
+  .bar-row{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,58px)}
+  .ctx-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,56px)}
+  .cost-bar-row{grid-template-columns:minmax(0,74px) minmax(0,1fr) minmax(0,56px)}
+  .role{grid-template-columns:40px minmax(0,1fr);gap:10px}
+  .role .rq{width:36px;height:36px}
+  .fb-line{grid-template-columns:1fr;gap:4px}
+  .lt-grid,.path-grid,.pit-grid,.course-grid{grid-template-columns:1fr}
+  .stage-card{padding:14px 15px}
+  .callout{padding:15px 15px 15px 42px;font-size:13.8px}
+  .callout::before{left:13px;top:13px}
+  .formula,.mini-formula{max-width:100%}
+  .flow .node-tok{font-size:11.5px;padding:6px 2px}
+  .word-row{grid-template-columns:minmax(0,42px) minmax(0,1fr) minmax(0,38px) minmax(0,1fr) minmax(0,38px);gap:5px}
+  .pair-row{grid-template-columns:minmax(0,48px) minmax(0,1fr) minmax(0,32px)}
+  .attn-row{grid-template-columns:minmax(0,56px) repeat(4,minmax(0,1fr))}
+  .dt-tree-wrap{padding:6px}
+  .dt-tree-wrap svg{min-width:440px}
+  .two>.span2,.three>.span2{grid-column:auto}
+  [style*="grid-template-columns:1fr 1fr"],[style*="grid-template-columns:repeat(2,1fr)"]{grid-template-columns:1fr!important}
+  [style*="grid-template-columns:repeat(4,1fr)"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [style*="grid-template-columns:88px 1fr 62px"]{grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,62px)!important}
+  [style*="grid-template-columns:66px 1fr 1fr"]{grid-template-columns:minmax(0,62px) minmax(0,1fr) minmax(0,1fr)!important}
+  .tl-grid,.stat-mini{gap:8px}
+  .tape-row2{grid-template-columns:30px repeat(4,minmax(0,1fr)) 42px;gap:4px}
+  .tape-c2{font-size:9.5px;padding:5px 0}
+  .tape-head span{font-size:8.5px}
+}
+</style>
+
+</head>
+<body>
+<div id="progress"></div>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <div class="brand"><span class="orb"></span>KNN 图解</div>
+    <nav>
+      <a href="index.html">总目录</a>
+      <a href="classic.html">经典支线</a>
+      <a href="#glossary">扫盲</a>
+      <a href="#intuition">直觉</a>
+      <a href="#dist">距离</a>
+      <a href="#k">k 值</a>
+      <a href="#scale">标准化</a>
+      <a href="#impl">实现</a>
+      <a href="#cheat">速查</a>
+      <a href="#quiz">自测</a>
+      <a href="index.html#roadmap">学习路径</a>
+    </nav>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="badge"><i></i>概念精读 · 面向技术小白 · 零训练也能分类</div>
+        <h1><span class="g">Your Neighbors<br>Are Your Teacher</span></h1>
+        <p class="hero-cn">你的邻居就是你的老师 —— <em>看谁离你近，就听谁的</em></p>
+        <p class="lead">K 近邻（KNN）是机器学习里最"朴素"的分类器：它不训练任何模型，只是把新样本丢进训练集里，<b>找出离它最近的 k 个老邻居</b>，然后按多数票决定答案。这一页把它的每个零件都拆开：特征怎么表示、距离怎么量、k 怎么选、为什么通常要先标准化、维数灾难怎么回事，以及暴力搜索和 KD 树到底谁快。</p>
+        <div class="btn-row">
+          <a class="btn" href="#intuition">从「邻居投票」开始玩 →</a>
+          <a class="btn ghost" href="#glossary">零基础？先看扫盲</a>
+          <a class="btn ghost" href="#k">直接调 k 值看边界变化</a>
+        </div>
+        <div class="hero-meta">
+          <span>🔍 <b>KNN / 距离度量 / 惰性学习</b></span>
+          <span>📐 欧氏 · 曼哈顿 · 切比雪夫</span>
+          <span>🌲 KD-Tree vs 暴力搜索</span>
+          <span>⏱️ 约 20 分钟读完</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 420 360">
+          <defs>
+            <filter id="soft"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <circle class="ring" cx="200" cy="180" r="150"/>
+          <circle class="ring" cx="200" cy="180" r="98"/>
+          <circle class="ring" cx="200" cy="180" r="48"/>
+          <path class="arc a1" d="M200 180 L318 120"/>
+          <path class="arc a2" d="M200 180 L300 262"/>
+          <path class="arc a3" d="M200 180 L96 240"/>
+          <circle cx="318" cy="120" r="13" class="node" stroke="#45d7ff"/>
+          <circle cx="300" cy="262" r="13" class="node" stroke="#45d7ff"/>
+          <circle cx="96" cy="240" r="13" class="node" stroke="#45d7ff"/>
+          <circle cx="120" cy="96" r="11" class="node" stroke="#ff6fae"/>
+          <circle cx="200" cy="180" r="26" class="node glow" stroke="#ffbe5c"/>
+          <text x="200" y="185" style="fill:#eaf4ff;font-size:12px;font-family:Inter,sans-serif;font-weight:700">Q</text>
+          <text x="330" y="112">近邻</text>
+          <text x="306" y="284">近邻</text>
+          <text x="60" y="262">远邻</text>
+          <text x="200" y="330" style="font-size:10px">点一个查询点 → 找 k 个最近邻 → 多数票</text>
+        </svg>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>0</b><span>训练轮次：KNN 是惰性学习</span></div>
+      <div class="stat"><b>O(n·d)</b><span>暴力预测一次查询的复杂度</span></div>
+      <div class="stat"><b>O(log n)</b><span>KD 树平均查询（最坏仍是 O(n)）</span></div>
+      <div class="stat"><b>k</b><span>最核心的超参数；距离/加权/特征权重也要验证选择</span></div>
+    </div>
+
+    <details class="abstract">
+      <summary>📄 展开「KNN 全景」总览与三个核心问题</summary>
+      <div class="abstract-body">
+        <p>KNN 的完整流程是：<b>把每个样本表示成特征向量 → 定义一种距离 → 训练时只是把样本存起来 → 预测时找出 k 个最近邻 → 按多数票（分类）或取均值（回归）出结果</b>。</p>
+        <p>这一路要回答三个问题：<b>① 怎么算"近"？</b>（欧氏 / 曼哈顿 / 切比雪夫，量纲必须先统一） <b>② k 取多少？</b>（小 k 弯折易过拟合，大 k 过平滑欠拟合） <b>③ 数据大了怎么办？</b>（KD 树、Ball Tree、近似算法 LSH）。</p>
+        <div class="contrib">
+          <span><b>① 距离</b>决定了谁是邻居，也决定了决策边界的形状</span>
+          <span><b>② k</b>是偏差-方差之间最核心的旋钮</span>
+          <span><b>③ 复杂度</b>预测阶段 O(n·d)，训练几乎免费但存下全部数据</span>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+<!-- ============ 0 GLOSSARY ============ -->
+<section id="glossary">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">00 / 小白扫盲</div>
+      <h2>别慌，<span class="g">先把 KNN 的零件认清</span></h2>
+      <p class="sub">KNN 的名词很少，但每个词都容易被误解。这里每个概念只记一句大白话就够了。</p>
+    </div>
+
+    <div class="gloss-grid reveal">
+      <div class="card">
+        <h3><span class="tag">01</span>特征 Feature：把样本变成一串数字</h3>
+        <p>机器学习只看数字。一个样本 = 一个向量 <span class="mono">[身高, 体重, 年龄]</span>。<span class="say">特征就是「你拿哪几根尺子量它」</span>。尺子选错了，后面算得再准也没用。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">02</span>样本 Sample：一个带标签的特征向量</h3>
+        <p>训练集里的一行：<span class="mono">[175, 65] → 0</span>（0 表示不胖）。<span class="say">样本 = 问题 + 标准答案</span>。KNN 把这堆「带答案的例题」全都背下来。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">03</span>标签 Label：那个标准答案</h3>
+        <p>样本所属的类别（分类：猫/狗；回归：具体数值 12.5）。<span class="say">KNN 预测，本质是猜「邻居的答案」</span>。回归时取邻居标签的均值，分类时取多数票。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">04</span>距离 Distance：谁离我更近</h3>
+        <p>衡量两个向量差多远的尺子。常见有欧氏（直线距离）、曼哈顿（走格子）、切比雪夫（看最大差）。<span class="say">距离 = 相似度的反面</span>，近的邻居更有发言权。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">05</span>k：你要问几个邻居</h3>
+        <p>超参数。k=1 就问最近的那一个；k=5 就问最近的五个投票。<span class="say">k 是「众包规模」</span>：人太少容易被带偏，人太多又意见不统一。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">06</span>分类 vs 回归</h3>
+        <p>分类的答案是类别（离散），回归的答案是数字（连续）。<span class="say">同一套邻居逻辑</span>：分类用众数，回归用均值；分类用多数票，回归可以用距离加权平均。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">07</span>标准化 Standardization</h3>
+        <p>把每个特征都变成均值 0、标准差 1。<span class="say">让身高（170±10）不会因为数字大就压过体重（65±8）</span>。KNN 强烈建议做，否则距离被量纲最大的特征垄断。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">08</span>惰性学习 Lazy Learning</h3>
+        <p>训练阶段不拟合参数、不优化损失，只把数据存起来（建索引）；真正「学习」发生在预测那一刻。<span class="say">平时不考试，出题时才现算</span>。优点是灵活，缺点是预测慢、吃内存。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">09</span>维数灾难 Curse of Dimensionality</h3>
+        <p>维度一多，「远」和「近」的距离都差不多，邻居变得没有区分度。<span class="say">维度越高，球形邻域越空</span>，KNN 容易失效，需要降维或特征筛选。</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">10</span>交叉验证 Cross-Validation</h3>
+        <p>把训练数据切成若干份轮流当验证集，用平均成绩选超参数。<span class="say">不能拿考卷调参数</span>，必须用「模拟考」——这就是交叉验证，也是选 k 的标准做法。</p>
+      </div>
+    </div>
+
+    <div class="callout blue reveal" style="margin-top:20px">
+      <b>一句话串起来：</b>KNN 不学规则，只做三件事——<b>存</b>下所有带标签的样本、算<b>距离</b>找出最近的 k 个、让它们<b>投票</b>（分类）或<b>求平均</b>（回归）。所有的坑，都藏在「距离」和「k」这两个词里。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 INTUITION ============ -->
+<section id="intuition">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 / INTUITION</div>
+      <h2>直觉：<span class="g">新样本来了，问一圈邻居</span></h2>
+      <p class="sub">想象你搬进新小区，谁最懂你？当然是住得最近的那几位。KNN 就是把这个直觉写成了代码：给一个新样本，找到最近的 k 个训练样本，抄他们的答案。下面可以真的点一点。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-01 · 点一个查询点，看它的 k 个最近邻如何投票
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="range-line" style="flex:1;min-width:260px;max-width:340px">
+            <span>邻居数 k =</span>
+            <input type="range" id="knnK1" min="1" max="11" step="2" value="5">
+            <output id="knnK1Out">5</output>
+          </div>
+          <button class="btn-sm" id="knnRand1">🎲 随机放一个查询点</button>
+          <span class="muted" style="font-size:12px">在图上点击 = 放置查询点 Q（蓝色圈）</span>
+        </div>
+        <div class="two-col">
+          <div class="knn-stage">
+            <canvas id="knnCv1" width="720" height="460"></canvas>
+            <div class="knn-hint">点击放置查询点</div>
+          </div>
+          <div>
+            <div class="readout" id="knnOut1">把查询点放到图上，这里会显示投票结果。</div>
+            <div id="knnVotes1" style="margin-top:12px;display:grid;gap:7px"></div>
+            <div class="knn-legend">
+              <span><i style="background:#45d7ff"></i>类别 A</span>
+              <span><i style="background:#ff6fae"></i>类别 B</span>
+              <span><i style="background:#ffbe5c"></i>查询点 Q</span>
+              <span><i style="background:rgba(255,190,92,.35)"></i>k 个近邻</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>k 个邻居按多数票决定类别</span><span>平票时演示取最近邻居的类别；sklearn 多数票平票通常取 classes_ 中靠前（较小）的标签</span><span>距离用的是欧氏距离</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">🗂</div><h3>训练阶段：几乎啥也没干</h3><p class="small">KNN 训练阶段没有损失函数、没有梯度、没有 epoch。它只是把训练集<b>原样存进内存</b>，顺便记住每个样本的标签（用 KD 树索引则额外有建树开销）。<span class="say">训练耗时≈0，代价是内存里永远背着全部数据</span>。</p></div>
+      <div class="card v"><div class="ic">🗳️</div><h3>预测阶段：现场表决</h3><p class="small">新样本进来 → 对每个训练样本算距离 → 取最小的 k 个 → 统计它们的标签 → 多数票获胜。<span class="say">每次预测都要重算一遍，所以慢</span>。</p></div>
+      <div class="card a"><div class="ic">🎯</div><h3>它的边界长什么样</h3><p class="small">KNN 的决策边界是<b>锯齿状的、围着训练点长的</b>，像 Voronoi 图的拼布。k 越小，刺越多；k 越大，越接近一块平整的斜坡。<span class="say">画出来就是本页第 03 节那张图</span>。</p></div>
+    </div>
+
+    <div class="callout violet reveal">
+      <b>为什么 KNN 至今还有人用？</b>因为它是<b>非参数方法</b>：不用假设全局线性、高斯分布，也不要求特征独立，只是按距离做局部投票/平均。但它并非「没有假设」——隐含依赖<b>局部平滑</b>（邻居标签相近）、<b>距离度量</b>合理和<b>局部密度</b>足够；无损失只是训练阶段不优化损失，预测时仍要扫描/检索训练集。代价是数据一大就慢、维度一高就懵，所以它仍是很好的 <b>baseline</b>，也是小数据场景下的合理选择。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2 DIST ============ -->
+<section id="dist">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 / DISTANCE</div>
+      <h2>距离怎么量：<span class="g">三条路，同一对点</span></h2>
+      <p class="sub">「近」这个概念不是唯一的。欧氏距离像量直线距离，曼哈顿距离像走十字路口，切比雪夫距离像看「最差的那一维差多少」。换一把尺子，谁是邻居就可能换人。</p>
+    </div>
+
+    <div class="formula">
+      <span class="fn">d</span>(x,y) =
+      <span class="fr"><span>欧氏 L2</span><span class="sm">√(Σᵢ(xᵢ−yᵢ)²)</span></span>
+      <span class="op">·</span>
+      <span class="fr"><span>曼哈顿 L1</span><span class="sm">Σᵢ|xᵢ−yᵢ|</span></span>
+      <span class="op">·</span>
+      <span class="fr"><span>切比雪夫 L∞</span><span class="sm">maxᵢ|xᵢ−yᵢ|</span></span>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-02 · 切换距离度量，看「最近的点」会换人
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="chip-row" id="knnMetricChips">
+            <button class="chip active" data-m="euclid">欧氏 L2</button>
+            <button class="chip" data-m="manhattan">曼哈顿 L1</button>
+            <button class="chip" data-m="chebyshev">切比雪夫 L∞</button>
+          </div>
+          <span class="muted" style="font-size:12px">查询点 Q 固定在正中间，看谁被算作"最近"</span>
+        </div>
+        <div class="two-col">
+          <div class="dist-box">
+            <svg id="knnDistSvg" viewBox="0 0 640 400" role="img" aria-label="距离度量示意图"></svg>
+          </div>
+          <div>
+            <div class="readout" id="knnDistOut"></div>
+            <table class="mini-table" style="margin-top:12px">
+              <thead><tr><th>候选点</th><th>到 Q 的距离</th><th>排名</th></tr></thead>
+              <tbody id="knnDistTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>橙色线 = 该度量下的几何路径</span><span>切到曼哈顿，最近的候选点会从 P2 变成 P1</span><span>欧氏最"标准"，但对量纲敏感</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>选哪种距离？</h3>
+        <p class="small"><b>欧氏（L2）</b>：默认选择。连续型数值特征（身高、收入、坐标）首选，球形邻域直觉。<br>
+        <b>曼哈顿（L1）</b>：特征之间是"网格化"关系时更合适（比如城市街区、棋盘），对异常值比欧氏稳健：各维偏差线性相加，不会像平方欧氏/MSE 那样把大偏差平方放大（注意 L1 和 L2 距离本身都随偏差线性增长）。<br>
+        <b>切比雪夫（L∞）</b>：只看最差的那一维，适合"任一维度差太多就淘汰"的场景，比如棋类、国王距离。</p>
+        <p class="small"><span class="kw">加权距离</span>也很常用：给不同特征不同权重，<span class="mono">d(x,y)=√(Σ wᵢ(xᵢ−yᵢ)²)</span>，权重可以来自模型的特征重要性。<b>所有 Lp 距离和加权距离都受量纲影响</b>，加权后尤其要确认尺度。</p>
+      </div>
+      <div class="card v">
+        <h3>距离的三大坑</h3>
+        <p class="small"><b>① 量纲不统一</b>：身高用 cm（170 左右）、收入用万（8 左右），欧氏距离里身高那一维会直接碾压收入；欧氏、曼哈顿等所有 Lp 距离以及加权距离都受量纲影响。<span class="kw">必须先标准化</span>。<br>
+        <b>② 稀疏向量</b>：文本里 99% 的维度是 0，欧氏距离会变得几乎处处相等，可考虑稀疏距离/余弦等。<br>
+        <b>③ 维度一高</b>：所有距离趋同，"最近"和"最远"没区别——这就是第 04 节的维数灾难。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 K ============ -->
+<section id="k">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 / CHOOSING k</div>
+      <h2>k 值怎么选：<span class="g">偏差与方差的旋钮</span></h2>
+      <p class="sub"><b>k 是 KNN 最核心的超参数</b>（距离度量、是否距离加权、特征权重等也都需要验证选择）。k=1 时边界会绕着每一个训练点打转（死记硬背）；k 很大时边界被磨平（什么都不记）。注意：奇数 k 只能降低<b>二分类多数票</b>平票概率，多分类或距离加权仍可能平票。下面拖滑块，同时看决策边界、训练误差和验证误差怎么变。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-03 · 拖动 k，实时看决策边界与误差变化
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="range-line" style="flex:1;min-width:260px;max-width:340px">
+            <span>k =</span>
+            <input type="range" id="knnK3" min="1" max="25" step="1" value="5">
+            <output id="knnK3Out">5</output>
+          </div>
+          <button class="btn-sm" id="knnNoise3">🎲 换一批数据</button>
+          <span class="muted" style="font-size:12px">背景色 = 模型预测的区域，实心点 = 训练集，空心圈 = 验证集</span>
+        </div>
+        <div class="two-col">
+          <div class="knn-stage">
+            <canvas id="knnCv3" width="760" height="470"></canvas>
+          </div>
+          <div>
+            <div class="numbox">
+              <div class="nb"><span>训练误差</span><b id="knnTrErr">—</b></div>
+              <div class="nb"><span>验证误差</span><b id="knnVaErr">—</b></div>
+              <div class="nb hi"><span>验证误差最低的 k</span><b id="knnBestK">—</b></div>
+            </div>
+            <div class="readout" id="knnK3Note"></div>
+            <div style="margin-top:14px">
+              <div class="bcol" style="width:100%;max-width:none;height:12px;background:rgba(255,255,255,.06);border-radius:99px">
+                <div class="bfill" id="knnK3Bar" style="width:0%;background:linear-gradient(90deg,var(--cyan),var(--violet))"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:5px">
+                <span>欠拟合（k 大，平）</span><span>过拟合（k 小，弯）</span>
+              </div>
+            </div>
+            <div class="callout pink" style="margin-top:14px;font-size:13px">
+              <b>注意：</b>训练误差一般随 k 增大而上升（小 k 更贴合训练集）；k=1 时若没有「特征完全相同但标签冲突」的样本，训练误差为 0，但存在冲突标签时不一定为 0，且训练误差并不保证严格单调。所以<b>不要用训练误差选 k</b>，要看交叉验证 / 验证集的误差。
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>k 小 → 边界锯齿、训练误差低、验证误差高（过拟合）</span><span>k 大 → 边界平滑、欠拟合</span><span>最优 k 由交叉验证给出</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">🔎</div><h3>选 k 的标准做法</h3><p class="small">把训练集切成 5 折，每次留 1 折当验证集，轮流跑一遍所有候选 k，取<b>平均验证误差最小</b>的那个。分类推荐<b>分层 K 折</b>保持类别比例；标准化等预处理必须在每一折训练集内 fit（用 Pipeline 包起来），防止泄漏。sklearn 里的 <span class="mono">cross_val_score</span> + <span class="mono">GridSearchCV</span> 就是干这个的。</p></div>
+      <div class="card v"><div class="ic">📐</div><h3>经验范围与平票约定</h3><p class="small">没有万能值。常见起点是 <span class="mono">k ≈ √n</span>（n 为样本数），或取奇数——但奇数只对<b>二分类多数票</b>保证不分票，多分类仍可能平票；sklearn 多数票平票通常取 <span class="mono">classes_</span> 排序靠前的类标签。k 不能超过训练样本数；样本少时 k 太大就接近全体投票。</p></div>
+      <div class="card a"><div class="ic">🧮</div><h3>距离加权投票</h3><p class="small">比单纯的多数票更常用：<span class="mono">score(c) = Σ_{i∈N_c} 1/dᵢ</span>，越近的邻居票越重（<span class="mono">sklearn</span> 里 <span class="mono">weights='distance'</span> 的做法）。<b>d=0 特例</b>：若存在距离为 0 的邻居，只有这些零距离邻居权重为 1，其余邻居权重全为 0，避免除以 0；若零距离邻居之间有类别平票，仍按标签顺序等约定处理。</p></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>类别不平衡与邻居概率</h3>
+        <p class="small">多数类样本多，k 大时投票会天然偏向多数类：整体 Accuracy 可能很高，但少数类 Recall 很差。缓解办法：<b>类别权重 / 平衡距离加权投票</b>、只在<b>训练折内</b>对少数类过采样、或调分类阈值，并用每类 Recall、PR-AUC 评估。KNN 也可输出邻居概率 <span class="mono">P(c|x)=Σ_{i∈N_c} wᵢ / Σ_i wᵢ</span>（uniform 时就是票数占比，sklearn 的 <span class="mono">predict_proba</span>）；但邻居标签高度相关，它通常不是校准良好的概率，阈值决策前需校准/验证。</p>
+      </div>
+      <div class="card v">
+        <h3>回归、外推与类别 / 混合特征</h3>
+        <p class="small"><b>KNN 回归</b>取邻居标签均值或距离加权均值，结果落在邻居标签范围内（凸组合），因此<b>无法外推到训练标签范围之外</b>，曲线也容易阶梯化。<b>类别特征</b>不能直接把整数编码丢进欧氏距离当连续数值：无序类别用 one-hot + Hamming/匹配距离，有序类别用保留顺序的编码；混合特征可用 Gower 距离或分块设计距离权重，这些设计同样应该在验证集/CV 上评估。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4 SCALE ============ -->
+<section id="scale">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 / SCALING &amp; CURSE</div>
+      <h2>标准化与维数灾难：<span class="g">谁在偷偷决定距离</span></h2>
+      <p class="sub">KNN 里最容易翻车的两个坑：一是某个特征数值特别大，把距离完全垄断；二是维度一多，所有点看起来都一样远。下面一个一个拆开看。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-04 · 调节某维度的量纲系数，看距离被谁主导
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="range-line" style="flex:1;min-width:260px;max-width:340px">
+            <span>维度① 系数 =</span>
+            <input type="range" id="knnW1" min="1" max="100" step="1" value="40">
+            <output id="knnW1Out">40</output>
+          </div>
+          <label class="sw"><input type="checkbox" id="knnStd">做 z-score 标准化</label>
+          <span class="muted" style="font-size:12px">维度① 是「身高 cm」，维度② 是「收入 万元」</span>
+        </div>
+        <div class="two-col">
+          <div class="knn-stage">
+            <canvas id="knnCv4" width="720" height="440"></canvas>
+          </div>
+          <div>
+            <div class="readout" id="knnOut4"></div>
+            <table class="mini-table" style="margin-top:12px">
+              <thead><tr><th>候选样本</th><th>维度① 距离分量</th><th>维度② 距离分量</th><th>总距离</th></tr></thead>
+              <tbody id="knnTbl4"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>量纲系数 = 40 时，维度① 贡献占绝对主导</span><span>标准化后各维度贡献回到同一量级</span><span>同一个查询点，最近的邻居会换人</span></div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:20px">
+      <div class="card">
+        <h3>标准化：先量纲，再谈距离</h3>
+        <p class="small">最常见的是 <b>z-score 标准化</b>：<span class="mono">zᵢ = (xᵢ − μᵢ) / σᵢ</span>，让每个特征均值为 0、标准差为 1。也可以用 min-max 缩放到 [0,1]。</p>
+        <p class="small"><span class="kw">防泄漏</span>：KNN 的标准化只在<b>训练集</b>（交叉验证时是当前<b>训练折</b>）上算 μ、σ，然后<b>同样地</b>套到验证/测试集上（用 <span class="mono">StandardScaler.fit_transform</span> / <span class="mono">.transform</span> 或 Pipeline）。缺失值填补、特征选择、过采样等所有依赖数据统计的预处理也要同样放进每折内部 fit；用全量数据算均值会把测试信息泄漏到训练里。</p>
+        <p class="small"><span class="kw">有序特征说明</span>：z-score 是正仿射变换 <span class="mono">(x−μ)/σ</span>，<b>不会破坏有序特征的顺序，也保持同维距离比例</b>（1 楼 &lt; 2 楼 &lt; 20 楼仍成立）。真正容易出错的是把<b>有序类别当无序类别做 one-hot</b>（丢失顺序信息），或假设类别编码的线性间距一定合理。需要自定义缩放/距离时可在训练折上拟合。</p>
+      </div>
+      <div class="card v">
+        <h3>维数灾难：维度一多，"近"就没意义了</h3>
+        <p class="small">在 D 维单位立方体里随机取点，某个点落在球心附近小半径球内的概率随 D 增大而<b>急剧下降</b>：D=2 时半径 0.5 的圆面积占比 <span class="mono">π/4 ≈ 0.785</span>（约 78.5%），D=10 时只剩约 <span class="mono">0.00249</span>，D=30 时几乎为 0。</p>
+        <p class="small">结果就是：<b>高维空间里，查询点的"最近邻"离它并不近</b>，所有候选距离都差不多，KNN 的投票就退化成噪声。缓解办法：降维（PCA 等）或特征筛选、选择更合适的距离/特征，必要时换模型。余弦距离只看方向、对整体缩放不敏感，能缓解一部分高维/稀疏问题，但它<b>不是维数灾难的普遍解药</b>。另外 t-SNE / UMAP 主要用于<b>可视化探索</b>，不是通用的距离保持预处理，别把它们当默认降维喂给 KNN。</p>
+      </div>
+    </div>
+
+    <div class="callout reveal">
+      <b>一句话记住：</b>KNN 把"远近"看得比别的模型都重，所以<b>尺子（距离）和单位（量纲）必须先校准好</b>，否则再精巧的投票也是错的。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 IMPL ============ -->
+<section id="impl">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 / IMPLEMENTATION</div>
+      <h2>暴力搜索 vs KD 树：<span class="g">谁真的更快</span></h2>
+      <p class="sub">暴力搜索（brute force）最朴素：跟每一个训练样本都算一遍距离。KD 树聪明一点：先把空间切成一棵二叉树，查询时只往"可能在附近"的枝条走。下面会真的数一数两边各比较了多少次。</p>
+    </div>
+
+    <div class="demo reveal">
+      <div class="demo-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        interactive-05 · 随机点集上对比暴力搜索与 KD 树的距离计算次数
+        <span class="tag">可交互 · 教学示意</span>
+      </div>
+      <div class="demo-body">
+        <div class="controls" style="margin-bottom:12px">
+          <div class="range-line" style="flex:1;min-width:240px;max-width:320px">
+            <span>k =</span>
+            <input type="range" id="knnK5" min="1" max="15" step="1" value="7">
+            <output id="knnK5Out">7</output>
+          </div>
+          <button class="btn-sm" id="knnPts5">🎲 换一批点</button>
+          <span class="muted" style="font-size:12px">在图上点击 = 移动查询点</span>
+        </div>
+        <div class="two-col">
+          <div class="knn-stage">
+            <canvas id="knnCv5" width="720" height="450"></canvas>
+            <div class="knn-hint">亮黄 = KD 树实际访问过的点</div>
+          </div>
+          <div>
+            <div class="numbox">
+              <div class="nb"><span>训练样本数 n</span><b id="knnN5">—</b></div>
+              <div class="nb warn"><span>暴力：距离计算次数</span><b id="knnBrute5">—</b></div>
+              <div class="nb hi"><span>KD 树：距离计算次数</span><b id="knnKd5">—</b></div>
+            </div>
+            <div class="readout" id="knnOut5"></div>
+            <p class="small" style="margin-top:12px">KD 树的做法：建树时每层按 x 或 y 坐标把点分成两半（深度交替）；查询时先算当前节点的距离，然后<b>优先走向离查询点更近的那一半</b>，只有当"另一半的最小可能距离"仍然小于当前第 k 近的距离时，才拐过去看看。</p>
+            <p class="small"><span class="kw">复杂度</span>：建树 O(n log n) 一次；查询平均 O(log n)，<b>最坏 O(n)</b>（点分布极不均匀时）。暴力每次查询 O(n·d)，但实现极简单，而且能配合 GPU / 并行跑，在中小数据集上常常反而更快。</p>
+          </div>
+        </div>
+      </div>
+      <div class="demo-foot"><b>观察重点</b><span>暴力永远要比较 n 次</span><span>KD 树只访问"有必要"的枝条</span><span>点越均匀，KD 树优势越明显</span></div>
+    </div>
+
+    <div class="grid3 reveal" style="margin-top:22px">
+      <div class="card"><div class="ic">🧮</div><h3>暴力搜索 Brute Force</h3><p class="small">逐个算距离，取最小的 k 个。<span class="say">最笨也最稳</span>：不会退化、能处理任意距离度量（余弦等）、还能用矩阵乘法批量算。sklearn 的 <span class="mono">algorithm='auto'</span> 会根据维度、稀疏性、距离度量在 <span class="mono">kd_tree / ball_tree / brute</span> 间自动选择，并非默认总用 brute。</p></div>
+      <div class="card v"><div class="ic">🌳</div><h3>KD 树 / Ball Tree</h3><p class="small">KD 树按坐标轴切分，Ball Tree 按球切分。<span class="say">都是"空间划分"思路</span>：把空间分桶，查询只搜可能命中的桶。适合低维（d ≲ 20）且数据量较大的场景。</p></div>
+      <div class="card a"><div class="ic">🎲</div><h3>近似解法 LSH / ANN</h3><p class="small">大数据量时用近似最近邻（如 HNSW、IVF、LSH）。<span class="say">牺牲一点精度换取数量级的速度</span>，推荐系统里"找最像的商品"就靠这招。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 CHEAT ============ -->
+<section id="cheat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 / CHEAT SHEET</div>
+      <h2>一页速查：<span class="g">把 KNN 装进口袋</span></h2>
+      <p class="sub">公式、参数、复杂度、优缺点、适用场景，以及「面试可复述」的十句话。</p>
+    </div>
+
+    <div class="cheat-grid reveal">
+      <div class="cheat-card">
+        <h3>🧾 必记公式与数字</h3>
+        <dl>
+          <dt>分类预测</dt><dd>多数票：每类计数取最大；距离加权 <code>argmax_c Σ_{i∈N_c} 1/dᵢ</code>（d=0 时只保留零距离邻居）</dd>
+          <dt>回归预测</dt><dd>邻居标签的均值（或距离加权均值），无法外推到训练标签范围之外</dd>
+          <dt>邻居概率</dt><dd><code>P(c|x)=Σ_{i∈N_c} wᵢ / Σ_i wᵢ</code>（uniform 或 distance 权重）</dd>
+          <dt>欧氏距离</dt><dd><code>√(Σ(xᵢ−yᵢ)²)</code></dd>
+          <dt>曼哈顿距离</dt><dd><code>Σ|xᵢ−yᵢ|</code>（注意 L1/L2 距离都随偏差线性增长）</dd>
+          <dt>切比雪夫距离</dt><dd><code>max|xᵢ−yᵢ|</code></dd>
+          <dt>加权距离</dt><dd><code>√(Σ wᵢ(xᵢ−yᵢ)²)</code>（与所有 Lp 距离一样受量纲影响）</dd>
+          <dt>训练复杂度</dt><dd><code>O(n·d)</code>（存数据；KD 树建树另算 O(n log n)）</dd>
+          <dt>预测复杂度</dt><dd>暴力 <code>O(n·d)</code>；KD 树低维平均 <code>O(log n)</code>、最坏 <code>O(n)</code></dd>
+          <dt>空间复杂度</dt><dd><code>O(n·d)</code>（全部样本常驻内存）</dd>
+        </dl>
+      </div>
+      <div class="cheat-card">
+        <h3>⚙️ 参数与适用场景</h3>
+        <dl>
+          <dt>n_neighbors</dt><dd>KNN 的 k，选错直接掉点</dd>
+          <dt>weights</dt><dd><code>'uniform'</code> 多数票 / <code>'distance'</code> 距离加权</dd>
+          <dt>p</dt><dd>距离度量：<code>1</code> 曼哈顿、<code>2</code> 欧氏</dd>
+          <dt>metric</dt><dd>任意 sklearn 支持的距离（余弦、闵可夫斯基…）</dd>
+          <dt>algorithm</dt><dd><code>'auto'</code> 按维度/稀疏性/metric 自动选 <code>kd_tree</code>/<code>ball_tree</code>/<code>brute</code>；也可手动指定</dd>
+          <dt>适合</dt><dd>样本少、维度低、边界不规则、需强 baseline</dd>
+          <dt>不适合</dt><dd>样本极大、维度很高、特征量纲差异大</dd>
+          <dt>必做预处理</dt><dd>标准化 / 归一化 + 缺失值处理（只在训练折 fit；分层 CV 防泄漏）</dd>
+          <dt>类别不平衡</dt><dd>类别权重 / 平衡距离加权 / 训练折内过采样 / 调阈值；看少数类 Recall、PR-AUC</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:18px">
+      <div class="card">
+        <h3>✅ 优点</h3>
+        <p class="small">· <b>简单</b>：几行代码就能跑通，是最好的入门 baseline。<br>
+        · <b>惰性学习</b>：训练阶段不优化损失，新数据加入即可参与投票（KD 树等索引需重建），适合频繁变化的小数据。<br>
+        · <b>非参数</b>：不假设全局线性/高斯，能拟合复杂边界（包括非凸、环绕状）；但依赖局部平滑与距离度量。<br>
+        · <b>天然多分类/回归</b>：改投票方式即可切换任务。</p>
+      </div>
+      <div class="card v">
+        <h3>❌ 局限</h3>
+        <p class="small">· <b>预测慢</b>：每次预测 O(n·d)，数据一多就顶不住。<br>
+        · <b>吃内存</b>：必须存下全部训练样本，不像线性模型只要几个权重。<br>
+        · <b>受量纲影响</b>：欧氏/所有 Lp/加权距离都受尺度影响，量纲差异大时会被大尺度特征主导。<br>
+        · <b>高维失效</b>：维数灾难让"最近邻"失去意义；余弦可缓解部分问题但非普适，t-SNE/UMAP 只用于可视化。<br>
+        · <b>对噪声/不平衡敏感</b>：k 小时一个错标样本能改变预测；k 大时多数类会压过少数类，需类别权重/调阈值。<br>
+        · <b>回归不能外推</b>：预测是邻居标签的加权平均，永远落在训练标签范围内。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal" style="margin-top:18px">
+      <table>
+        <thead><tr><th>模型</th><th>训练成本</th><th>预测成本</th><th>对量纲敏感</th><th>能处理高维</th><th>典型场景</th></tr></thead>
+        <tbody>
+          <tr><td><b>KNN</b></td><td>≈0</td><td>高（O(n·d)）</td><td class="good">非常敏感</td><td class="good">差</td><td>小数据 baseline、非线性边界</td></tr>
+          <tr><td>逻辑回归</td><td>低</td><td>极低</td><td>无正则时预测对特征缩放近似不变，但梯度优化/正则敏感，建议标准化</td><td class="good">还行</td><td>分类基线、可解释</td></tr>
+          <tr><td>决策树 / 随机森林</td><td>中</td><td>低</td><td class="good">不敏感</td><td class="good">较好</td><td>表格数据主力</td></tr>
+          <tr><td>支持向量机</td><td>中～高</td><td>低</td><td>需缩放</td><td class="good">一般</td><td>中小样本、边界清晰</td></tr>
+          <tr><td>神经网络</td><td>高</td><td>低</td><td>需归一化</td><td class="good">很好</td><td>大数据、非结构化、深度特征</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card reveal" style="margin-top:18px">
+      <h3>🎤 用十句话讲清楚 KNN</h3>
+      <ol class="summary">
+        <li><b>一句话：</b>看谁离你近，就听谁的——找出 k 个最近邻，按多数票或取平均来预测。</li>
+        <li><b>惰性学习：</b>训练阶段不学任何参数，只是把训练样本存进内存；学习发生在预测那一刻。</li>
+        <li><b>特征：</b>每个样本是一个向量，尺子选错（特征没选好）后面全白搭。</li>
+        <li><b>距离：</b>欧氏看直线、曼哈顿看折线、切比雪夫看最大差；距离定义决定谁是邻居；所有 Lp/加权距离都受量纲影响。</li>
+        <li><b>先标准化：</b>量纲差异大时，不标准化会让大尺度特征垄断距离；μ/σ 只在训练折 fit（可用 Pipeline 防泄漏）。</li>
+        <li><b>k 是最核心超参数：</b>小 k 弯折易过拟合（k=1 在无冲突标签时训练误差为 0），大 k 过平滑欠拟合；距离度量/加权/特征权重也要验证。</li>
+        <li><b>选 k 靠交叉验证：</b>看验证误差而不是训练误差；分类用分层 CV；实践常用距离加权投票（d=0 时只取零距离邻居）。</li>
+        <li><b>概率与不平衡：</b>邻居投票占比可当概率但不是天然校准；多数类会占优，需类别权重、训练折内过采样或调阈值。</li>
+        <li><b>维数灾难：</b>维度一高，所有距离趋同，"最近邻"名不副实；可降维/特征筛选，余弦不是万能，t-SNE/UMAP 仅用于可视化。</li>
+        <li><b>复杂度：</b>训练阶段存数据（近乎免费但吃内存，KD 建树另算），暴力预测 O(n·d)，KD 树低维平均 O(log n)、最坏 O(n)。</li>
+        <li><b>回归与混合特征：</b>KNN 回归只能是邻居标签的加权平均、无法外推；类别特征用 one-hot/Hamming 或 Gower 等合适距离。</li>
+        <li><b>什么时候用：</b>数据少、维度低、边界复杂、需要低训练成本 baseline 的问题；数据大或维度高就换模型。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 QUIZ ============ -->
+<section id="quiz">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 / CHECK YOURSELF</div>
+      <h2>自测：<span class="g">你是真的懂了吗？</span></h2>
+      <p class="sub">6 道题，覆盖本页全部要点。点选项立刻看解析；答错也没关系，回到对应章节再读一遍。</p>
+    </div>
+    <div class="quiz reveal" id="quizRoot"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap frow">
+    <div>
+      <div style="font-size:14px;color:#c7d3e8;font-weight:600;margin-bottom:6px">KNN · 大白话图解</div>
+      <div>为「懂技术、但没系统学过机器学习」的读者制作。图中点集、误差与计算次数均为教学构造的教学示意，不是任何真实数据集的精确结果。</div>
+      <div class="srcs">
+        <span>📘 <a href="https://en.wikipedia.org/wiki/K-nearest_neighbors_algorithm" target="_blank" rel="noopener">Wikipedia · k-nearest neighbors algorithm</a></span>
+        <span>📄 Belkin, Nayar &amp; Kriznik <a href="https://www.cs.cmu.edu/~k NearestNeighbors" target="_blank" rel="noopener">SPRING 1996</a> · Cover &amp; Hart <a href="https://doi.org/10.1109/TIT.1967.1053964" target="_blank" rel="noopener">IEEE Trans. IT, 1967（KNN 原始论文）</a></span>
+        <span>🔧 <a href="https://scikit-learn.org/stable/modules/neighbors.html" target="_blank" rel="noopener">scikit-learn · Nearest Neighbors（暴力 / KD 树 / Ball 树）</a></span>
+      </div>
+    </div>
+    <div style="text-align:right;min-width:180px">
+      <div style="margin-bottom:8px">进一步阅读推荐</div>
+      <div><a href="https://scikit-learn.org/stable/modules/cross_validation.html" target="_blank" rel="noopener">scikit-learn · 交叉验证（选 k 用）</a></div>
+      <div><a href="https://scikit-learn.org/stable/modules/preprocessing.html" target="_blank" rel="noopener">scikit-learn · 预处理与标准化</a></div>
+      <div><a href="https://developers.google.com/machine-learning/crash-course/classification/knn" target="_blank" rel="noopener">Google ML Crash Course · KNN</a></div>
+      <div style="margin-top:12px;color:#b9c8e2">Built as a single HTML file · 2026</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+/* Scroll progress, nav highlight, reveal-on-scroll */
+(function chrome() {
+  const bar = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? (top / max) * 100 : 0) + "%";
+      let cur = sections[0] ? sections[0].id : "";
+      for (const s of sections) if (s.getBoundingClientRect().top <= 150) cur = s.id;
+      links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur));
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else reveals.forEach(el => el.classList.add("in"));
+})();
+
+/* =========================================================
+   Shared helpers
+   ========================================================= */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function lcg(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function gauss(rnd) { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+function makeCanvas(id, w, h) {
+  const cv = document.getElementById(id);
+  if (!cv) return null;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { cv, ctx, w, h };
+}
+/* data space = [0,1] x [0,1] -> canvas */
+function mapper(w, h, pad) {
+  const px = v => pad + v * (w - 2 * pad);
+  const py = v => h - pad - v * (h - 2 * pad);
+  return { px, py, invx: x => (x - pad) / (w - 2 * pad), invy: y => (h - pad - y) / (h - 2 * pad) };
+}
+function drawGrid(ctx, w, h, pad) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(126,160,255,.10)"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 10; i++) {
+    const x = pad + i * (w - 2 * pad) / 10, y = pad + i * (h - 2 * pad) / 10;
+    ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, h - pad); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(126,160,255,.28)";
+  ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+  ctx.restore();
+}
+const COL = ["#45d7ff", "#ff6fae"];
+const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function knnPredict(train, q, k, metric) {
+  const ds = train.map((p, i) => {
+    let d;
+    if (metric === "manhattan") d = Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
+    else if (metric === "chebyshev") d = Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]));
+    else d = dist2(p, q);
+    return { d, lab: p[2], idx: i };
+  });
+  ds.sort((x, y) => x.d - y.d);
+  const top = ds.slice(0, Math.min(k, ds.length));
+  return { top, all: ds };
+}
+
+/* =========================================================
+   1. Neighbour voting
+   ========================================================= */
+(function intuitionDemo() {
+  const st = makeCanvas("knnCv1", 720, 460);
+  if (!st) return;
+  const out = $("#knnOut1"), votes = $("#knnVotes1"), kIn = $("#knnK1"), kOut = $("#knnK1Out");
+  if (!out || !votes || !kIn) return;
+  const M = mapper(st.w, st.h, 26);
+  const rnd = lcg(7);
+  const train = [];
+  for (let i = 0; i < 26; i++) train.push([0.30 + gauss(rnd) * 0.13, 0.32 + gauss(rnd) * 0.13, 0]);
+  for (let i = 0; i < 26; i++) train.push([0.70 + gauss(rnd) * 0.13, 0.68 + gauss(rnd) * 0.13, 1]);
+  let q = [0.5, 0.5];
+
+  function render() {
+    const { ctx, w, h } = st;
+    ctx.clearRect(0, 0, w, h);
+    drawGrid(ctx, w, h, M.px(0));
+    const k = +kIn.value;
+    const res = knnPredict(train, q, k, "euclid");
+    const top = res.top;
+    const r = top.length ? top[top.length - 1].d : 0;
+
+    // neighbourhood circle
+    ctx.save();
+    ctx.fillStyle = "rgba(255,190,92,.07)";
+    ctx.strokeStyle = "rgba(255,190,92,.55)";
+    ctx.setLineDash([5, 5]); ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(M.px(q[0]), M.py(q[1]), r * (w - 2 * M.px(0)) / 1, 0, Math.PI * 2);
+    ctx.stroke(); ctx.restore();
+
+    // training points
+    train.forEach(p => {
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = COL[p[2]]; ctx.globalAlpha = 0.85; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = "rgba(6,8,15,.8)"; ctx.lineWidth = 1; ctx.stroke();
+    });
+    // neighbours
+    const ids = new Set(top.map(t => t.idx));
+    ids.forEach(i => {
+      const p = train[i];
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 8, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,190,92,.95)"; ctx.lineWidth = 2; ctx.stroke();
+    });
+    // query point
+    ctx.beginPath(); ctx.arc(M.px(q[0]), M.py(q[1]), 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffbe5c"; ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.font = "600 12px Inter, sans-serif"; ctx.fillStyle = "#ffbe5c";
+    ctx.fillText("Q", M.px(q[0]) + 12, M.py(q[1]) - 8);
+
+    // votes
+    const cnt = [0, 0];
+    top.forEach(t => cnt[t.lab]++);
+    const winner = cnt[0] === cnt[1] ? top[0].lab : (cnt[0] > cnt[1] ? 0 : 1);
+    const names = ["类别 A（蓝）", "类别 B（粉）"];
+    out.innerHTML = `<div class="big">预测结果：${names[winner]}</div>
+      <div style="margin-top:6px">k = <b>${k}</b> 个近邻里：类别 A <b>${cnt[0]}</b> 个，类别 B <b>${cnt[1]}</b> 个${cnt[0] === cnt[1] ? "（平票，取最近的邻居）" : ""}。<br>
+      第 k 近的距离 = <b>${r.toFixed(3)}</b>（欧氏距离，教学示意）。</div>`;
+    const mx = Math.max(cnt[0], cnt[1], 1);
+    votes.innerHTML = [0, 1].map(i => `
+      <div class="vote-row"><span>${names[i]}</span>
+        <span class="vb"><i style="width:${cnt[i] / mx * 100}%;background:${COL[i]}"></i></span>
+        <span style="text-align:right;font-family:var(--mono);color:${COL[i]}">${cnt[i]} 票</span></div>`).join("")
+      + `<div class="muted" style="font-size:11.5px;margin-top:4px">最近 3 个邻居的距离：${top.slice(0, 3).map(t => t.d.toFixed(3)).join(" · ")}</div>`;
+  }
+
+  // patch: attach index to training points so we can highlight them
+  train.forEach((p, i) => { p.idx = i; });
+
+  kIn.addEventListener("input", () => { kOut.textContent = kIn.value; render(); });
+  $("#knnRand1").addEventListener("click", () => { q = [0.06 + rnd() * 0.88, 0.06 + rnd() * 0.88]; render(); });
+  st.cv.addEventListener("click", e => {
+    const rect = st.cv.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width * st.w;
+    const y = (e.clientY - rect.top) / rect.height * st.h;
+    q = [Math.min(1, Math.max(0, M.invx(x))), Math.min(1, Math.max(0, M.invy(y)))];
+    render();
+  });
+  render();
+})();
+
+/* =========================================================
+   2. Distance metrics
+   ========================================================= */
+(function distDemo() {
+  const svg = document.getElementById("knnDistSvg");
+  const out = $("#knnDistOut"), tbl = $("#knnDistTable"), chips = $("#knnMetricChips");
+  if (!svg || !out || !tbl || !chips) return;
+  const Q = [0.50, 0.50];
+  const cands = [
+    { id: "P1", p: [0.56, 0.50] },
+    { id: "P2", p: [0.54, 0.54] },
+    { id: "P3", p: [0.36, 0.60] },
+    { id: "P4", p: [0.30, 0.34] },
+    { id: "P5", p: [0.72, 0.68] },
+    { id: "P6", p: [0.50, 0.30] }
+  ];
+  let metric = "euclid";
+  const META = {
+    euclid:    { name: "欧氏距离 L2", fn: "d = √((x₁−y₁)² + (x₂−y₂)²)", desc: "两点之间直线最短，最常用；对量纲差异敏感。" },
+    manhattan: { name: "曼哈顿距离 L1", fn: "d = |x₁−y₁| + |x₂−y₂|", desc: "只能横平竖直走，等价于城市街区距离；对异常值比欧氏稳健。" },
+    chebyshev: { name: "切比雪夫距离 L∞", fn: "d = max(|x₁−y₁|, |x₂−y₂|)", desc: "只看最差的那一维；相当于国王走一步棋能到多远。" }
+  };
+  const PX = x => 40 + x * 560, PY = y => 360 - y * 300;
+
+  function dOf(a, b) {
+    const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]);
+    if (metric === "manhattan") return dx + dy;
+    if (metric === "chebyshev") return Math.max(dx, dy);
+    return Math.hypot(dx, dy);
+  }
+
+  function render() {
+    const meta = META[metric];
+    const rows = cands.map(c => ({ ...c, d: dOf(Q, c.p) })).sort((a, b) => a.d - b.d);
+    const best = rows[0];
+    let s = "";
+    s += `<rect x="40" y="60" width="560" height="300" fill="rgba(255,255,255,.015)" stroke="rgba(126,160,255,.25)"/>`;
+    for (let i = 0; i <= 10; i++) {
+      const gx = 40 + i * 56, gy = 360 - i * 30;
+      s += `<line x1="${gx}" y1="60" x2="${gx}" y2="360" stroke="rgba(126,160,255,.08)"/>`;
+      s += `<line x1="40" y1="${gy}" x2="600" y2="${gy}" stroke="rgba(126,160,255,.08)"/>`;
+    }
+    // metric path from Q to the nearest candidate
+    const qx = PX(Q[0]), qy = PY(Q[1]), bx = PX(best.p[0]), by = PY(best.p[1]);
+    if (metric === "euclid") {
+      s += `<line x1="${qx}" y1="${qy}" x2="${bx}" y2="${by}" stroke="rgba(255,190,92,.95)" stroke-width="2.4"/>`;
+    } else if (metric === "manhattan") {
+      s += `<path d="M${qx} ${qy} L${bx} ${qy} L${bx} ${by}" fill="none" stroke="rgba(255,190,92,.95)" stroke-width="2.4"/>`;
+    } else {
+      s += `<path d="M${qx} ${qy} L${bx} ${qy} L${bx} ${by}" fill="none" stroke="rgba(255,190,92,.9)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      s += `<path d="M${qx} ${qy} L${qx} ${by}" fill="none" stroke="rgba(255,190,92,.9)" stroke-width="2" stroke-dasharray="6 4"/>`;
+    }
+    s += `<circle cx="${qx}" cy="${qy}" r="9" fill="#ffbe5c" stroke="#fff" stroke-width="1.4"/>`;
+    s += `<text x="${qx}" y="${qy - 14}" fill="#ffbe5c" font-size="12" text-anchor="middle" font-family="monospace">Q</text>`;
+    rows.forEach(r => {
+      const cx = PX(r.p[0]), cy = PY(r.p[1]);
+      const near = r.id === best.id;
+      s += `<circle cx="${cx}" cy="${cy}" r="${near ? 9 : 6}" fill="${near ? "#ffbe5c" : "#45d7ff"}" stroke="rgba(6,8,15,.85)" stroke-width="1.2"/>`;
+      s += `<text x="${cx + 12}" y="${cy + 4}" fill="${near ? "#ffbe5c" : "#cdd9ee"}" font-size="11.5" font-family="monospace">${r.id}</text>`;
+    });
+    s += `<text x="320" y="36" fill="#9db0d0" font-size="12.5" text-anchor="middle">${esc(meta.fn)}</text>`;
+    svg.innerHTML = s;
+
+    out.innerHTML = `<div class="big">${esc(meta.name)}</div>
+      <div style="margin-top:4px">${esc(meta.desc)}</div>
+      <div style="margin-top:8px">当前最近的候选点是 <b>${best.id}</b>，距离 <b>${best.d.toFixed(4)}</b>（教学示意）。</div>`;
+    tbl.innerHTML = rows.map((r, i) => `<tr class="${i === 0 ? "hl" : ""}">
+      <td>${r.id} (${r.p[0].toFixed(2)}, ${r.p[1].toFixed(2)})</td>
+      <td><b>${r.d.toFixed(4)}</b></td>
+      <td>第 ${i + 1}</td></tr>`).join("");
+  }
+
+  chips.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    metric = b.dataset.m;
+    chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === b));
+    render();
+  });
+  render();
+})();
+
+/* =========================================================
+   3. Choosing k: decision boundary + errors
+   ========================================================= */
+(function kDemo() {
+  const st = makeCanvas("knnCv3", 760, 470);
+  if (!st) return;
+  const kIn = $("#knnK3"), kOut = $("#knnK3Out"), note = $("#knnK3Note");
+  const trErr = $("#knnTrErr"), vaErr = $("#knnVaErr"), bestK = $("#knnBestK"), bar = $("#knnK3Bar");
+  if (!kIn || !note || !trErr || !vaErr || !bestK || !bar) return;
+  const M = mapper(st.w, st.h, 26);
+  let seed = 42, train = [], val = [], errors = {};
+
+  function gen() {
+    const rnd = lcg(seed);
+    train = []; val = [];
+    for (let i = 0; i < 110; i++) {
+      const c = rnd() < 0.5 ? 0 : 1;
+      const cx = c ? 0.70 : 0.30, cy = c ? 0.68 : 0.32;
+      const x = Math.min(0.98, Math.max(0.02, cx + gauss(rnd) * 0.19));
+      const y = Math.min(0.98, Math.max(0.02, cy + gauss(rnd) * 0.19));
+      train.push([x, y, rnd() < 0.06 ? 1 - c : c]);   // ~6% label noise
+    }
+    for (let i = 0; i < 90; i++) {
+      const c = rnd() < 0.5 ? 0 : 1;
+      const cx = c ? 0.70 : 0.30, cy = c ? 0.68 : 0.32;
+      const x = Math.min(0.98, Math.max(0.02, cx + gauss(rnd) * 0.19));
+      const y = Math.min(0.98, Math.max(0.02, cy + gauss(rnd) * 0.19));
+      val.push([x, y, c]);
+    }
+  }
+  function predict(train, q, k) {
+    const ds = train.map(p => ({ d: dist2(p, q), lab: p[2] })).sort((a, b) => a.d - b.d).slice(0, k);
+    const c = [0, 0]; ds.forEach(t => c[t.lab]++);
+    return c[0] === c[1] ? ds[0].lab : (c[0] > c[1] ? 0 : 1);
+  }
+  function errOn(set, k) {
+    let e = 0;
+    for (const p of set) if (predict(train, p, k) !== p[2]) e++;
+    return e / set.length;
+  }
+  function computeErrors() {
+    errors = {};
+    for (let k = 1; k <= 25; k++) errors[k] = { tr: errOn(train, k), va: errOn(val, k) };
+    let bk = 1, bv = 2;
+    for (let k = 1; k <= 25; k++) if (errors[k].va < bv) { bv = errors[k].va; bk = k; }
+    bestK.textContent = "k = " + bk;
+  }
+  function render() {
+    const k = +kIn.value;
+    const { ctx, w, h } = st;
+    // --- decision boundary via image data ---
+    const step = 8;
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const x0 = M.px(0), y0 = M.py(1);
+    const wx = (w - 2 * x0), wy = (h - 2 * y0);
+    for (let py = 0; py < h; py++) {
+      for (let pxi = 0; pxi < w; pxi++) {
+        const idx = (py * w + pxi) * 4;
+        const inBox = pxi >= x0 && pxi <= w - x0 && py >= y0 && py <= h - y0;
+        if (!inBox) { d[idx + 3] = 0; continue; }
+        const dx = (pxi - x0) / wx, dy = (py - y0) / wy;
+        const q = [dx, 1 - dy];
+        const c = predict(train, q, k);
+        const rgb = c === 0 ? [69, 215, 255] : [255, 111, 174];
+        const edge = (pxi % step === 0 || py % step === 0) ? 0.14 : 0.10;
+        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = Math.round(255 * edge);
+      }
+    }
+    ctx.clearRect(0, 0, w, h);
+    ctx.putImageData(img, 0, 0);
+    drawGrid(ctx, w, h, M.px(0));
+    // points
+    train.forEach(p => {
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = COL[p[2]]; ctx.fill();
+    });
+    val.forEach(p => {
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 3.6, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(230,238,255,.75)"; ctx.lineWidth = 1.2; ctx.stroke();
+    });
+    // readings
+    const e = errors[k] || { tr: 0, va: 0 };
+    trErr.textContent = (e.tr * 100).toFixed(1) + "%";
+    vaErr.textContent = (e.va * 100).toFixed(1) + "%";
+    bar.style.width = Math.max(0, Math.min(100, (1 - (k - 1) / 24) * 100)) + "%";
+    let tip;
+    if (k <= 3) tip = "<b>偏差小、方差大</b>：边界绕着每个训练点打转，训练误差接近 0 但验证误差偏高，典型过拟合。";
+    else if (k <= 9) tip = "<b>平衡区</b>：边界既不太锯齿也没被磨平，通常验证误差在这个区间附近最低。";
+    else tip = "<b>偏差大、方差小</b>：边界几乎被磨成一条直线，模型开始「什么都不记」，是欠拟合。";
+    note.innerHTML = `${tip}<br><span class="muted">当前 k = <b>${k}</b>，训练误差 <b>${(e.tr * 100).toFixed(1)}%</b>，验证误差 <b>${(e.va * 100).toFixed(1)}%</b>（教学示意）。</span>`;
+  }
+  function refresh() { computeErrors(); render(); }
+  kIn.addEventListener("input", () => { kOut.textContent = kIn.value; render(); });
+  $("#knnNoise3").addEventListener("click", () => { seed = (seed * 7919 + 13) % 999983; gen(); refresh(); });
+  gen(); refresh();
+})();
+
+/* =========================================================
+   4. Scaling & curse of dimensionality
+   ========================================================= */
+(function scaleDemo() {
+  const st = makeCanvas("knnCv4", 720, 440);
+  if (!st) return;
+  const wIn = $("#knnW1"), wOut = $("#knnW1Out"), std = $("#knnStd"), out = $("#knnOut4"), tbl = $("#knnTbl4");
+  if (!wIn || !std || !out || !tbl) return;
+  const M = mapper(st.w, st.h, 30);
+  // dimension 1 in "cm-like" scale (0..100), dimension 2 in "wan-like" scale (0..10)
+  const raw = [
+    { p: [50, 8.0], lab: 0, name: "样本①" },
+    { p: [52, 7.6], lab: 0, name: "样本②" },
+    { p: [48, 8.3], lab: 0, name: "样本③" },
+    { p: [55, 7.2], lab: 1, name: "样本④" },
+    { p: [45, 7.8], lab: 1, name: "样本⑤" },
+    { p: [70, 5.0], lab: 1, name: "样本⑥" },
+    { p: [30, 9.5], lab: 0, name: "样本⑦" }
+  ];
+  const Q = { d1: 51, d2: 7.9 };
+  function stats(vals) { const m = vals.reduce((a, b) => a + b, 0) / vals.length; const sd = Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / vals.length) || 1; return { m, sd }; }
+  const s1 = stats(raw.map(r => r.p[0])), s2 = stats(raw.map(r => r.p[1]));
+  function coord(r, useStd) {
+    if (!useStd) return [r.p[0], r.p[1]];
+    return [(r.p[0] - s1.m) / s1.sd, (r.p[1] - s2.m) / s2.sd];
+  }
+  function render() {
+    const useStd = std.checked;
+    const w1 = +wIn.value;
+    const { ctx, w, h } = st;
+    ctx.clearRect(0, 0, w, h);
+    drawGrid(ctx, w, h, M.px(0));
+    // axis labels
+    ctx.font = "11px monospace"; ctx.fillStyle = "#9db0d0";
+    ctx.fillText("维度①：身高类（cm 级）", M.px(0) + 4, 16);
+    ctx.fillText("维度②：收入类（万元级）", M.px(0) + 4, 32);
+
+    const rows = raw.map(r => {
+      const a = coord(r, useStd), q = useStd ? [(Q.d1 - s1.m) / s1.sd, (Q.d2 - s2.m) / s2.sd] : [Q.d1, Q.d2];
+      const dx = a[0] - q[0], dy = a[1] - q[1];
+      const sq1 = (dx * w1) ** 2, sq2 = dy ** 2;
+      return { r, sq1, sq2, c1: Math.sqrt(sq1), c2: Math.sqrt(sq2), d: Math.sqrt(sq1 + sq2), tot: sq1 + sq2 };
+    }).sort((x, y) => x.d - y.d);
+    const best = rows[0];
+    const qn = useStd ? { d1: (Q.d1 - s1.m) / s1.sd, d2: (Q.d2 - s2.m) / s2.sd } : { d1: Q.d1, d2: Q.d2 };
+
+    // draw points in a squashed view (dim1 on x, dim2 on y, normalized to box)
+    const d1min = useStd ? -2.5 : 25, d1max = useStd ? 2.5 : 75;
+    const d2min = useStd ? -2.5 : 4.5, d2max = useStd ? 2.5 : 10.5;
+    const X = v => M.px((v - d1min) / (d1max - d1min));
+    const Y = v => M.py((v - d2min) / (d2max - d2min));
+    raw.forEach(r => {
+      const a = coord(r, useStd);
+      const x = X(a[0]), y = Y(a[1]);
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = COL[r.lab]; ctx.globalAlpha = .85; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(6,8,15,.8)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.font = "10px monospace"; ctx.fillStyle = "#cdd9ee";
+      ctx.fillText(r.name, x + 9, y + 3);
+    });
+    // lines from query to each sample
+    rows.forEach(o => {
+      const a = coord(o.r, useStd);
+      ctx.beginPath(); ctx.moveTo(X(qn.d1), Y(qn.d2)); ctx.lineTo(X(a[0]), Y(a[1]));
+      ctx.strokeStyle = o.r === best.r ? "rgba(255,190,92,.9)" : "rgba(126,160,255,.22)";
+      ctx.lineWidth = o.r === best.r ? 2 : 1; ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(X(qn.d1), Y(qn.d2), 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffbe5c"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = "600 12px Inter,sans-serif"; ctx.fillStyle = "#ffbe5c";
+    ctx.fillText("Q", X(qn.d1) + 12, Y(qn.d2) - 8);
+
+    const c1p = best.tot > 0 ? best.sq1 / best.tot * 100 : 0;
+    const c2p = 100 - c1p;
+    out.innerHTML = `<div class="big">最近邻：${best.r.name}（${best.r.lab === 0 ? "类别 A" : "类别 B"}）</div>
+      <div style="margin-top:6px">查询点 Q = (${Q.d1}, ${Q.d2})（教学示意）。${useStd ? "已做 z-score 标准化（此时滑块相当于给维度① 加权）" : "未标准化（此时滑块就是维度① 的量纲系数）"}，维度① 系数 = <b>${w1}</b>。</div>
+      <div style="margin-top:8px">距离分解（平方贡献占比 = 分量²/总平方）：维度① <b>${c1p.toFixed(1)}%</b>，维度② <b>${c2p.toFixed(1)}%</b>；右表列出各维距离分量与总距离。
+      ${c1p > 80 ? "<br><span style='color:var(--pink)'>维度① 几乎垄断了距离——这就是不标准化的典型后果。</span>" : ""}
+      ${c1p > 20 && c1p < 80 ? "<br><span style='color:var(--green)'>两个维度贡献比较均衡，说明量纲问题被处理好了。</span>" : ""}</div>`;
+    tbl.innerHTML = rows.map(o => `<tr class="${o.r === best.r ? "hl" : ""}">
+      <td>${o.r.name}</td><td><b>${o.c1.toFixed(2)}</b></td><td><b>${o.c2.toFixed(2)}</b></td><td><b>${o.d.toFixed(2)}</b></td></tr>`).join("");
+  }
+  wIn.addEventListener("input", () => { wOut.textContent = wIn.value; render(); });
+  std.addEventListener("change", render);
+  render();
+})();
+
+/* =========================================================
+   5. Brute force vs KD-tree
+   ========================================================= */
+(function implDemo() {
+  const st = makeCanvas("knnCv5", 720, 450);
+  if (!st) return;
+  const nOut = $("#knnN5"), bruteOut = $("#knnBrute5"), kdOut = $("#knnKd5"), out = $("#knnOut5");
+  const kIn = $("#knnK5"), kOut = $("#knnK5Out");
+  if (!nOut || !bruteOut || !kdOut || !out || !kIn) return;
+  const M = mapper(st.w, st.h, 24);
+  let pts = [], q = [0.5, 0.5], visited = new Set();
+
+  function buildKD(list, depth) {
+    if (!list.length) return null;
+    const axis = depth % 2;
+    const arr = list.slice().sort((a, b) => a[axis] - b[axis]);
+    const mid = arr.length >> 1;
+    return { p: arr[mid], i: arr[mid].idx, axis, left: buildKD(arr.slice(0, mid), depth + 1), right: buildKD(arr.slice(mid + 1), depth + 1) };
+  }
+  function kdSearch(node, target, k, state) {
+    if (!node) return;
+    const dx = node.p[0] - target[0], dy = node.p[1] - target[1];
+    const d = Math.hypot(dx, dy);
+    state.evals++; state.visited.add(node.i);
+    state.best.push({ d, i: node.i });
+    state.best.sort((a, b) => a.d - b.d);
+    if (state.best.length > k) state.best.pop();
+    const diff = target[node.axis] - node.p[node.axis];
+    const near = diff < 0 ? node.left : node.right;
+    const far = diff < 0 ? node.right : node.left;
+    kdSearch(near, target, k, state);
+    if (state.best.length < k || Math.abs(diff) < state.best[state.best.length - 1].d) kdSearch(far, target, k, state);
+  }
+
+  function gen() {
+    const rnd = lcg(2024);
+    pts = [];
+    for (let i = 0; i < 220; i++) pts.push([0.02 + rnd() * 0.96, 0.02 + rnd() * 0.96]);
+    pts.forEach((p, i) => { p.idx = i; });
+  }
+  function render() {
+    const k = +kIn.value;
+    const { ctx, w, h } = st;
+    ctx.clearRect(0, 0, w, h);
+    drawGrid(ctx, w, h, M.px(0));
+    // brute force
+    const ds = pts.map((p, i) => ({ d: dist2(p, q), i })).sort((a, b) => a.d - b.d);
+    const top = ds.slice(0, k);
+    const r = top.length ? top[top.length - 1].d : 0;
+    // KD tree
+    const tree = buildKD(pts, 0);
+    const state = { evals: 0, best: [], visited: new Set() };
+    kdSearch(tree, q, k, state);
+    visited = state.visited;
+
+    // ball
+    ctx.save();
+    ctx.beginPath(); ctx.arc(M.px(q[0]), M.py(q[1]), r * (w - 2 * M.px(0)), 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,190,92,.08)"; ctx.fill();
+    ctx.strokeStyle = "rgba(255,190,92,.6)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.restore();
+    // visited points
+    pts.forEach((p, i) => {
+      if (!visited.has(i)) return;
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,190,92,.75)"; ctx.fill();
+    });
+    // all points
+    pts.forEach(p => {
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(126,160,255,.42)"; ctx.fill();
+    });
+    // nearest neighbours
+    top.forEach(t => {
+      const p = pts[t.i];
+      ctx.beginPath(); ctx.arc(M.px(p[0]), M.py(p[1]), 6.5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#45d7ff"; ctx.lineWidth = 1.8; ctx.stroke();
+    });
+    // query
+    ctx.beginPath(); ctx.arc(M.px(q[0]), M.py(q[1]), 8, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffbe5c"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+
+    nOut.textContent = pts.length;
+    bruteOut.textContent = pts.length;
+    kdOut.textContent = state.evals;
+    const ratio = state.evals / pts.length;
+    out.innerHTML = `<div class="big">KD 树只算了 ${state.evals} 次距离，是暴力（${pts.length} 次）的 ${(ratio * 100).toFixed(0)}%</div>
+      <div style="margin-top:6px">速度比约 <b>${(pts.length / Math.max(1, state.evals)).toFixed(1)}×</b>（教学示意；实际取决于点分布、k 和维度）。</div>
+      <div style="margin-top:6px">图中 <span style="color:var(--amber)">亮黄色小点</span> = KD 树实际访问过的样本，共 ${visited.size} 个；<span style="color:var(--cyan)">蓝圈</span> = 最终的 k 个最近邻；虚线圆 = k 近邻的半径。</div>`;
+  }
+  kIn.addEventListener("input", () => { kOut.textContent = kIn.value; render(); });
+  $("#knnPts5").addEventListener("click", () => { gen(); q = [0.1 + Math.random() * 0.8, 0.1 + Math.random() * 0.8]; render(); });
+  st.cv.addEventListener("click", e => {
+    const rect = st.cv.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width * st.w;
+    const y = (e.clientY - rect.top) / rect.height * st.h;
+    q = [Math.min(1, Math.max(0, M.invx(x))), Math.min(1, Math.max(0, M.invy(y)))];
+    render();
+  });
+  gen(); render();
+})();
+
+/* =========================================================
+   6. Quiz
+   ========================================================= */
+(function quiz() {
+  const root = $("#quizRoot"); if (!root) return;
+  const QS = [
+    { q: "KNN 在「训练阶段」做了什么？", opts: ["迭代优化损失函数直到收敛", "把训练样本和标签存进内存，不做任何拟合", "把数据压缩成主成分", "训练一棵决策树"], a: 1,
+      exp: "KNN 属于惰性学习（lazy learning）：训练阶段几乎不耗时，只是把样本存起来；真正的「学习」推迟到预测时现场算距离和投票。" },
+    { q: "当 k = 1 且用于分类时，训练集上的误差是多少？", opts: ["必然为 0", "若没有特征相同但标签冲突的样本则为 0，否则可能不为 0", "大约 50%", "必然为 100%"], a: 1,
+      exp: "k=1 时每个样本通常找到自己（距离 0），所以无冲突标签时训练误差为 0；但若存在特征完全相同而标签不同的冲突样本，就不一定为 0。另外训练误差也不保证随 k 严格单调，不能用它来选 k——会偏向小 k。" },
+    { q: "为什么 KNN 几乎总是要先做标准化？", opts: ["为了减少数据量", "为了计算速度", "因为量纲大的特征会主导距离计算", "因为标准化能降低维度"], a: 2,
+      exp: "距离是各维差值的加权求和。如果身高是 cm（170 左右）、收入是万（8 左右），身高那一维会直接碾压收入，模型退化成「只看身高」。z-score 标准化让各维站在同一起跑线上。" },
+    { q: "欧氏距离、曼哈顿距离、切比雪夫距离的主要区别是？", opts: ["适用标签类型不同", "衡量两点差异的方式不同（直线 / 折线 / 最大维差）", "训练方式不同", "标签平滑方式不同"], a: 1,
+      exp: "欧氏 L2 看直线距离，曼哈顿 L1 看横竖走的总步数，切比雪夫 L∞ 只看最大的那一维差。它们定义了「谁是邻居」，因此会改变决策边界和最终预测。" },
+    { q: "关于 KD 树加速最近邻搜索，下列哪句是对的？", opts: ["查询平均 O(log n)，最坏仍是 O(n)", "查询一定是 O(1)", "建树需要 O(n²) 且无法加速", "它把 KNN 变成了监督学习"], a: 0,
+      exp: "KD 树通过按坐标轴切分空间，让查询时优先走更近的一侧，只有在必要时才访问远侧。平均查询约 O(log n)，但点分布极不均匀时可能退化到 O(n)，和暴力一样。" },
+    { q: "「维数灾难」对 KNN 的具体影响是？", opts: ["维度高时训练时间指数增长", "维度高时所有样本距离趋同，最近邻失去区分度", "维度高时标签会被自动平滑", "维度高时 k 会自动变小"], a: 1,
+      exp: "在 D 维空间里，随机点到某个查询点的邻近球内的概率随 D 增大急剧下降，于是「近」和「远」的距离差别被压缩，投票结果趋向噪声。可尝试降维/特征筛选或更合适的距离；余弦距离对方向敏感、能缓解部分问题，但不是普遍解药，t-SNE/UMAP 主要仅用于可视化。" }
+  ];
+  let answered = new Set(), score = 0;
+  const QCLS = "q", OCLS = "opt";
+  function render() {
+    root.innerHTML = QS.map((it, qi) => `<div class="${QCLS}" data-q="${qi}">
+      <div class="qt"><span>Q${String(qi + 1).padStart(2, "0")}</span>${it.q}</div>
+      <div class="opts">${it.opts.map((o, oi) => `<button class="${OCLS}" data-q="${qi}" data-o="${oi}"><span class="k">${"ABCD"[oi]}</span><span>${o}</span></button>`).join("")}</div>
+      <div class="expl" id="ex-${qi}"></div></div>`).join("") +
+      `<div class="quiz-bar"><span class="score">得分 <b id="scoreNum">0</b> / ${QS.length}</span>
+       <button class="btn-sm" id="quizReset">↺ 重新作答</button>
+       <span class="muted" style="font-size:12px" id="quizMsg">选一个选项，立刻看解析</span></div>`;
+    root.querySelectorAll("." + OCLS).forEach(btn => btn.addEventListener("click", () => {
+      const qi = +btn.dataset.q, oi = +btn.dataset.o;
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const it = QS[qi];
+      root.querySelector(`.${QCLS}[data-q="${qi}"]`).querySelectorAll("." + OCLS).forEach((b, k) => {
+        b.disabled = true;
+        if (k === it.a) b.classList.add("correct"); else if (k === oi) b.classList.add("wrong");
+      });
+      const ex = document.getElementById("ex-" + qi);
+      ex.classList.add("show");
+      ex.innerHTML = (oi === it.a ? "✅ 答对了！" : "❌ 正确答案是 " + "ABCD"[it.a] + "。") + " " + it.exp;
+      if (oi === it.a) score++;
+      document.getElementById("scoreNum").textContent = score;
+      if (answered.size === QS.length) document.getElementById("quizMsg").textContent =
+        score === QS.length ? "满分！你已经可以给别人讲 KNN 了 🎉" :
+        score >= 4 ? "不错！回看错题对应章节就稳了。" : "别急，回到 02～04 节再读一遍，概念会突然连起来。";
+    }));
+    document.getElementById("quizReset").addEventListener("click", () => { answered = new Set(); score = 0; render(); });
+  }
+  render();
+})();
+
+</script>
+</body>
+</html>
